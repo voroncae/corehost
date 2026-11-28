@@ -11,7 +11,7 @@ add_executable(test_uia
 target_link_libraries(test_uia PRIVATE uiautomationcore ole32 oleaut32 user32)
 add_dependencies(test_uia corehostw)
 add_test(NAME Window.UIA COMMAND test_uia $<TARGET_FILE:corehostw>)
-set_tests_properties(Window.UIA PROPERTIES LABELS "window;uia" TIMEOUT 30 DISABLED TRUE)
+set_tests_properties(Window.UIA PROPERTIES LABELS "window;uia" TIMEOUT 30)
 add_executable(test_window_snapshot
     test_window_snapshot.cpp
 )

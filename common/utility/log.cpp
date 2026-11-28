@@ -39,12 +39,24 @@ FILE *init_log_file() noexcept
     if (exe_dir.empty())
         return nullptr;
 
+    if (!exe_dir.empty() && exe_dir.back() != L'\\')
+    {
+        exe_dir.push_back(L'\\');
+    }
     exe_dir.append(L"logs");
 
     if (!::CreateDirectoryW(exe_dir.c_str(), nullptr) && ::GetLastError() != ERROR_ALREADY_EXISTS)
     {
-        ::MessageBoxW(nullptr, exe_dir.c_str(), L"CoreHost Create Log Dir Error", MB_OK | MB_ICONERROR);
-        std::abort();
+        exe_dir = utility::temp_directory();
+        if (!exe_dir.empty() && exe_dir.back() != L'\\')
+        {
+            exe_dir.push_back(L'\\');
+        }
+        exe_dir.append(L"logs");
+        if (!::CreateDirectoryW(exe_dir.c_str(), nullptr) && ::GetLastError() != ERROR_ALREADY_EXISTS)
+        {
+            return nullptr;
+        }
     }
 
     exe_dir.push_back(L'\\');
@@ -69,8 +81,7 @@ FILE *init_log_file() noexcept
     auto *file = ::_wfsopen(exe_dir.c_str(), L"a", _SH_DENYNO);
     if (file == nullptr)
     {
-        ::MessageBoxW(nullptr, exe_dir.c_str(), L"CoreHost Open Log File Error", MB_OK | MB_ICONERROR);
-        std::abort();
+        return nullptr;
     }
     return file;
 }

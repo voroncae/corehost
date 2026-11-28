@@ -76,6 +76,15 @@ int main(int argc, char **argv)
             ::Sleep(50);
         }
     }
+    if (state.window != nullptr)
+    {
+        wchar_t cls[128]{};
+        wchar_t txt[128]{};
+        ::GetClassNameW(state.window, cls, static_cast<int>(std::size(cls)));
+        ::GetWindowTextW(state.window, txt, static_cast<int>(std::size(txt)));
+        std::fwprintf(stderr, L"window class=[%ls] title=[%ls] hwnd=%p\n", cls, txt, state.window);
+    }
+
     if (state.window == nullptr)
     {
         std::fprintf(stderr, "corehostw window not found\n");
@@ -126,13 +135,27 @@ int main(int argc, char **argv)
                 }
                 release(range);
                 range = nullptr;
-                if (SUCCEEDED(text_pattern->get_DocumentRange(&range)) && SUCCEEDED(range->GetText(-1, &text)) &&
-                    text != nullptr && std::wcsstr(text, L"UIA-HELLO") != nullptr)
+                const auto range_hr = text_pattern->get_DocumentRange(&range);
+                const auto text_hr = range != nullptr ? range->GetText(-1, &text) : E_FAIL;
+                if (text != nullptr)
+                {
+                    std::fprintf(stderr, "uia text_hr=%08x len=%zu\n", static_cast<unsigned>(text_hr),
+                                 static_cast<std::size_t>(std::wcslen(text)));
+                    std::fwprintf(stderr, L"uia text=[%ls]\n", text);
+                }
+                else
+                {
+                    std::fprintf(stderr, "uia range_hr=%08x text_hr=%08x text=null\n",
+                                 static_cast<unsigned>(range_hr), static_cast<unsigned>(text_hr));
+                }
+                if (SUCCEEDED(text_hr) && text != nullptr && std::wcsstr(text, L"UIA-HELLO") != nullptr)
                 {
                     found = true;
-                    break;
                 }
-                ::Sleep(100);
+                if (!found)
+                {
+                    ::Sleep(100);
+                }
             }
         }
         if (found && SUCCEEDED(root->GetCurrentPatternAs(UIA_ScrollPatternId, IID_PPV_ARGS(&scroll_pattern))) &&
