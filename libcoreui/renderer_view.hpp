@@ -178,6 +178,11 @@ class renderer_view final
         scroll_pixels_ = std::clamp(pixels, 0.0, max);
     }
 
+    void set_scrollbar_hovered(bool hovered) noexcept
+    {
+        scrollbar_hovered_ = hovered;
+    }
+
     void resize(std::size_t new_width, std::size_t new_height)
     {
         screen_->resize(new_width, new_height, state_.default_style, true);

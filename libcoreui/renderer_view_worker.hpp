@@ -19,7 +19,7 @@
 #include <Windows.h>
 
 #include <algorithm>
-#include <functional>
+#include <functional>\n#include <limits>
 #include <array>
 #include <flat_map>
 #include <flat_set>
@@ -76,7 +76,14 @@ class renderer_view_worker final
     {
         LOG2("scroll_by_rows pending=%.2f", rows);
         pending_scroll_rows_.fetch_add(rows, std::memory_order_relaxed);
-        request_redraw();
+        (void)::SetEvent(wake_event_.get());
+    }
+
+    void set_scroll_row(std::size_t history_row) noexcept
+    {
+        LOG2("set_scroll_row row=%zu", history_row);
+        pending_scroll_row_.store(history_row, std::memory_order_relaxed);
+        (void)::SetEvent(wake_event_.get());
     }
 
     void request_redraw() noexcept
@@ -824,8 +831,6 @@ class renderer_view_worker final
             quads_.push_back(cursor_quad);
         }
 
-        LOG2("scrollbar outer focused=%d always=%d history=%zu", focused_ ? 1 : 0,
-             config_.window.scrollbar == scrollbar_visibility::always ? 1 : 0, history_size_);
         if (history_size_ != 0)
         {
             const auto sample = 0.5f / static_cast<float>(atlas_.size());
@@ -842,8 +847,6 @@ class renderer_view_worker final
             const auto geometry = scrollbar::compute(client_width - scrollbar_width, 0.0f, scrollbar_width,
                                                      client_height, scroll_state,
                                                      scrollbar::track_inset * scale);
-            LOG2("scrollbar history=%zu rows=%zu top=%.2f focused=%d visible=%d", history_size_, rows, top,
-                 focused_ ? 1 : 0, geometry.visible ? 1 : 0);
             if (geometry.visible)
             {
                 const auto expand = scrollbar_expand_;
@@ -1167,10 +1170,31 @@ class renderer_view_worker final
                 {
                     view_.set_scroll_pixels(view_scroll_pixels_);
                 }
+                const auto target_row = pending_scroll_row_.exchange(std::numeric_limits<std::size_t>::max(),
+                                                                     std::memory_order_relaxed);
+                if (target_row != std::numeric_limits<std::size_t>::max())
+                {
+                    const auto history_rows = view_.history_size();
+                    const auto clamped = std::min(target_row, history_rows);
+                    view_.set_scroll_pixels(static_cast<double>(clamped) * row_height_px);
+                    scroll_at_top_ = clamped >= history_rows;
+                    scroll_at_bottom_ = clamped == 0;
+                }
                 const auto pending_rows = pending_scroll_rows_.exchange(0, std::memory_order_relaxed);
                 if (pending_rows != 0.0)
                 {
-                    view_.scroll_by_pixels(pending_rows * row_height_px);
+                    if (!((pending_rows > 0.0 && scroll_at_top_) || (pending_rows < 0.0 && scroll_at_bottom_)))
+                    {
+                        view_.scroll_by_pixels(pending_rows * row_height_px);
+                    }
+                    if (pending_rows < 0.0)
+                    {
+                        scroll_at_top_ = false;
+                    }
+                    else if (pending_rows > 0.0)
+                    {
+                        scroll_at_bottom_ = false;
+                    }
                 }
                 view_scroll_pixels_ = view_.scroll_pixels();
                 const auto history = view_.history_size();
@@ -1182,6 +1206,15 @@ class renderer_view_worker final
                                               row_height_px);
                     pixels = view_.scroll_pixels();
                     view_scroll_pixels_ = pixels;
+                }
+                const auto max_scroll = static_cast<double>(history) * row_height_px;
+                if (!scroll_at_top_)
+                {
+                    scroll_at_top_ = pixels >= max_scroll - 0.5;
+                }
+                if (!scroll_at_bottom_)
+                {
+                    scroll_at_bottom_ = pixels <= 0.5;
                 }
                 scroll_changed = resized || std::abs(pixels - scroll_pixels_) > 0.01 ||
                                  history != history_size_;
@@ -1513,7 +1546,10 @@ class renderer_view_worker final
     std::atomic_bool atlas_upload_requested_{};
     std::atomic_bool transparent_background_{};
     std::atomic<double> pending_scroll_rows_{};
+    std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
     double view_scroll_pixels_{};
+    bool scroll_at_top_{};
+    bool scroll_at_bottom_{true};
 };
 
 } // namespace corehost::window

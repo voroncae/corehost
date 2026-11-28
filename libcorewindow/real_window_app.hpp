@@ -20,6 +20,7 @@
 #include "win32/com_apartment.hpp"
 
 #include <Windows.h>
+#include <cmath>
 #include <dwmapi.h>
 
 #include <algorithm>
@@ -312,8 +313,13 @@ class real_window_app final
             input_event_.set();
             return false;
         case window_input_event::kind::mouse:
+            update_scrollbar_hover(event);
             if (event.button == window_input_event::mouse_button::left)
             {
+                if (update_scrollbar_drag(event))
+                {
+                    return false;
+                }
                 update_selection(event);
             }
             forward_mouse(event);
@@ -427,6 +433,56 @@ class real_window_app final
             },
         });
         input_event_.set();
+    }
+
+    void update_scrollbar_hover(const window_input_event &event)
+    {
+        bool hovered = false;
+        RECT client{};
+        const auto width = (::GetClientRect(window_.handle(), &client) == TRUE) ? client.right - client.left : 0;
+        if (kernel_.screen().history_size() != 0 && width > 0)
+        {
+            hovered = event.mouse_x >= 0 && event.mouse_y >= 0 &&
+                      event.mouse_x >= width - 20 && event.mouse_y < client.bottom;
+        }
+        if (hovered != scrollbar_hovered_)
+        {
+            scrollbar_hovered_ = hovered;
+            LOG2("scrollbar hover=%d x=%d width=%d", hovered ? 1 : 0, event.mouse_x, width);
+            submit_view();
+        }
+    }
+
+    bool update_scrollbar_drag(const window_input_event &event)
+    {
+        RECT client{};
+        if (::GetClientRect(window_.handle(), &client) == FALSE || client.bottom <= 0 || client.right <= 0)
+        {
+            dragging_scrollbar_ = false;
+            return false;
+        }
+        const auto width = client.right - client.left;
+        const bool over = event.mouse_x >= width - 20 && event.mouse_x < width && event.mouse_y >= 0 &&
+                          event.mouse_y < client.bottom && kernel_.screen().history_size() != 0;
+        if (!dragging_scrollbar_ && !event.moved && event.button_down && over)
+        {
+            dragging_scrollbar_ = true;
+        }
+        else if (dragging_scrollbar_ && !event.button_down && !event.moved)
+        {
+            dragging_scrollbar_ = false;
+            return true;
+        }
+        if (!dragging_scrollbar_)
+        {
+            return false;
+        }
+        const auto y = std::clamp<int>(event.mouse_y, 0, client.bottom - 1);
+        const auto fraction = client.bottom > 1 ? static_cast<double>(y) / static_cast<double>(client.bottom - 1) : 0.0;
+        const auto history = kernel_.screen().history_size();
+        const auto row = static_cast<std::size_t>(std::llround((1.0 - fraction) * static_cast<double>(history)));
+        renderer_.set_scroll_row(std::min(row, history));
+        return true;
     }
 
     void update_selection(const window_input_event &event)
@@ -556,11 +612,14 @@ class real_window_app final
 
     void submit_view()
     {
-        renderer_.submit(capture_renderer_view(kernel_, composition_, focused_));
+        auto view = capture_renderer_view(kernel_, composition_, focused_);
+        view.set_scrollbar_hovered(scrollbar_hovered_);
+        renderer_.submit(std::move(view));
 
         if (config_.accessibility.uia_enable)
         {
             auto document = capture_renderer_view(kernel_, composition_, focused_);
+            document.set_scrollbar_hovered(scrollbar_hovered_);
             {
                 std::unique_lock<win32::srwlock> lock{uia_mutex_};
                 uia_view_ = std::move(document);
@@ -639,6 +698,8 @@ class real_window_app final
     std::size_t selection_anchor_y_{};
     bool selecting_{};
     bool focused_{true};
+    bool scrollbar_hovered_{};
+    bool dragging_scrollbar_{};
     win32::event input_space_{win32::create_tag, true, false};
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};

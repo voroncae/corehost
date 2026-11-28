@@ -333,6 +333,11 @@ class real_window_source final
             {
                 (void)::ReleaseCapture();
             }
+            else if (message == WM_MOUSEMOVE)
+            {
+                TRACKMOUSEEVENT tracking{sizeof(TRACKMOUSEEVENT), TME_LEAVE, hwnd, 0};
+                (void)::TrackMouseEvent(&tracking);
+            }
             window_input_event event;
             event.type = window_input_event::kind::mouse;
             event.mouse_x = static_cast<std::int16_t>(LOWORD(lparam));
@@ -340,6 +345,16 @@ class real_window_source final
             event.button = window_input_event::mouse_button::left;
             event.moved = message == WM_MOUSEMOVE;
             event.button_down = message != WM_LBUTTONUP && (wparam & MK_LBUTTON) != 0;
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_MOUSELEAVE: {
+            window_input_event event;
+            event.type = window_input_event::kind::mouse;
+            event.button = window_input_event::mouse_button::left;
+            event.mouse_x = -1;
+            event.mouse_y = -1;
+            event.moved = true;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
