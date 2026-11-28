@@ -167,7 +167,7 @@ class real_window_source final
             return;
         }
 
-        hwnd_ = ::CreateWindowExW(0, class_name.c_str(), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, class_name.c_str(), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                                   width_, height_, nullptr, nullptr, window_class.hInstance, this);
         ready_.set();
         if (hwnd_ == nullptr)
@@ -297,6 +297,14 @@ class real_window_source final
         }
     }
 
+    static bool is_text_key(UINT key) noexcept
+    {
+        return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == VK_SPACE ||
+               key == VK_BACK || key == VK_TAB || key == VK_RETURN || key == VK_ESCAPE ||
+               (key >= VK_NUMPAD0 && key <= VK_DIVIDE) || (key >= VK_OEM_1 && key <= VK_OEM_3) ||
+               (key >= VK_OEM_4 && key <= VK_OEM_8) || key == VK_OEM_102;
+    }
+
     static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
     {
         if (message == WM_CREATE)
@@ -363,24 +371,33 @@ class real_window_source final
             return 0;
         }
         case WM_CHAR: {
-            if (wparam >= 1 && wparam <= 26)
+            if (wparam >= 1 && wparam <= 26 && wparam != 8 && wparam != 9 && wparam != 10 && wparam != 13)
             {
                 return 0;
             }
             window_input_event event;
             event.type = window_input_event::kind::text;
             event.character = static_cast<char16_t>(wparam);
+            event.control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            event.shift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            event.alt = (::GetKeyState(VK_MENU) & 0x8000) != 0;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN: {
+            const bool control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            const bool alt = (::GetKeyState(VK_MENU) & 0x8000) != 0;
+            if (!control && !alt && is_text_key(static_cast<UINT>(wparam)))
+            {
+                return 0;
+            }
             window_input_event event;
             event.type = window_input_event::kind::key;
             event.character = static_cast<char16_t>(wparam);
-            event.control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            event.control = control;
             event.shift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
-            event.alt = (::GetKeyState(VK_MENU) & 0x8000) != 0;
+            event.alt = alt;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }

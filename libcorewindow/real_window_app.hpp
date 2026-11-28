@@ -19,7 +19,8 @@
 #include "win32/handle.hpp"
 #include "win32/com_apartment.hpp"
 
-#include <Windows.h>\n#include <dwmapi.h>
+#include <Windows.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -119,6 +120,7 @@ class real_window_app final
             window_.set_uia_factory(&real_window_app::uia_factory_callback, this);
         }
 
+        renderer_.set_transparent_background(apply_window_appearance());
         window_.show();
         kernel_.api().set_window_handle(reinterpret_cast<std::uintptr_t>(window_.handle()));
         submit_view();
@@ -227,15 +229,18 @@ class real_window_app final
         return uia_provider_.get();
     }
 
-    void apply_window_appearance() noexcept
+    bool apply_window_appearance() noexcept
     {
         const auto hwnd = window_.handle();
         BOOL dark = config_.window.dark_mode ? TRUE : FALSE;
         (void)::DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
+        bool backdrop_applied = false;
         if (config_.window.backdrop != backdrop_mode::none)
         {
             const int backdrop = config_.window.backdrop == backdrop_mode::mica ? 2 : 3;
-            (void)::DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));
+            const auto result = ::DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));
+            backdrop_applied = SUCCEEDED(result);
+            LOG2("window backdrop mode=%d hr=%08x", backdrop, static_cast<unsigned>(result));
         }
         if (!config_.window_behavior.shadow)
         {
@@ -248,6 +253,7 @@ class real_window_app final
             (void)::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED);
             (void)::SetLayeredWindowAttributes(hwnd, 0, config_.window.opacity, LWA_ALPHA);
         }
+        return backdrop_applied;
     }
 
     bool handle_input(const window_input_event &event)
@@ -257,13 +263,18 @@ class real_window_app final
         consoleinput::key_event key{};
         switch (event.type)
         {
-        case window_input_event::kind::text:
+        case window_input_event::kind::text: {
+            auto key = consoleinput::key_from_character(event.character);
+            key.control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
+                                                            (event.shift ? 0x0010U : 0U) |
+                                                            (event.alt ? 0x0002U : 0U));
             kernel_.input().push(consoleinput::input_event{
                 .type = consoleinput::input_event_type::key,
-                .key = consoleinput::key_from_text_character(event.character),
+                .key = key,
             });
             input_event_.set();
             return false;
+        }
         case window_input_event::kind::key:
             if (event.control && (event.character == u'C' || event.character == u'c'))
             {

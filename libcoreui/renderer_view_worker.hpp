@@ -67,6 +67,11 @@ class renderer_view_worker final
         text_changed_callback_data_ = data;
     }
 
+    void set_transparent_background(bool transparent) noexcept
+    {
+        transparent_background_.store(transparent, std::memory_order_relaxed);
+    }
+
     void request_redraw() noexcept
     {
         redraw_requested_.store(true, std::memory_order_relaxed);
@@ -968,7 +973,7 @@ class renderer_view_worker final
                 renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f,
                                           static_cast<float>(clear.g) / 255.0f,
                                           static_cast<float>(clear.b) / 255.0f,
-                                          1.0f);
+                                          transparent_background_.load(std::memory_order_relaxed) ? 0.0f : 1.0f);
                 atlas_.reset();
                 color_atlas_.mark_dirty();
                 force_full_redraw_ = true;
@@ -1014,7 +1019,8 @@ class renderer_view_worker final
         apply_text_correction();
         const auto &clear = palette().default_background;
         renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
-                                  static_cast<float>(clear.b) / 255.0f, 1.0f);
+                                  static_cast<float>(clear.b) / 255.0f,
+                                  transparent_background_.load(std::memory_order_relaxed) ? 0.0f : 1.0f);
         renderer_.render();
         LOG2("render first frame");
         bool cursor_dirty = true;
@@ -1478,6 +1484,7 @@ class renderer_view_worker final
     void *text_changed_callback_data_{};
     std::atomic_bool redraw_requested_{};
     std::atomic_bool atlas_upload_requested_{};
+    std::atomic_bool transparent_background_{};
 };
 
 } // namespace corehost::window
