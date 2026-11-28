@@ -95,27 +95,24 @@ class reader final
                                    E &value) const noexcept
     {
         std::uint32_t numeric = 0;
-        if (dword(name, numeric))
+        const bool numeric_ok = dword(name, numeric);
+        std::wstring text_value;
+        const bool text_ok = !numeric_ok && text(name, text_value);
+        if (!numeric_ok && !text_ok)
         {
-            for (const auto &[key, candidate] : values)
+            return false;
+        }
+        for (const auto &[key, candidate] : values)
+        {
+            if (numeric_ok)
             {
-                (void)key;
                 if (static_cast<std::uint32_t>(candidate) == numeric)
                 {
                     value = candidate;
                     return true;
                 }
             }
-            return false;
-        }
-        std::wstring text_value;
-        if (!text(name, text_value))
-        {
-            return false;
-        }
-        for (const auto &[key, candidate] : values)
-        {
-            if (text_value == key)
+            else if (text_value == key)
             {
                 value = candidate;
                 return true;
@@ -278,6 +275,9 @@ inline void sync_palette(corehost_config &config) noexcept
     config.window.palette = dark ? config.color.dark.palette : config.color.light.palette;
 }
 
+// The runtime still consumes legacy window_config fields. Derive those fields
+// from the canonical groups first; explicit window.* registry values are then
+// applied afterward as overrides.
 inline void sync_legacy(corehost_config &config) noexcept
 {
     const auto dark = theme_is_dark(config.color.mode, config.window.dark_mode);
