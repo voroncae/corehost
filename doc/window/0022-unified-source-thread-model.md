@@ -1,5 +1,7 @@
 # corehost 统一输入源线程模型（已由 0023 取代）
 
+> 历史文档：其中虚接口已由 0024 的模板/具体类型方案取代，禁止按本文实现。
+
 > 模式隔离、无 vt 占位设计见 `0023-mode-isolated-composition.md`。
 
 本设计取代 `0021-latency-first-io-model.md`。

@@ -1,5 +1,7 @@
 # corehost 异步 IO 模型设计（已由 0021 取代）\n\n> 本文的无锁单槽/原子争抢方案已废弃；延迟优先、事件驱动版本见 `0021-latency-first-io-model.md`。
 
+> 历史文档：其中虚接口已由 0024 的模板/具体类型方案取代，禁止按本文实现。
+
 ## 1. 结论
 
 建议采用 **proactor + console actor + 端口化 UI/render** 的混合模型：
