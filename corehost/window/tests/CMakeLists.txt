@@ -60,3 +60,9 @@ add_executable(test_render_worker_template
 target_link_libraries(test_render_worker_template PRIVATE libcoreui)
 add_test(NAME Window.RenderWorkerTemplate COMMAND test_render_worker_template)
 set_tests_properties(Window.RenderWorkerTemplate PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_scroll_model
+    test_scroll_model.cpp
+)
+target_link_libraries(test_scroll_model PRIVATE libcoreui)
+add_test(NAME Window.ScrollModel COMMAND test_scroll_model)
+set_tests_properties(Window.ScrollModel PROPERTIES LABELS "window" TIMEOUT 30)
