@@ -251,7 +251,6 @@ class real_window_app final
                         },
                     });
                     input_event_.set();
-                    update_minimum_window_size();
                     submit_view();
                 }
                 continue;
