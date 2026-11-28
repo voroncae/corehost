@@ -133,13 +133,13 @@ review 目标：修复根因，不降低性能。
   - cmd 的 `set /p` 可粘贴 `PASTE-中文-LINE`；
   - 选中后 Ctrl+C 写入剪贴板；Ctrl+Shift+C 仍可用；
   - 默认 clipboard read/write 已改为 allow。
-- [ ] C2 方向键/Home/End/Insert/Delete/PgUp/PgDn
+- [x] C2 方向键/Home/End/Insert/Delete/PgUp/PgDn
   - 通过 `ReadConsoleInputW` 收到 VK 0x25-0x28、0x24、0x23、0x2D、0x2E、0x21、0x22。
 - [ ] C3 Ctrl/Alt/Shift 组合
   - Shift+Tab control state=0x10；Ctrl+Z control=0x8。
-- [ ] C4 F1–F12（测试 F1）
+- [x] C4 F1–F12（测试 F1）
   - F1 VK=0x70 收到。
-- [ ] C5 Tab / Shift+Tab
+- [x] C5 Tab / Shift+Tab
   - Tab 和 Shift+Tab 均收到 VK=0x09。
 - [x] C6 Ctrl+C
   - `ping -t` 被中断，interactive PowerShell 显示 `^C` 后回到提示符；
@@ -383,3 +383,13 @@ C8-LINE3`；
 - B17：修复 `capture_renderer_view` 未复制 `title_changed`，标题显示 `B17-TITLE-OK`；
 - B18：hyperlink 文本显示正常，未验证点击；
 - 提交 `b6e89ca`；全量 48/48。
+### 2026-11-29 C2/C4/C5 通过
+
+- native `inputprobe.exe` 使用 `ReadConsoleInputW` 记录；
+- 截图 `C:\1\c2_c5_probe.png`：
+  - VK 25/24/23/2D/2E/21/22（Left/Home/End/Insert/Delete/PgUp/PgDn）
+  - VK 70（F1）
+  - Shift+Tab 的 Tab 记录 STATE=0x10
+  - Ctrl+Z 的 Z 记录 STATE=0x08
+- C2、C4、C5 标记 `[x]`；
+- C3 Ctrl/Shift 已验证；Alt 组合仍未验证，保持 `[ ]`。
