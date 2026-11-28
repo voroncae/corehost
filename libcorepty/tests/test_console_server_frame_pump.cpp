@@ -74,6 +74,12 @@ int main()
         return EXIT_FAILURE;
     }
 
+    if (pump.complete_pending() || pump.pending())
+    {
+        std::fprintf(stderr, "frame pending completed twice\n");
+        return EXIT_FAILURE;
+    }
+
     source.stop_and_join();
     std::printf("console server frame pump test passed\n");
     return EXIT_SUCCESS;
