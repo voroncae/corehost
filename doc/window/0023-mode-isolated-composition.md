@@ -192,9 +192,34 @@ class window_source_base : public input_source {
 
 - `pty_input_source`：`vt_in` 字节 → key/text event；
 - `pty_signal_source`：signal pipe → resize/visibility event；
-- 两者各自线程、各自 `bizwen::deque`、各自 event；
-- 队列满时停止读 pipe，pipe 侧反压，不丢输入；
-- 不再让 `vt_input_thread` 直接改 `session`。
+- 两者各自线程、各自 event；
+- `pty_signal_source` 用精确的单消息缓冲区，不用任意 64 项队列；
+- 不在 `session` 里直接改 console。
+
+`pty_signal` 协议最大长度：
+
+```text
+id:      sizeof(std::uint16_t) = 2
+payload: sizeof(std::uint64_t) = 8
+max:     10 bytes
+```
+
+```cpp
+struct pty_signal_message {
+    std::uint16_t id;
+    std::array<std::byte, sizeof(std::uint64_t)> payload;
+};
+
+bizwen::deque<pty_signal_message> queue_; // capacity = 1
+win32::event ready_;
+win32::event space_;
+```
+
+- source 读取一个完整 signal 后放入唯一槽位；
+- 槽位满时不读下一条，等待 `space_`；
+- core 消费后 `SetEvent(space_)`；
+- resize/show/hide/clear 不丢；
+- 低频信号用 rendezvous，容量由协议长度决定，不是凭经验拍 64。
 
 ### 4.4 ConDrv server source
 
@@ -237,7 +262,7 @@ WaitForMultipleObjects(4, waits, FALSE, INFINITE);
 | real window input | 4096 | 暂停取输入消息，控制消息继续 |
 | pseudo window events | 64 | latest/等待 |
 | pty input | 4096 | 停止读 pipe |
-| pty signal | 64 | latest/等待 |
+| pty signal | 1（精确 10B 消息） | 不读下一条，等待 space |
 | server requests | 连接数 | 停止读 ConDrv |
 
 kernel 每次最多处理固定数量事件，保证窗口消息/输入公平：
