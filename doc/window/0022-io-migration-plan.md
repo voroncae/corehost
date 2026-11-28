@@ -22,12 +22,12 @@
 | 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
-| 15 | window_clipboard | 未开始 | - | - |
+| 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
 | 16 | real_window_app | 未开始 | - | - |
 | 17 | window_uia | 未开始 | - | - |
 | 18 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–14。模块 15 window_clipboard 尚未创建；UIA 延后到 real_window_app 之后。
+当前已完成模块 1–15。模块 16 real_window_app 尚未创建；UIA 延后到 app 之后。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -54,7 +54,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `37/37` tests passed；
+- `38/38` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -549,7 +549,7 @@ UIA provider 的 COM 虚接口是外部要求；新 source/command 接口仍禁�
 
 ### 验收
 
-- 全量 tests 37/37；
+- 全量 tests 38/38；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
