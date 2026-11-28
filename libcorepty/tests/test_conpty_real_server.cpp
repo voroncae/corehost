@@ -1,0 +1,55 @@
+#include "conpty_app.hpp"
+#include "win32_transport.hpp"
+
+#include "ntapi/condrv.hpp"
+#include "win32/event.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <thread>
+
+#include <Windows.h>
+
+int main()
+{
+    win32::handle server = condrv::create_server_handle();
+    if (!server.valid())
+    {
+        std::fprintf(stderr, "real ConDrv server creation failed\n");
+        return EXIT_FAILURE;
+    }
+
+    win32::event server_event{win32::create_tag, true, false};
+    win32::event transport_stop{win32::create_tag, true, false};
+    corehost::coreio::win32_transport transport{server.view(), server_event.view(), transport_stop.view()};
+
+    HANDLE input_read = nullptr;
+    HANDLE input_write = nullptr;
+    HANDLE output_read = nullptr;
+    HANDLE output_write = nullptr;
+    HANDLE signal_read = nullptr;
+    HANDLE signal_write = nullptr;
+    if (::CreatePipe(&input_read, &input_write, nullptr, 0) == FALSE ||
+        ::CreatePipe(&output_read, &output_write, nullptr, 0) == FALSE ||
+        ::CreatePipe(&signal_read, &signal_write, nullptr, 0) == FALSE)
+    {
+        std::fprintf(stderr, "CreatePipe failed\n");
+        return EXIT_FAILURE;
+    }
+
+    corehost::conpty::conpty_app app{transport, win32::handle_view{input_read}, win32::handle_view{output_write},
+                                     win32::handle_view{signal_read}, server.view(), 20, 2, 0, false,
+                                     transport_stop.view()};
+    std::thread worker{[&app] { app.run(); }};
+    app.request_stop();
+    worker.join();
+
+    ::CloseHandle(input_read);
+    ::CloseHandle(input_write);
+    ::CloseHandle(output_read);
+    ::CloseHandle(output_write);
+    ::CloseHandle(signal_read);
+    ::CloseHandle(signal_write);
+    std::printf("conpty real server smoke passed\n");
+    return EXIT_SUCCESS;
+}

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "conpty_app.hpp"
 #include "session.hpp"
 #include "server_dispatcher.hpp"
 #include "server_session.hpp"
@@ -306,6 +307,16 @@ inline void run_conpty_session(win32::handle_view server, win32::handle_view eve
 {
     const auto width = config.width > 0 ? static_cast<std::size_t>(config.width) : std::size_t{120};
     const auto height = config.height > 0 ? static_cast<std::size_t>(config.height) : std::size_t{30};
+
+    {
+        win32::event transport_stop{win32::create_tag, true, false};
+        coreio::win32_transport transport{server, event, transport_stop.view()};
+        conpty::conpty_app app{transport, vt_in, vt_out, signal_pipe, server,
+                               static_cast<short>(width), static_cast<short>(height),
+                               config.attached_process_id, config.inherit_cursor, transport_stop.view()};
+        app.run();
+        return;
+    }
 
     session state{width, height, config.text_measurement, config.ambiguous_is_wide};
     state.state().output_mode = 0x0001 | 0x0002 | 0x0004;

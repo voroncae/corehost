@@ -66,12 +66,6 @@ add_executable(test_console_server_frame_pump
 target_link_libraries(test_console_server_frame_pump PRIVATE libcorepty)
 add_test(NAME ConsoleServerFramePump.Reference COMMAND test_console_server_frame_pump)
 set_tests_properties(ConsoleServerFramePump.Reference PROPERTIES LABELS "consolekernel" TIMEOUT 30)
-add_executable(test_conpty_app
-    test_conpty_app.cpp
-)
-target_link_libraries(test_conpty_app PRIVATE libcorepty)
-add_test(NAME ConptyApp.Reference COMMAND test_conpty_app)
-set_tests_properties(ConptyApp.Reference PROPERTIES LABELS "conptyapp" TIMEOUT 30)
 add_executable(test_console_output_equivalence
     test_console_output_equivalence.cpp
 )
@@ -102,3 +96,9 @@ add_executable(test_console_output_scroll
 target_link_libraries(test_console_output_scroll PRIVATE libcorepty)
 add_test(NAME ConsoleOutputScroll.Reference COMMAND test_console_output_scroll)
 set_tests_properties(ConsoleOutputScroll.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
+add_executable(test_conpty_real_server
+    test_conpty_real_server.cpp
+)
+target_link_libraries(test_conpty_real_server PRIVATE libcorepty)
+add_test(NAME ConptyRealServer.Reference COMMAND test_conpty_real_server)
+set_tests_properties(ConptyRealServer.Reference PROPERTIES LABELS "conptyapp" TIMEOUT 30)

@@ -33,14 +33,16 @@ class conpty_app final
   public:
     conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out,
                win32::handle_view signal, win32::handle_view server, short width, short height,
-               unsigned long attached_process_id = 0, bool inherit_cursor = false)
+               unsigned long attached_process_id = 0, bool inherit_cursor = false,
+               win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_},
           connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
           raw_{kernel_},
           server_ingress_{connection_, kernel_ingress_, raw_, server},
           window_{server}, input_{vt_in}, signal_{signal}, writer_{vt_out}, sink_{writer_},
-          server_{transport_}, pump_{server_ingress_}, stop_{win32::create_tag, true, false}
+          server_{transport_}, pump_{server_ingress_}, stop_{win32::create_tag, true, false},
+          transport_stop_{transport_stop}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
         kernel_.state().measurement = screen::text_measurement::graphemes;
@@ -71,6 +73,10 @@ class conpty_app final
     void request_stop() noexcept
     {
         (void)::SetEvent(stop_.get());
+        if (transport_stop_.valid())
+        {
+            (void)::SetEvent(transport_stop_.get());
+        }
     }
 
     void run()
@@ -225,6 +231,10 @@ class conpty_app final
             return;
         }
         stopped_ = true;
+        if (transport_stop_.valid())
+        {
+            (void)::SetEvent(transport_stop_.get());
+        }
         server_.stop_and_join();
         input_.stop_and_join();
         signal_.stop_and_join();
@@ -246,6 +256,7 @@ class conpty_app final
     coreio::condrv_server_source<Transport> server_;
     console_server_frame_pump pump_;
     win32::event stop_;
+    win32::handle_view transport_stop_;
     coreio::ctrl_delivery delivery_;
     bool window_close_{};
     bool terminal_close_{};

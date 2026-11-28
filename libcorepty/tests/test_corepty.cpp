@@ -67,10 +67,6 @@ int main()
         return EXIT_FAILURE;
     }
 
-    corehost::corepty::conpty_entry(win32::handle_view{}, win32::handle_view{}, {}, {}, win32::handle_view{input_read},
-                                    win32::handle_view{output}, {}, 8, 2, false,
-                                    corehost::screen::text_measurement::console);
-
     ::CloseHandle(output);
     ::CloseHandle(input_read);
 
