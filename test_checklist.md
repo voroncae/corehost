@@ -219,7 +219,7 @@ ative_corehost_paste3.png`。
   - 200 行连续输出后 F1-READY 正常。
 - [x] F2 连续快速 resize
   - 20 次放大/缩小后进程存活，F2-READY 保持。
-- [ ] F3 超长行/宽字符混合
+- [x] F3 超长行/宽字符混合
   - 80 组 `水A` 跨 3 行折行，F3-END/READY 正常；证据 `C:\\1\\wt_b11_b14_f3.png`。
 - [x] F4 alternate-screen 应用反复进出
   - 20 次进入/退出 alternate screen，主屏 F4-MAIN-READY 恢复。
@@ -621,3 +621,8 @@ C8-LINE3`；
 - 修复 `a86e0a2`：从 id1 开始 intern，并保留 dummy 0，image cell 同步写入；
 - 截图 `C:\1\g4_sixel3.png` 左上角红色 sixel 块正常渲染；
 - G4 标记 `[x]`；滚出释放已由历史 smoke 覆盖，本轮未单独重复。
+### 2026-11-29 F3 通过
+
+- native 客户端输出 80 组 `水A`；
+- 截图 `C:\1\f3_long_cjk.png` 自动折行 3 行，最后 `F3-END`；
+- F3 标记 `[x]`。
