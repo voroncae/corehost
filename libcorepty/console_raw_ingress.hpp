@@ -120,17 +120,31 @@ class console_raw_ingress final
         start_line();
         auto &screen = kernel_.screen();
         auto &state = kernel_.state();
-        state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
-        if (line_echo_columns_ != 0)
-        {
-            std::u16string blanks(line_echo_columns_, u' ');
-            (void)kernel_.api().write_text(blanks);
-        }
-        state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
         const auto text = line_.text();
-        (void)kernel_.api().write_text(text);
-        line_echo_columns_ = static_cast<std::size_t>(
-            std::max(screen::text_width_for(state.measurement, text, state.ambiguous_is_wide), 0));
+        const bool append_only =
+            line_.cursor() == text.size() && text.size() >= line_echo_text_.size() &&
+            std::u16string_view{text}.substr(0, line_echo_text_.size()) == line_echo_text_;
+        if (append_only)
+        {
+            const auto suffix = text.substr(line_echo_text_.size());
+            (void)kernel_.api().write_text(suffix);
+            line_echo_columns_ += static_cast<std::size_t>(
+                std::max(screen::text_width_for(state.measurement, suffix, state.ambiguous_is_wide), 0));
+        }
+        else
+        {
+            state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
+            if (line_echo_columns_ != 0)
+            {
+                std::u16string blanks(line_echo_columns_, u' ');
+                (void)kernel_.api().write_text(blanks);
+            }
+            state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
+            (void)kernel_.api().write_text(text);
+            line_echo_columns_ = static_cast<std::size_t>(
+                std::max(screen::text_width_for(state.measurement, text, state.ambiguous_is_wide), 0));
+        }
+        line_echo_text_.assign(text);
         const auto cursor_units = std::min(line_.cursor(), text.size());
         const auto cursor_columns = static_cast<std::size_t>(std::max(
             screen::text_width_for(state.measurement, text.substr(0, cursor_units), state.ambiguous_is_wide), 0));
@@ -155,6 +169,7 @@ class console_raw_ingress final
         line_.reset();
         line_started_ = false;
         line_echo_columns_ = 0;
+        line_echo_text_.clear();
     }
 
     void cooked_event(const consoleinput::input_event &event)
@@ -276,6 +291,7 @@ class console_raw_ingress final
     std::int32_t line_start_x_{};
     std::int32_t line_start_y_{};
     std::size_t line_echo_columns_{};
+    std::u16string line_echo_text_;
 };
 
 } // namespace corehost::conpty
