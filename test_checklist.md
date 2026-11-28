@@ -322,3 +322,9 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 说明 `WM_SIZE` 的 client 像素尺寸被 `apply_resize` 当成 console columns/rows，kernel 变成 944x441；
 - 选区因此落在 renderer view 的可见行之外，无法高亮/复制；
 - 未提交临时“忽略 resize”改动，因为会破坏 B22 resize 语义；下一步应把像素尺寸换算成 cell 行列后 apply_resize。
+### 2026-11-29 grid resize 尝试
+
+- 尝试用 renderer 计算出的 grid columns/rows 通过事件回传，再 `apply_resize`；
+- 启动后 `corehostw` 退出码 3，未产生 renderer 初始化日志；
+- 已回退该实验，未提交；当前代码保持 48/48 通过；
+- C1 选区仍未修复，下一步继续定位 grid 事件导致的启动退出。
