@@ -34,7 +34,7 @@
 - 完整配置 schema `corehost_config` 已建立并由 `window_entry` 接收；窗口/渲染层始终传递完整 config 对象，未实现项仅存储；
 - `config.hpp` 只依赖 libconfig 和标准库；颜色/字体类型已移入 libconfig；
 - `screen::text_measurement` 统一在 libconfig，console 直接使用；
-- 原生客户端只允许继承 std handles，禁止 `CONIN$`，见 `0020-native-client-testing.md`；
+- 原生客户端只允许继承 std handles，禁止 `CONIN$`，见 `0020-native-client-testing.md`；\n- IO 架构唯一有效设计见 `0025-io-architecture.md`；
 - 工作目录短路径不加 `\\\\?\\` 前缀，修复 cmd.exe UNC 警告；
 - 软换行区分 `wrap`/`wrapped`，修复 IME 尾随空白在 resize 时生成空白行；
 - clipboard I/O 使用 RAII 对象；
