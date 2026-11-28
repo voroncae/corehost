@@ -52,6 +52,9 @@ int main(int argc, char **argv)
     std::wstring path(narrow_path.begin(), narrow_path.end());
     std::wstring command = L"\"" + path + L"\" powershell.exe -NoProfile -Command \"Write-Output UIA-HELLO; Start-Sleep -Seconds 10\"";
 
+    HWND cache_guard = ::CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPED, 0, 0, 1, 1, nullptr, nullptr,
+                                          ::GetModuleHandleW(nullptr), nullptr);
+
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
@@ -107,8 +110,12 @@ int main(int argc, char **argv)
     {
         CONTROLTYPEID control_type{};
         bool found = false;
-        if (SUCCEEDED(root->get_CurrentControlType(&control_type)) && control_type == UIA_DocumentControlTypeId &&
-            SUCCEEDED(root->GetCurrentPatternAs(UIA_TextPatternId, IID_PPV_ARGS(&text_pattern))))
+        const auto type_hr = root->get_CurrentControlType(&control_type);
+        const auto pattern_hr = root->GetCurrentPatternAs(UIA_TextPatternId, IID_PPV_ARGS(&text_pattern));
+        std::fprintf(stderr, "uia control_type=%u type_hr=%08x pattern_hr=%08x\n",
+                     static_cast<unsigned>(control_type), static_cast<unsigned>(type_hr),
+                     static_cast<unsigned>(pattern_hr));
+        if (SUCCEEDED(type_hr) && control_type == UIA_DocumentControlTypeId && SUCCEEDED(pattern_hr))
         {
             for (int attempt = 0; attempt < 50 && !found; ++attempt)
             {
@@ -152,6 +159,10 @@ int main(int argc, char **argv)
     release(scroll_pattern);
     release(root);
     release(automation);
+    if (cache_guard != nullptr)
+    {
+        ::DestroyWindow(cache_guard);
+    }
     ::CoUninitialize();
 
     ::TerminateProcess(process.hProcess, 0);
