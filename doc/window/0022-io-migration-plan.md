@@ -16,7 +16,7 @@
 | 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 10 接入 |
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
 | 8 | console_server_ingress | 已完成 | `44b6af7` | 全量 23/23，`ConsoleKernelIngress.Reference`、`ConsoleConnectionIngress.Reference` |
-| 9 | console_raw_ingress | 进行中：非 cooked 文本/按键字节路径已完成 | `9a3e58d` | 全量 24/24，`ConsoleRawIngress.Reference` |
+| 9 | console_raw_ingress | 进行中：非 cooked 字节路径 + pending 状态已完成 | `55e74ed` | 全量 24/24，`ConsoleRawIngress.Reference` |
 | 10 | conpty_app | 未开始 | - | - |
 | 11 | defterm_app | 未开始 | - | - |
 | 12 | window_snapshot_sink | 未开始 | - | - |
@@ -24,7 +24,7 @@
 | 14 | real_window_app | 未开始 | - | - |
 | 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–8。模块 9 进行中：非 cooked 字节路径已完成；cooked/pending 未完成；模块 10 尚未创建。
+当前已完成模块 1–8。模块 9 进行中：非 cooked 字节路径 + pending 状态已完成；cooked/echo/alert 未完成；模块 10 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
