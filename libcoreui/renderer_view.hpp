@@ -291,6 +291,26 @@ class renderer_view final
 {
     renderer_view view{source.screen().width(), source.screen().height()};
     view.buffer().resize(view.width, view.height, source.state().default_style, true);
+    const auto &image_table = source.screen().images();
+    view.images.reserve(image_table.size());
+    view.images.push_back(renderer_image{});
+    for (std::uint32_t id = 1; id < image_table.size(); ++id)
+    {
+        renderer_image image;
+        image.fragment = image_table.at(id);
+        image.generation = image_table.generation(id);
+        if (const auto *pixels = image_table.pixels(id); pixels != nullptr)
+        {
+            image.pixels = *pixels;
+        }
+        const auto target_id = view.buffer().images().intern(image.fragment);
+        if (target_id == id && image_table.pixels(id) != nullptr)
+        {
+            view.buffer().images().set_pixels(target_id, image.pixels);
+        }
+        view.images.push_back(std::move(image));
+    }
+
     view.rows.resize(view.height);
     for (std::size_t y = 0; y < view.height; ++y)
     {
@@ -301,6 +321,13 @@ class renderer_view final
             const auto &value = source.screen().at(x, y);
             auto &target = row.cells[x];
             target.value = value;
+            if (value.has_image())
+            {
+                (void)view.buffer().write_image(x, y, value.image_fragment_id(), value.style(),
+                                                static_cast<screen::cell_width>(value.width()), value.hyperlink(),
+                                                value.flags());
+                continue;
+            }
             const auto cluster = source.screen().cluster_of(y, value);
             target.cluster.assign(cluster.begin(), cluster.end());
             if (!cluster.empty())
