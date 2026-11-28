@@ -20,11 +20,11 @@
 | 10 | conpty_app | 已完成（旧 session_loop 代码不可达，cleanup 删除） | `376eacf` | 全量 31/31；`ConptyRealServer.Reference`、4 个 ConsoleOutput*.Reference；生产入口已走新 app |
 | 11 | defterm_app | 已完成（旧 console_session 不可达，cleanup 删除） | `6091ecd` | 全量 32/32，`DeftermApp.Reference` 真实 ConDrv server smoke；defterm 入口已走新 app |
 | 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
-| 13 | real_window_source | 进行中：HWND 消息源/输入事件已完成，TSF/UIA/剪贴板未完成 | `3526d88` | 全量 34/34，`Window.RealSource` |
+| 13 | real_window_source | 进行中：HWND 消息源/输入背压/控制优先已完成，TSF/UIA/剪贴板未完成 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | real_window_app | 未开始 | - | - |
 | 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–12。模块 13 进行中：HWND 消息源/输入事件已完成；TSF/UIA/剪贴板未完成；模块 14 尚未创建。
+当前已完成模块 1–12。模块 13 进行中：HWND 消息源/输入背压/控制优先已完成；TSF/UIA/剪贴板未完成；模块 14 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
