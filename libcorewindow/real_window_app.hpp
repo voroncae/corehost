@@ -111,6 +111,7 @@ class real_window_app final
             uia_events_ = provider.as<IUiaEvents>();
             window_.set_uia_root(uia_provider_.get());
 
+
         }
 
         window_.show();
@@ -349,6 +350,7 @@ class real_window_app final
         if (uia_provider_)
         {
             (void)::UiaDisconnectProvider(uia_provider_.get());
+            ::UiaDisconnectAllProviders();
             window_.set_uia_root(nullptr);
             uia_provider_ = nullptr;
             uia_events_ = nullptr;
