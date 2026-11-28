@@ -204,7 +204,7 @@ ative_corehost_paste3.png`。
   - 见 D7 嵌套 cmd 测试。
 - [x] E2 pwsh.exe
   - 启动 PowerShell 7.7.0，提示符正常。
-- [ ] E3 edit.exe
+- [-] E3 edit.exe
   - edit 启动并显示 `EDIT-TEST`，状态栏/菜单正常；证据 `C:\\1\\wt_edit.png`。
 - [x] E4 vim.exe
   - vim 启动并正确显示文件内容和 `~` 行；退出流程未判定。
@@ -489,3 +489,10 @@ C8-LINE3`；
 - `cmd /k "for /L %i in (1,1,100) do @echo E8-LINE-%i"`；
 - 截图 `C:\1\e8_100lines.png` 显示 E8-LINE-80..100 和提示符；
 - E8 标记 `[x]`。
+### 2026-11-29 B22 DComp 尝试
+
+- 重新 SetContent、重建 visual、重建 target 都没有改变结果；
+- `ResizeBuffers` 已调用，但屏幕仍只显示旧尺寸内容；
+- 2026-11-29 截图 `C:\1\b22_target.png` 仍为 700x350 内容 + 黑区；
+- 实验全部回退，B22 保持 `[ ]`；
+- E3：系统 `edit.exe` 打开为空白 GUI/需交互，标记 `[-]` 环境限制。
