@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <msctf.h>
 #include <winrt/base.h>
+#include "utility/log.hpp"
 
 #include <string>
 #include <string_view>

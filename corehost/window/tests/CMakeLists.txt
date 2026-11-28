@@ -24,3 +24,9 @@ add_executable(test_real_window_source
 target_link_libraries(test_real_window_source PRIVATE libcorewindow)
 add_test(NAME Window.RealSource COMMAND test_real_window_source)
 set_tests_properties(Window.RealSource PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_window_tsf_input
+    test_window_tsf_input.cpp
+)
+target_link_libraries(test_window_tsf_input PRIVATE libcorewindow)
+add_test(NAME Window.TsfDisabled COMMAND test_window_tsf_input)
+set_tests_properties(Window.TsfDisabled PROPERTIES LABELS "window" TIMEOUT 30)
