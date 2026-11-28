@@ -108,7 +108,7 @@ review 目标：修复根因，不降低性能。
   - CUP/CUU/CUD/CUF/CUB 已做同一窗口截图，未逐项断言坐标。
 - [x] B13 save/restore cursor（ESC 7 / ESC 8）
   - `SAVE-...RESTORED` 截图通过。
-- [ ] B14 EL/ED 各模式
+- [x] B14 EL/ED 各模式
   - EL0/EL1/EL2/ED0 可视化通过；ED1/ED2 清屏后仅保留光标行，验证通过。
 - [x] B15 scroll region、LF/IND/RI
 - [x] B16 alternate screen 1049 进入/退出
@@ -594,3 +594,12 @@ C8-LINE3`；
   - region 内显示 B15-REGION-8..12，已滚动；
   - `B15-OUTSIDE-BOTTOM` 保留；
 - B15 标记 `[x]`。
+### 2026-11-29 B14 通过
+
+- EL0：`C:\1\b14_el.png` 显示 `EL0-EL0-X`；
+- EL1：`EL1-Y`，左侧被清除；
+- EL2：`EL2-Z`；
+- ED0：`ED0-OK`；
+- ED1：`C:\1\b14_ed1.png` 只保留 `ED1-OK`；
+- ED2：`C:\1\b14_ed2.png` 只保留 `ED2-OK`；
+- B14 标记 `[x]`。
