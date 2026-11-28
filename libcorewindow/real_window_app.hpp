@@ -262,7 +262,12 @@ class real_window_app final
             }
             kernel_.input().push(consoleinput::input_event{
                 .type = consoleinput::input_event_type::key,
-                .key = consoleinput::key_event{.key = static_cast<consoleinput::virtual_key>(event.character)},
+                .key = consoleinput::key_event{
+                    .key = static_cast<consoleinput::virtual_key>(event.character),
+                    .control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
+                                                                 (event.shift ? 0x0010U : 0U) |
+                                                                 (event.alt ? 0x0002U : 0U)),
+                },
             });
             input_event_.set();
             return false;

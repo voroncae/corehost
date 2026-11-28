@@ -46,6 +46,8 @@ struct window_input_event
     std::int16_t mouse_y{};
     bool button_down{};
     bool control{};
+    bool shift{};
+    bool alt{};
 };
 
 // Real-window input source. It owns only the HWND message loop and emits input
@@ -333,6 +335,8 @@ class real_window_source final
             event.type = window_input_event::kind::key;
             event.character = static_cast<char16_t>(wparam);
             event.control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            event.shift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            event.alt = (::GetKeyState(VK_MENU) & 0x8000) != 0;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
