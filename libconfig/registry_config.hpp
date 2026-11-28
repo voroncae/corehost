@@ -41,15 +41,6 @@ class reader final
         return true;
     }
 
-    [[nodiscard]] bool qword(std::wstring_view name, std::uint64_t &value) const noexcept
-    {
-        DWORD type = 0;
-        DWORD size = sizeof(value);
-        const auto result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_QWORD, &type,
-                                           &value, &size);
-        return result == ERROR_SUCCESS && type == REG_QWORD && size == sizeof(value);
-    }
-
     [[nodiscard]] bool text(std::wstring_view name, std::wstring &value) const noexcept
     {
         DWORD type = 0;
@@ -83,7 +74,7 @@ class reader final
         return true;
     }
 
-    [[nodiscard]] bool f32(std::wstring_view name, float &value) const noexcept
+    [[nodiscard]] bool float32(std::wstring_view name, float &value) const noexcept
     {
         std::uint32_t raw = 0;
         if (!dword(name, raw))
@@ -99,6 +90,20 @@ class reader final
                                    const std::array<std::pair<std::wstring_view, E>, N> &values,
                                    E &value) const noexcept
     {
+        std::uint32_t numeric = 0;
+        if (dword(name, numeric))
+        {
+            for (const auto &[key, candidate] : values)
+            {
+                (void)key;
+                if (static_cast<std::uint32_t>(candidate) == numeric)
+                {
+                    value = candidate;
+                    return true;
+                }
+            }
+            return false;
+        }
         std::wstring text_value;
         if (!text(name, text_value))
         {
@@ -118,6 +123,17 @@ class reader final
   private:
     HKEY key_{};
 };
+
+inline bool read_signed(const reader &source, std::wstring_view name, std::int32_t &target) noexcept
+{
+    std::uint32_t bits = 0;
+    if (!source.dword(name, bits))
+    {
+        return false;
+    }
+    target = std::bit_cast<std::int32_t>(bits);
+    return true;
+}
 
 inline void copy_color(const reader &source, std::wstring_view name, console_color &target) noexcept
 {
@@ -143,7 +159,7 @@ inline void read_axes(const reader &source, std::wstring_view prefix,
     {
         key.resize(base_size);
         key.append(names[index]);
-        source.f32(key, axes[index].value);
+        source.float32(key, axes[index].value);
     }
 }
 
@@ -172,7 +188,7 @@ inline void read_scheme(const reader &source, std::wstring_view prefix, color_sc
                        std::array{std::pair{L"background"sv, cursor_text_mode::background},
                                   std::pair{L"reverse"sv, cursor_text_mode::reverse}},
                        scheme.cursor_text);
-    source.f32(make_key(L"faint_opacity"), scheme.faint_opacity);
+    source.float32(make_key(L"faint_opacity"), scheme.faint_opacity);
     source.enumeration(make_key(L"palette.faint"),
                        std::array{std::pair{L"blend_background"sv, faint_mode::blend_background},
                                   std::pair{L"alpha"sv, faint_mode::alpha}},
@@ -227,22 +243,27 @@ inline void read_fallbacks(const reader &source, const corehost_config &defaults
     split_fallbacks(text, list);
     std::wstring range_key;
     range_key.reserve(64);
-    for (std::int32_t index = 0; index < list.count; ++index)
+    for (std::uint32_t index = 0; index < list.count; ++index)
     {
         auto &entry = list.entries[static_cast<std::size_t>(index)];
+        entry.range = defaults.font.family_fallback_list.entries[0].range;
         range_key.assign(entry.family);
-        range_key.append(L".range");
-        std::uint64_t range = 0;
-        if (source.qword(range_key, range))
+        range_key.append(L".range_first");
+        std::uint32_t first = 0;
+        if (source.dword(range_key, first))
         {
-            const auto first = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(range & 0xFFFFFFFFu));
-            const auto last = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(range >> 32));
-            entry.range = unicode_range{static_cast<std::uint32_t>((std::max)(first, 0)),
-                                        static_cast<std::uint32_t>((std::max)(last, first))};
+            entry.range.first = first;
         }
-        else
+        range_key.assign(entry.family);
+        range_key.append(L".range_last");
+        std::uint32_t last = 0;
+        if (source.dword(range_key, last))
         {
-            entry.range = defaults.font.family_fallback_list.entries[0].range;
+            entry.range.last = last;
+        }
+        if (entry.range.last < entry.range.first)
+        {
+            entry.range.last = entry.range.first;
         }
     }
 }
@@ -279,13 +300,6 @@ inline corehost_config load_config_from_registry() noexcept
         return config;
     }
     const auto source = registry_detail::reader{key.get()};
-    const auto read_signed = [&](std::wstring_view name, std::int32_t &target) noexcept {
-        std::uint32_t bits = 0;
-        if (source.dword(name, bits))
-        {
-            target = std::bit_cast<std::int32_t>(bits);
-        }
-    };
 
     source.enumeration(L"console.text_measurement",
                        std::array{std::pair{L"console"sv, screen::text_measurement::console},
@@ -304,9 +318,9 @@ inline corehost_config load_config_from_registry() noexcept
     registry_detail::read_scheme(source, L"color.light.", config.color.light);
     registry_detail::read_scheme(source, L"color.dark.", config.color.dark);
 
-    source.f32(L"background.background_opacity", config.background.opacity);
+    source.float32(L"background.background_opacity", config.background.opacity);
     source.text(L"background.image", config.background.image);
-    source.f32(L"background.image_opacity", config.background.image_opacity);
+    source.float32(L"background.image_opacity", config.background.image_opacity);
 
     source.enumeration(L"cursor.style",
                        std::array{std::pair{L"automatic"sv, cursor_style::automatic},
@@ -320,7 +334,7 @@ inline corehost_config load_config_from_registry() noexcept
     source.dword(L"cursor.blink_rate", config.cursor.blink_rate);
 
     registry_detail::read_fallbacks(source, config, config.font.family_fallback_list);
-    source.f32(L"font.size", config.font.size);
+    source.float32(L"font.size", config.font.size);
     source.enumeration(L"font.rendering_mode",
                        std::array{std::pair{L"default"sv, uitext::font_rendering_mode::default_mode},
                                   std::pair{L"aliased"sv, uitext::font_rendering_mode::aliased},
@@ -430,8 +444,8 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"maximized"sv, launch_mode::maximized},
                                   std::pair{L"fullscreen"sv, launch_mode::fullscreen}},
                        config.window_behavior.launch);
-    read_signed(L"window.position_x", config.window_behavior.position_x);
-    read_signed(L"window.position_y", config.window_behavior.position_y);
+    registry_detail::read_signed(source, L"window.position_x", config.window_behavior.position_x);
+    registry_detail::read_signed(source, L"window.position_y", config.window_behavior.position_y);
     source.boolean(L"window.always_on_top", config.window_behavior.always_on_top);
     source.boolean(L"window.inherit_working_directory", config.window_behavior.inherit_working_directory);
     source.boolean(L"window.allow_move_resize", config.window_behavior.allow_move_resize);
@@ -442,12 +456,12 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"lf"sv, copy_line_ending::lf}},
                        config.window.copy_ending);
 
-    read_signed(L"scrollback.lines", config.scrollback.lines);
+    registry_detail::read_signed(source, L"scrollback.lines", config.scrollback.lines);
     source.boolean(L"scrollback.smooth", config.scrollback.smooth);
     source.boolean(L"scrollback.scroll_on_output", config.scrollback.scroll_on_output);
     source.boolean(L"scrollback.scroll_to_bottom_on_input", config.scrollback.scroll_to_bottom_on_input);
     source.dword(L"scrollback.animation_duration", config.scrollback.animation_duration);
-    source.f32(L"scrollback.width", config.scrollback.width);
+    source.float32(L"scrollback.width", config.scrollback.width);
 
     source.enumeration(L"bell.mode",
                        std::array{std::pair{L"none"sv, bell_mode_full::none},
@@ -520,7 +534,7 @@ inline corehost_config load_config_from_registry() noexcept
                        std::array{std::pair{L"auto_hide"sv, scrollbar_visibility::auto_hide},
                                   std::pair{L"always"sv, scrollbar_visibility::always}},
                        config.window.scrollbar);
-    source.f32(L"window.font_size_dip", config.window.font_size_dip);
+    source.float32(L"window.font_size_dip", config.window.font_size_dip);
     source.enumeration(L"window.cursor_shape",
                        std::array{std::pair{L"automatic"sv, cursor_style::automatic},
                                   std::pair{L"beam"sv, cursor_style::beam},
@@ -530,7 +544,7 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"hollow_block"sv, cursor_style::hollow_block},
                                   std::pair{L"vintage"sv, cursor_style::vintage}},
                        config.window.cursor_shape);
-    read_signed(L"window.scrollback_lines", config.window.scrollback_lines);
+    registry_detail::read_signed(source, L"window.scrollback_lines", config.window.scrollback_lines);
     source.dword(L"window.mouse_wheel_lines", config.window.mouse_wheel_lines);
     source.enumeration(L"window.right_click",
                        std::array{std::pair{L"automatic"sv, right_click_action::automatic},
