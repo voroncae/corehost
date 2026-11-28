@@ -109,6 +109,33 @@ class real_window_app final
         }
     }
 
+    void update_minimum_window_size()
+    {
+        RECT client{};
+        if (::GetClientRect(window_.handle(), &client) == FALSE)
+        {
+            return;
+        }
+        const auto columns = renderer_.grid_columns();
+        const auto rows = renderer_.grid_rows();
+        const auto client_width = client.right - client.left;
+        const auto client_height = client.bottom - client.top;
+        if (columns < 2 || rows < 2 || client_width <= 0 || client_height <= 0)
+        {
+            return;
+        }
+        const auto cell_width = client_width / static_cast<int>(columns);
+        const auto cell_height = client_height / static_cast<int>(rows);
+        const auto minimum_client_width = static_cast<int>(config_.console.min_columns) * cell_width;
+        const auto minimum_client_height = static_cast<int>(config_.console.min_rows) * cell_height;
+        RECT frame{0, 0, minimum_client_width, minimum_client_height};
+        const auto style = ::GetWindowLongPtrW(window_.handle(), GWL_STYLE);
+        const auto ex_style = ::GetWindowLongPtrW(window_.handle(), GWL_EXSTYLE);
+        (void)::AdjustWindowRectExForDpi(&frame, static_cast<DWORD>(style), FALSE, static_cast<DWORD>(ex_style),
+                                         ::GetDpiForWindow(window_.handle()));
+        window_.set_minimum_track_size(frame.right - frame.left, frame.bottom - frame.top);
+    }
+
     void start()
     {
 
@@ -132,6 +159,7 @@ class real_window_app final
         {
             kernel_ingress_.apply_resize(static_cast<std::uint16_t>(renderer_.grid_columns()),
                                          static_cast<std::uint16_t>(renderer_.grid_rows()));
+            update_minimum_window_size();
         }
         LOG2("app server start");
         server_.start();
@@ -221,6 +249,7 @@ class real_window_app final
                         },
                     });
                     input_event_.set();
+                    update_minimum_window_size();
                     submit_view();
                 }
                 continue;

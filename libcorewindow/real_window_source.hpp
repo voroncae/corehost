@@ -129,6 +129,12 @@ class real_window_source final
         }
     }
 
+    void set_minimum_track_size(int width, int height) noexcept
+    {
+        minimum_track_width_ = std::max(width, 0);
+        minimum_track_height_ = std::max(height, 0);
+    }
+
     void set_uia_root(IRawElementProviderSimple *root) noexcept
     {
         uia_root_ = root;
@@ -450,6 +456,18 @@ class real_window_source final
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
+        case WM_GETMINMAXINFO: {
+            auto *info = reinterpret_cast<MINMAXINFO *>(lparam);
+            if (self->minimum_track_width_ > 0)
+            {
+                info->ptMinTrackSize.x = std::max<LONG>(info->ptMinTrackSize.x, self->minimum_track_width_);
+            }
+            if (self->minimum_track_height_ > 0)
+            {
+                info->ptMinTrackSize.y = std::max<LONG>(info->ptMinTrackSize.y, self->minimum_track_height_);
+            }
+            return 0;
+        }
         case WM_CLOSE: {
             window_input_event event;
             event.type = window_input_event::kind::close;
@@ -482,6 +500,8 @@ class real_window_source final
     void *uia_factory_context_{};
     short width_{};
     short height_{};
+    int minimum_track_width_{};
+    int minimum_track_height_{};
     bool enable_tsf_{};
     HWND hwnd_{};
     std::unique_ptr<window_tsf_input> tsf_;
