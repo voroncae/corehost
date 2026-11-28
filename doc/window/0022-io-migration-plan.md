@@ -15,14 +15,14 @@
 | 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
 | 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 8 接入 |
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
-| 8 | conpty_app | 未开始 | - | - |
+| 8 | conpty_app | 未开始（含 kernel ingress） | - | - |
 | 9 | defterm_app | 未开始 | - | - |
 | 10 | window_snapshot_sink | 未开始 | - | - |
 | 11 | real_window_source | 未开始 | - | - |
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–7。模块 8 尚未创建任何文件。
+当前已完成模块 1–7。模块 8 已分析出需要先补 kernel ingress，尚未创建代码。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -68,7 +68,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 | 5 | pty_signal_source | ConPTY signal 精确单槽 | 1,2,3 |
 | 6 | condrv_server_source | ConDrv 请求/完成按连接进入 kernel | 1,2 |
 | 7 | terminal_sink | ConPTY VT 输出从 kernel 分离 | 1,2,6 |
-| 8 | conpty_app | 组合并替换 conpty 旧路径 | 1–7 |
+| 8 | conpty_app | 先补 kernel ingress，再组合并替换 conpty 旧路径 | 1–7 |
 | 9 | defterm_app | pseudo + server + null sink | 1–6,8 |
 | 10 | window_snapshot_sink | real window 的 delta→snapshot | 1 |
 | 11 | real_window_source | 真窗口消息/TSF/UIA/剪贴板线程 | 1,2,3 |
@@ -259,7 +259,15 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 ### 目标
 
-组合：
+先补 `console_kernel` 的 ingress：
+
+- 输入应用；
+- raw write；
+- signal resize/clear；
+- server API 请求；
+- pending read 完成。
+
+再组合：
 
 ```text
 pty_input_source

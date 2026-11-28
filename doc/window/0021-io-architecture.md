@@ -58,6 +58,18 @@
 
 线程：1 个 `win32::basic_thread`。
 
+### 3.1.1 kernel ingress
+
+console_kernel 还必须提供 conpty_app 所需的入口，而不是让 app 直接碰 screen/state：
+
+- 接收 pty_input_source 的已解码输入；
+- 接收 raw write 并驱动 VT parser/applier；
+- 接收 pty signal 的 resize/clear；
+- 接收 server source 的 API 请求、完成 pending read；
+- 产生 console_output。
+
+这些入口属于 kernel，不属于 source/sink，也不依赖 HWND、terminal_writer、D3D。
+
 ### 3.2 source
 
 每个 source 独占线程，拥有自己的 OS 句柄/HWND，只负责把该来源的事件转成
