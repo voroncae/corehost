@@ -25,7 +25,7 @@
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
 | 16 | window_renderer_snapshot | 已完成：window_host 使用具体 view worker | `e79347e` | 全量 46/46，`Window.RendererView*`、kernel/real smoke |
 | 17 | real_window_app | 已完成：生产 window_entry 已切换到新 app | `e1ae063` | 全量 48/48；`Window.RealWindowApp`、`Window.RealWindowMouse`；UIA 暂缓 |
-| 18 | window_uia | 进行中：provider 已改为 renderer_view，provider text 测试通过；app 文档接线 UIA smoke 仍失败 | `913a320` | 全量 50/50；`Window.UIAProviderText`；`Window.UIA` 暂 disable |
+| 18 | window_uia | 进行中：provider/renderer_view 与文本测试通过；跨进程 UIA 文本仍失败 | `4bc75c1` | 全量 50/50；`Window.UIAProviderText`；`Window.UIA` 暂 disable |
 | 19 | cleanup | 未开始 | - | - |
 
 当前已完成模块 1–17。模块 18 window_uia 进行中：provider/renderer_view 与文本测试通过；app 文档接线未完成，`Window.UIA` 仍 disabled。
