@@ -1,4 +1,4 @@
-# corehost 异步 IO 模型设计
+# corehost 异步 IO 模型设计（已由 0021 取代）\n\n> 本文的无锁单槽/原子争抢方案已废弃；延迟优先、事件驱动版本见 `0021-latency-first-io-model.md`。
 
 ## 1. 结论
 
