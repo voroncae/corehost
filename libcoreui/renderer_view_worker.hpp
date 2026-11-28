@@ -72,6 +72,18 @@ class renderer_view_worker final
         transparent_background_.store(transparent, std::memory_order_relaxed);
     }
 
+    void scroll_by_wheel(int delta) noexcept
+    {
+        pending_wheel_delta_.fetch_add(delta, std::memory_order_relaxed);
+        (void)::SetEvent(wake_event_.get());
+    }
+
+    void scroll_by_drag_pixels(int pixels) noexcept
+    {
+        pending_drag_pixels_.fetch_add(pixels, std::memory_order_relaxed);
+        (void)::SetEvent(wake_event_.get());
+    }
+
     void scroll_by_rows(double rows) noexcept
     {
         pending_scroll_rows_.fetch_add(rows, std::memory_order_relaxed);
@@ -1180,7 +1192,7 @@ class renderer_view_worker final
                     const auto history_rows = view_.history_size();
                     const auto clamped = std::min(target_row, history_rows);
                     view_.set_scroll_pixels(static_cast<double>(clamped) * row_height_px);
-                    scroll_at_top_ = clamped >= history_rows;
+                    scroll_at_top_ = history_rows != 0 && clamped >= history_rows;
                     scroll_at_bottom_ = clamped == 0;
                 }
                 const auto pending_rows = pending_scroll_rows_.exchange(0, std::memory_order_relaxed);
@@ -1199,6 +1211,43 @@ class renderer_view_worker final
                         scroll_at_bottom_ = false;
                     }
                 }
+                const auto history_now = view_.history_size();
+                const auto apply_content_delta = [&](double delta) {
+                    if (delta == 0.0 ||
+                        (delta > 0.0 && scroll_at_top_) || (delta < 0.0 && scroll_at_bottom_))
+                    {
+                        return;
+                    }
+                    view_.scroll_by_pixels(delta);
+                    if (delta < 0.0)
+                    {
+                        scroll_at_top_ = false;
+                    }
+                    else
+                    {
+                        scroll_at_bottom_ = false;
+                    }
+                };
+                const auto wheel_delta = pending_wheel_delta_.exchange(0, std::memory_order_relaxed);
+                if (wheel_delta != 0)
+                {
+                    apply_content_delta(static_cast<double>(wheel_delta) / 120.0 * 3.0 * row_height_px);
+                }
+                const auto drag_delta = pending_drag_pixels_.exchange(0, std::memory_order_relaxed);
+                if (drag_delta != 0 && history_now != 0)
+                {
+                    const auto client_height = client_height_px_ > 0.0f
+                                                   ? static_cast<double>(client_height_px_)
+                                                   : static_cast<double>(rows) * row_height_px;
+                    const auto track_height = std::max(1.0, client_height - 48.0);
+                    const auto thumb_height = std::clamp(track_height * static_cast<double>(rows) /
+                                                             static_cast<double>(history_now + rows),
+                                                         std::min(24.0, track_height), track_height);
+                    const auto travel = std::max(1.0, track_height - thumb_height);
+                    const auto max_scroll = static_cast<double>(history_now) * row_height_px;
+                    const auto content_delta = static_cast<double>(drag_delta) * max_scroll / travel;
+                    apply_content_delta(content_delta);
+                }
                 view_scroll_pixels_ = view_.scroll_pixels();
                 const auto history = view_.history_size();
                 auto pixels = view_.scroll_pixels();
@@ -1211,13 +1260,21 @@ class renderer_view_worker final
                     view_scroll_pixels_ = pixels;
                 }
                 const auto max_scroll = static_cast<double>(history) * row_height_px;
-                if (!scroll_at_top_)
+                if (history == 0)
                 {
-                    scroll_at_top_ = pixels >= max_scroll - 0.5;
+                    scroll_at_top_ = false;
+                    scroll_at_bottom_ = true;
                 }
-                if (!scroll_at_bottom_)
+                else
                 {
-                    scroll_at_bottom_ = pixels <= 0.5;
+                    if (!scroll_at_top_)
+                    {
+                        scroll_at_top_ = pixels >= max_scroll - 0.5;
+                    }
+                    if (!scroll_at_bottom_)
+                    {
+                        scroll_at_bottom_ = pixels <= 0.5;
+                    }
                 }
                 scroll_changed = resized || std::abs(pixels - scroll_pixels_) > 0.01 ||
                                  history != history_size_;
@@ -1550,6 +1607,8 @@ class renderer_view_worker final
     std::atomic_bool atlas_upload_requested_{};
     std::atomic_bool transparent_background_{};
     std::atomic<double> pending_scroll_rows_{};
+    std::atomic<int> pending_wheel_delta_{};
+    std::atomic<int> pending_drag_pixels_{};
     std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
     double view_scroll_pixels_{};
     std::atomic<std::size_t> current_scroll_row_{};

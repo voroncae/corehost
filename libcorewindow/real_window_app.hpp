@@ -369,7 +369,7 @@ class real_window_app final
             LOG2("wheel delta=%d alternate=%d", event.wheel_delta, kernel_.screen().alternate_active() ? 1 : 0);
             if (!kernel_.screen().alternate_active())
             {
-                renderer_.scroll_by_rows(static_cast<double>(event.wheel_delta) / 120.0);
+                renderer_.scroll_by_wheel(event.wheel_delta);
                 return;
             }
             kernel_.input().push(consoleinput::input_event{
@@ -467,8 +467,7 @@ class real_window_app final
         if (!dragging_scrollbar_ && !event.moved && event.button_down && over)
         {
             dragging_scrollbar_ = true;
-            drag_start_y_ = event.mouse_y;
-            drag_start_row_ = renderer_.scroll_row();
+            drag_last_y_ = event.mouse_y;
         }
         else if (dragging_scrollbar_ && !event.button_down && !event.moved)
         {
@@ -483,12 +482,12 @@ class real_window_app final
         {
             return true;
         }
-        const auto history = kernel_.screen().history_size();
-        const auto travel = std::max<int>(1, client.bottom - 48);
-        const auto delta_rows = static_cast<double>(drag_start_y_ - event.mouse_y) *
-                                static_cast<double>(history) / static_cast<double>(travel);
-        const auto row = static_cast<std::size_t>(std::llround(static_cast<double>(drag_start_row_) + delta_rows));
-        renderer_.set_scroll_row(std::min(row, history));
+        const auto delta = drag_last_y_ - event.mouse_y;
+        drag_last_y_ = event.mouse_y;
+        if (delta != 0)
+        {
+            renderer_.scroll_by_drag_pixels(delta);
+        }
         return true;
     }
 
@@ -707,8 +706,7 @@ class real_window_app final
     bool focused_{true};
     bool scrollbar_hovered_{};
     bool dragging_scrollbar_{};
-    int drag_start_y_{};
-    std::size_t drag_start_row_{};
+    int drag_last_y_{};
     win32::event input_space_{win32::create_tag, true, false};
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};
