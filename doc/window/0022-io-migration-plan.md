@@ -19,12 +19,12 @@
 | 9 | console_raw_ingress | 已完成 | `4f42b8c` | 全量 26/26，`ConsoleRawIngress.Reference`、`ConsoleServerIngress.Reference`、`ConsoleServerFramePump.Reference`；pending 不重复完成 |
 | 10 | conpty_app | 已完成（旧 session_loop 代码不可达，cleanup 删除） | `376eacf` | 全量 31/31；`ConptyRealServer.Reference`、4 个 ConsoleOutput*.Reference；生产入口已走新 app |
 | 11 | defterm_app | 已完成（旧 console_session 不可达，cleanup 删除） | `6091ecd` | 全量 32/32，`DeftermApp.Reference` 真实 ConDrv server smoke；defterm 入口已走新 app |
-| 12 | window_snapshot_sink | 未开始 | - | - |
+| 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
 | 13 | real_window_source | 未开始 | - | - |
 | 14 | real_window_app | 未开始 | - | - |
 | 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–11。生产 conpty/defterm 入口已走新 app；旧 session_loop/console_session 代码保留但不可达，模块 15 cleanup 删除。模块 12 尚未创建。
+当前已完成模块 1–12。生产 conpty/defterm 入口已走新 app；旧 session_loop/console_session 代码保留但不可达，模块 15 cleanup 删除。模块 13 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -51,7 +51,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `32/32` tests passed；
+- `33/33` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -466,7 +466,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 32/32；
+- 全量 tests 33/33；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
