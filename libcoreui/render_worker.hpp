@@ -33,11 +33,10 @@ namespace corehost::window
 
 // Owns the renderer, text engine and atlas. It samples console damage on
 // compositor clock ticks and presents only when something changed.
-template <typename RendererConsoleViewParameter>
 class render_worker final
 {
   public:
-    render_worker(RendererConsoleViewParameter &console, win32::srwlock &console_mutex, const corehost_config &config,
+    render_worker(console &console, win32::srwlock &console_mutex, const corehost_config &config,
                   win32::handle_view damage_event)
         : columns{console.buffer().width()}, rows{console.buffer().height()}, console_{console}, console_mutex_{console_mutex},
           config_{config}, scheme_{select_scheme(config.color, config.window.dark_mode)},
@@ -83,7 +82,7 @@ class render_worker final
         assert(window != nullptr);
         assert(!thread_.valid());
         window_ = window;
-        thread_ = win32::basic_thread{&render_worker<RendererConsoleViewParameter>::thread_entry, this, {.name = L"corehost-window-render"}};
+        thread_ = win32::basic_thread{&render_worker::thread_entry, this, {.name = L"corehost-window-render"}};
     }
 
     void stop()
@@ -102,7 +101,7 @@ class render_worker final
   private:
     static DWORD WINAPI thread_entry(LPVOID self)
     {
-        static_cast<render_worker<RendererConsoleViewParameter> *>(self)->run();
+        static_cast<render_worker *>(self)->run();
         return 0;
     }
 
@@ -1320,7 +1319,7 @@ class render_worker final
     std::size_t columns{};
     std::size_t rows{};
 
-    RendererConsoleViewParameter &console_;
+    console &console_;
     win32::srwlock &console_mutex_;
     HWND window_{};
     d3d12ui::d3d12_window_renderer renderer_;
