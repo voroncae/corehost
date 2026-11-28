@@ -23,12 +23,12 @@
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
-| 16 | window_renderer_snapshot | 进行中：renderer_view/scroll/resize 已完成；改为具体 renderer_view_worker，不使用模板 | `324304e` | 全量 41/41，`Window.RendererView`、`Window.ScrollModel`、`Window.ResizeModel` |
+| 16 | window_renderer_snapshot | 进行中：renderer_view_worker 已实现并可编译，生产接线未完成 | `cda2525` | 全量 42/42，`Window.RendererView`、`Window.RendererViewWorker`、scroll/resize |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–15。模块 16 进行中：renderer_view/scroll/resize 已完成；模板方案已废弃，改为具体 renderer_view_worker；real_window_app/UIA 顺延。
+当前已完成模块 1–15。模块 16 进行中：renderer_view_worker 已实现并可编译；生产接线未完成；real_window_app/UIA 顺延。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -55,7 +55,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `41/41` tests passed；
+- `42/42` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -580,7 +580,7 @@ UIA provider 的 COM 虚接口是外部要求；新 source/command 接口仍禁�
 
 ### 验收
 
-- 全量 tests 41/41；
+- 全量 tests 42/42；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
