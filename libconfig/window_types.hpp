@@ -115,6 +115,6 @@ namespace corehost::window
         acrylic,
     };
 
-    inline constexpr backdrop_mode default_backdrop_mode = backdrop_mode::acrylic;
+    inline constexpr backdrop_mode default_backdrop_mode = backdrop_mode::none;
     inline constexpr console_palette default_palette = console_palette::campbell();
 }
