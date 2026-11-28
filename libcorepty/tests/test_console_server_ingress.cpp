@@ -1,0 +1,51 @@
+#include "console_connection_ingress.hpp"
+#include "console_kernel.hpp"
+#include "console_kernel_ingress.hpp"
+#include "console_raw_ingress.hpp"
+#include "console_server_ingress.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+
+int main()
+{
+    corehost::console::console_kernel kernel{20, 2};
+    kernel.state().input_mode &= ~0x0002;
+    corehost::console::console_kernel_ingress kernel_ingress{kernel};
+    corehost::conpty::console_connection_ingress connection{win32::handle_view{}, win32::handle_view{},
+                                                            win32::handle_view{}, kernel};
+    corehost::conpty::console_raw_ingress raw{kernel};
+    corehost::conpty::console_server_ingress server{connection, kernel_ingress, raw};
+
+    corehost::coreio::io_msg read{};
+    read.descriptor.Function = CONSOLE_IO_RAW_READ;
+    read.descriptor.OutputSize = sizeof(read.body);
+    if (server.handle(read) || !raw.read_pending())
+    {
+        std::fprintf(stderr, "server raw suspend failed\n");
+        return EXIT_FAILURE;
+    }
+
+    kernel_ingress.feed_input(u"K");
+    if (!server.complete_pending() || read.complete.IoStatus.Status != 0 || read.complete.IoStatus.Information != 1 ||
+        read.body[0] != 'K')
+    {
+        std::fprintf(stderr, "server raw complete failed\n");
+        return EXIT_FAILURE;
+    }
+
+    corehost::coreio::io_msg api{};
+    api.descriptor.Function = CONSOLE_IO_USER_DEFINED;
+    api.descriptor.InputSize = sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_SCREENBUFFERINFO_MSG);
+    api.descriptor.OutputSize = sizeof(api.body);
+    auto *header = reinterpret_cast<CONSOLE_MSG_HEADER *>(api.body);
+    header->ApiNumber = ConsolepGetScreenBufferInfo;
+    if (!server.handle(api) || api.complete.IoStatus.Status != 0)
+    {
+        std::fprintf(stderr, "server api route failed\n");
+        return EXIT_FAILURE;
+    }
+
+    std::printf("console server ingress test passed\n");
+    return EXIT_SUCCESS;
+}
