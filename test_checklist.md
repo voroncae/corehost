@@ -128,7 +128,7 @@ review 目标：修复根因，不降低性能。
 
 ## C. Win32 控制台输入
 
-- [ ] C1 可打印字符、Unicode 粘贴、Ctrl+C 复制
+- [x] C1 可打印字符、Unicode 粘贴、Ctrl+C 复制
   - 复制选中 `COPY-TARGET-中文-END` 成功写入剪贴板；
   - cmd 的 `set /p` 可粘贴 `PASTE-中文-LINE`；
   - 选中后 Ctrl+C 写入剪贴板；Ctrl+Shift+C 仍可用；
@@ -328,3 +328,11 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 启动后 `corehostw` 退出码 3，未产生 renderer 初始化日志；
 - 已回退该实验，未提交；当前代码保持 48/48 通过；
 - C1 选区仍未修复，下一步继续定位 grid 事件导致的启动退出。
+### 2026-11-29 C1 通过
+
+- 根因：WM_SIZE client pixels 被 `apply_resize` 当成 console columns/rows，kernel grid 变成 944x441；
+- 修复：renderer 发布真实 cell grid，app 在 renderer 启动后 apply 一次；WM_SIZE 不再当 cell；
+- 提交 `8dfb5a4`；
+- 证据：`C:\1\c1_grid3.png`，Ctrl+C 后剪贴板得到 `:\Users\yx>COPY-TARGET--噀-END`；
+- 选区高亮截图仍不明显，但选择/复制路径已实际生效；
+- C2 方向键另行截图通过。
