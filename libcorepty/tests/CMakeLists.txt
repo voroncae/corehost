@@ -72,3 +72,9 @@ add_executable(test_conpty_app
 target_link_libraries(test_conpty_app PRIVATE libcorepty)
 add_test(NAME ConptyApp.Reference COMMAND test_conpty_app)
 set_tests_properties(ConptyApp.Reference PROPERTIES LABELS "conptyapp" TIMEOUT 30)
+add_executable(test_console_output_equivalence
+    test_console_output_equivalence.cpp
+)
+target_link_libraries(test_console_output_equivalence PRIVATE libcorepty)
+add_test(NAME ConsoleOutputEquivalence.Reference COMMAND test_console_output_equivalence)
+set_tests_properties(ConsoleOutputEquivalence.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
