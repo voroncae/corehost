@@ -1,6 +1,6 @@
 #include "defterm.hpp"
 
-#include "console_session.hpp"
+
 #include "defterm_app.hpp"
 #include "win32_transport.hpp"
 #include "connect_policy.hpp"

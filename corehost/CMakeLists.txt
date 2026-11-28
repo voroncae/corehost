@@ -19,7 +19,6 @@ target_sources(corehost
             FILES
                 cli/console_arguments.hpp
                 defterm/connect_policy.hpp
-                defterm/console_session.hpp
                 defterm/defterm.hpp
                 defterm/handoff_session.hpp
                 defterm/signal.hpp
