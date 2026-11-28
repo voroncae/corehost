@@ -182,15 +182,15 @@ ative_corehost_paste3.png`。
 ## D. 控制台行为
 
 - [-] D1 滚上/滚下与 scrollback：原版 conhost 对照同样无历史，非 corehost 回归
-- [ ] D2 cls/clear 后内容与光标
+- [x] D2 cls/clear 后内容与光标
   - `Clear-Host` 后旧内容不在 UIA 文本，CLEAR-READY/F1 输出正常。
 - [ ] D3 resize 保留内容、重新换行
 - [ ] D4 自动换行与行尾标志
   - 200 字符长行已截图折行，未验证行尾标志。
-- [ ] D5 alternate screen 退出后主屏恢复
+- [x] D5 alternate screen 退出后主屏恢复
   - 见 B16。
 - [-] D6 多标签同时输出：单窗口模式不适用
-- [ ] D7 shell 嵌套 shell
+- [x] D7 shell 嵌套 shell
   - PowerShell 内启动 cmd.exe，NESTED-CMD-OUTPUT 和 NESTED-AFTER 正常。
   - 曾因 `\\\\?\\` 前缀导致 cmd.exe UNC 警告；短路径不再加前缀，已修复。
 - [ ] D8 进程退出、关闭标签页、退出码
@@ -417,3 +417,9 @@ C8-LINE3`；
 - 截图 `C:\1\c12_setp.png` 显示 `C12-INPUT: XC12-ABCY`；
 - 说明 cooked ReadConsole 的 Home/End/插入位置正常；
 - C12 标记 `[x]`。
+### 2026-11-29 D2/D5/D7 通过
+
+- 截图 `C:\1\d2_d7.png`：`cls` 后 `BEFORE-CLEAR` 消失，仅保留 `D2-CLEAR-OK`；
+- 同一窗口执行 `cmd /c echo D7-NESTED-OK`，输出正常；
+- D5 由 B16 alternate screen 主屏恢复覆盖；
+- D2、D5、D7 标记 `[x]`。
