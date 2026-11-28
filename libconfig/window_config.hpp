@@ -81,12 +81,12 @@ namespace corehost::window
         unicode_range range{0, 0x10FFFF};
     };
 
-    inline constexpr std::int32_t max_font_fallbacks = 12;
+    inline constexpr std::uint32_t max_font_fallbacks = 12;
 
     struct font_fallback_list final
     {
         std::array<font_fallback, max_font_fallbacks> entries{};
-        std::int32_t count{};
+        std::uint32_t count{};
     };
 
     inline font_fallback_list default_font_fallbacks()
@@ -99,16 +99,16 @@ namespace corehost::window
     inline constexpr float default_font_size_dip = 16.0f;
     inline constexpr cursor_style default_cursor_style = cursor_style::automatic;
     inline constexpr scrollbar_visibility default_scrollbar_visibility = scrollbar_visibility::auto_hide;
-    inline constexpr std::int32_t default_mouse_wheel_lines = 3;
+    inline constexpr std::uint32_t default_mouse_wheel_lines = 3;
     inline constexpr right_click_action default_right_click_action = right_click_action::automatic;
     inline constexpr bool default_uia_enabled = true;
     inline constexpr bool default_tsf_enabled = true;
     inline constexpr std::uint32_t default_cursor_blink_ms = 530;
     inline constexpr std::uint32_t default_selection_auto_scroll_interval_ms = 40;
-    inline constexpr std::int32_t default_selection_auto_scroll_edge_rows = 1;
-    inline constexpr std::int32_t default_min_columns = 36;
-    inline constexpr std::int32_t default_min_rows = 2;
-    inline constexpr std::int32_t default_candidate_offset_cells = 2;
+    inline constexpr std::uint32_t default_selection_auto_scroll_edge_rows = 1;
+    inline constexpr std::uint32_t default_min_columns = 36;
+    inline constexpr std::uint32_t default_min_rows = 2;
+    inline constexpr std::uint32_t default_candidate_offset_cells = 2;
     inline constexpr hyperlink_modifier default_hyperlink_modifier = hyperlink_modifier::control;
 
     enum class backdrop_mode : unsigned char
@@ -132,23 +132,23 @@ namespace corehost::window
         scrollbar_visibility scrollbar{default_scrollbar_visibility};
         std::int32_t scrollback_lines{default_scrollback_lines};
         copy_line_ending copy_ending{default_copy_line_ending};
-        std::int32_t mouse_wheel_lines{default_mouse_wheel_lines};
+        std::uint32_t mouse_wheel_lines{default_mouse_wheel_lines};
         right_click_action right_click{default_right_click_action};
         bool uia_enabled{default_uia_enabled};
         bool tsf_enabled{default_tsf_enabled};
         std::uint32_t cursor_blink_ms{default_cursor_blink_ms};
         std::uint32_t selection_auto_scroll_interval_ms{default_selection_auto_scroll_interval_ms};
-        std::int32_t selection_auto_scroll_edge_rows{default_selection_auto_scroll_edge_rows};
+        std::uint32_t selection_auto_scroll_edge_rows{default_selection_auto_scroll_edge_rows};
         font_fallback_list font_fallbacks{default_font_fallbacks()};
         backdrop_mode backdrop{default_backdrop_mode};
         std::uint8_t opacity{default_opacity};
         bool dark_mode{default_dark_mode};
         client_exit_policy exit_policy{default_exit_policy};
-        std::int32_t candidate_offset_cells{default_candidate_offset_cells};
-        std::int32_t initial_columns{default_initial_columns};
-        std::int32_t initial_rows{default_initial_rows};
-        std::int32_t min_columns{default_min_columns};
-        std::int32_t min_rows{default_min_rows};
+        std::uint32_t candidate_offset_cells{default_candidate_offset_cells};
+        std::uint32_t initial_columns{default_initial_columns};
+        std::uint32_t initial_rows{default_initial_rows};
+        std::uint32_t min_columns{default_min_columns};
+        std::uint32_t min_rows{default_min_rows};
         hyperlink_modifier hyperlink{default_hyperlink_modifier};
     };
 }

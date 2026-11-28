@@ -27,13 +27,18 @@ class reader final
     {
     }
 
-    [[nodiscard]] bool dword(std::wstring_view name, DWORD &value) const noexcept
+    [[nodiscard]] bool dword(std::wstring_view name, std::uint32_t &value) const noexcept
     {
         DWORD type = 0;
-        DWORD size = sizeof(value);
-        const auto result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_DWORD, &type,
-                                           &value, &size);
-        return result == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value);
+        DWORD size = sizeof(DWORD);
+        DWORD raw = 0;
+        const auto result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_DWORD, &type, &raw, &size);
+        if (result != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(DWORD))
+        {
+            return false;
+        }
+        value = raw;
+        return true;
     }
 
     [[nodiscard]] bool qword(std::wstring_view name, std::uint64_t &value) const noexcept
@@ -67,31 +72,9 @@ class reader final
         return true;
     }
 
-    [[nodiscard]] bool i32(std::wstring_view name, std::int32_t &value) const noexcept
-    {
-        DWORD raw = 0;
-        if (!dword(name, raw))
-        {
-            return false;
-        }
-        value = std::bit_cast<std::int32_t>(raw);
-        return true;
-    }
-
-    [[nodiscard]] bool u32(std::wstring_view name, std::uint32_t &value) const noexcept
-    {
-        DWORD raw = 0;
-        if (!dword(name, raw))
-        {
-            return false;
-        }
-        value = raw;
-        return true;
-    }
-
     [[nodiscard]] bool boolean(std::wstring_view name, bool &value) const noexcept
     {
-        DWORD raw = 0;
+        std::uint32_t raw = 0;
         if (!dword(name, raw))
         {
             return false;
@@ -102,7 +85,7 @@ class reader final
 
     [[nodiscard]] bool f32(std::wstring_view name, float &value) const noexcept
     {
-        DWORD raw = 0;
+        std::uint32_t raw = 0;
         if (!dword(name, raw))
         {
             return false;
@@ -138,7 +121,7 @@ class reader final
 
 inline void copy_color(const reader &source, std::wstring_view name, console_color &target) noexcept
 {
-    DWORD raw = 0;
+    std::uint32_t raw = 0;
     if (!source.dword(name, raw))
     {
         return;
@@ -296,15 +279,22 @@ inline corehost_config load_config_from_registry() noexcept
         return config;
     }
     const auto source = registry_detail::reader{key.get()};
+    const auto read_signed = [&](std::wstring_view name, std::int32_t &target) noexcept {
+        std::uint32_t bits = 0;
+        if (source.dword(name, bits))
+        {
+            target = std::bit_cast<std::int32_t>(bits);
+        }
+    };
 
     source.enumeration(L"console.text_measurement",
                        std::array{std::pair{L"console"sv, screen::text_measurement::console},
                                   std::pair{L"graphemes"sv, screen::text_measurement::graphemes},
                                   std::pair{L"wcswidth"sv, screen::text_measurement::wcswidth}},
                        config.console.text_measurement);
-    source.i32(L"console.start_acp", config.console.start_acp);
-    source.i32(L"console.initial_cols", config.console.initial_cols);
-    source.i32(L"console.initial_rows", config.console.initial_rows);
+    source.dword(L"console.start_acp", config.console.start_acp);
+    source.dword(L"console.initial_cols", config.console.initial_cols);
+    source.dword(L"console.initial_rows", config.console.initial_rows);
     source.boolean(L"console.ambiguous_is_wide", config.console.ambiguous_is_wide);
 
     source.enumeration(L"color.dark_light",
@@ -327,7 +317,7 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"vintage"sv, cursor_style::vintage}},
                        config.cursor.style);
     source.boolean(L"cursor.blink", config.cursor.blink);
-    source.u32(L"cursor.blink_rate", config.cursor.blink_rate);
+    source.dword(L"cursor.blink_rate", config.cursor.blink_rate);
 
     registry_detail::read_fallbacks(source, config, config.font.family_fallback_list);
     source.f32(L"font.size", config.font.size);
@@ -379,7 +369,7 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"always"sv, mouse_shift_capture::always}, std::pair{L"true"sv, mouse_shift_capture::always},
                                   std::pair{L"shift"sv, mouse_shift_capture::shift}},
                        config.mouse.shift_capture);
-    source.i32(L"mouse.scroll_multiplier", config.mouse.scroll_multiplier);
+    source.dword(L"mouse.scroll_multiplier", config.mouse.scroll_multiplier);
     source.enumeration(L"mouse.selection_mode",
                        std::array{std::pair{L"line"sv, mouse_selection_mode::line},
                                   std::pair{L"block"sv, mouse_selection_mode::block},
@@ -403,7 +393,7 @@ inline corehost_config load_config_from_registry() noexcept
     source.enumeration(L"clipboard.read_policy", policy_values, config.clipboard.read_policy);
     source.enumeration(L"clipboard.write_policy", policy_values, config.clipboard.write_policy);
     source.enumeration(L"clipboard.selection_policy", policy_values, config.clipboard.selection_policy);
-    source.i32(L"clipboard.paste_max_size", config.clipboard.paste_max_size);
+    source.dword(L"clipboard.paste_max_size", config.clipboard.paste_max_size);
     source.enumeration(L"clipboard.copy_format",
                        std::array{std::pair{L"text"sv, clipboard_format::text},
                                   std::pair{L"html"sv, clipboard_format::html},
@@ -440,23 +430,23 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"maximized"sv, launch_mode::maximized},
                                   std::pair{L"fullscreen"sv, launch_mode::fullscreen}},
                        config.window_behavior.launch);
-    source.i32(L"window.position_x", config.window_behavior.position_x);
-    source.i32(L"window.position_y", config.window_behavior.position_y);
+    read_signed(L"window.position_x", config.window_behavior.position_x);
+    read_signed(L"window.position_y", config.window_behavior.position_y);
     source.boolean(L"window.always_on_top", config.window_behavior.always_on_top);
     source.boolean(L"window.inherit_working_directory", config.window_behavior.inherit_working_directory);
     source.boolean(L"window.allow_move_resize", config.window_behavior.allow_move_resize);
-    source.i32(L"window.min_columns", config.window.min_columns);
-    source.i32(L"window.min_rows", config.window.min_rows);
+    source.dword(L"window.min_columns", config.window.min_columns);
+    source.dword(L"window.min_rows", config.window.min_rows);
     source.enumeration(L"window.copy_line_ending",
                        std::array{std::pair{L"crlf"sv, copy_line_ending::crlf},
                                   std::pair{L"lf"sv, copy_line_ending::lf}},
                        config.window.copy_ending);
 
-    source.i32(L"scrollback.lines", config.scrollback.lines);
+    read_signed(L"scrollback.lines", config.scrollback.lines);
     source.boolean(L"scrollback.smooth", config.scrollback.smooth);
     source.boolean(L"scrollback.scroll_on_output", config.scrollback.scroll_on_output);
     source.boolean(L"scrollback.scroll_to_bottom_on_input", config.scrollback.scroll_to_bottom_on_input);
-    source.u32(L"scrollback.animation_duration", config.scrollback.animation_duration);
+    source.dword(L"scrollback.animation_duration", config.scrollback.animation_duration);
     source.f32(L"scrollback.width", config.scrollback.width);
 
     source.enumeration(L"bell.mode",
@@ -494,7 +484,7 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"allow"sv, graphics_file_policy::allow}},
                        config.graphics.file_path_policy);
 
-    source.u32(L"render.frame_rate_limit", config.render.frame_rate_limit);
+    source.dword(L"render.frame_rate_limit", config.render.frame_rate_limit);
     source.enumeration(L"render.colorspace",
                        std::array{std::pair{L"srgb"sv, colorspace_mode::srgb},
                                   std::pair{L"bt2020"sv, colorspace_mode::bt2020}},
@@ -502,10 +492,10 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"render.retro_effect", config.render.retro_effect);
 
     source.boolean(L"ime.tsf_enabled", config.ime.tsf_enabled);
-    source.i32(L"ime.candidate_offset_cells", config.ime.candidate_offset_cells);
+    source.dword(L"ime.candidate_offset_cells", config.ime.candidate_offset_cells);
     source.boolean(L"ime.message_pump", config.ime.message_pump);
     source.boolean(L"accessibility.uia_enable", config.accessibility.uia_enable);
-    source.i32(L"accessibility.high_contrast", config.accessibility.high_contrast);
+    source.dword(L"accessibility.high_contrast", config.accessibility.high_contrast);
     source.boolean(L"accessibility.reduce_motion", config.accessibility.reduce_motion);
     source.boolean(L"window.dark_mode", config.window.dark_mode);
 
@@ -522,7 +512,7 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"acrylic"sv, backdrop_mode::acrylic}},
                        config.window.backdrop);
     std::uint32_t opacity = 0;
-    if (source.u32(L"window.opacity", opacity) && opacity <= 255)
+    if (source.dword(L"window.opacity", opacity) && opacity <= 255)
     {
         config.window.opacity = static_cast<std::uint8_t>(opacity);
     }
@@ -540,8 +530,8 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{L"hollow_block"sv, cursor_style::hollow_block},
                                   std::pair{L"vintage"sv, cursor_style::vintage}},
                        config.window.cursor_shape);
-    source.i32(L"window.scrollback_lines", config.window.scrollback_lines);
-    source.i32(L"window.mouse_wheel_lines", config.window.mouse_wheel_lines);
+    read_signed(L"window.scrollback_lines", config.window.scrollback_lines);
+    source.dword(L"window.mouse_wheel_lines", config.window.mouse_wheel_lines);
     source.enumeration(L"window.right_click",
                        std::array{std::pair{L"automatic"sv, right_click_action::automatic},
                                   std::pair{L"copy"sv, right_click_action::copy},
@@ -551,18 +541,18 @@ inline corehost_config load_config_from_registry() noexcept
                        config.window.right_click);
     source.boolean(L"window.uia_enabled", config.window.uia_enabled);
     source.boolean(L"window.tsf_enabled", config.window.tsf_enabled);
-    source.u32(L"window.cursor_blink_ms", config.window.cursor_blink_ms);
-    source.u32(L"window.selection_auto_scroll_interval_ms", config.window.selection_auto_scroll_interval_ms);
-    source.i32(L"window.selection_auto_scroll_edge_rows", config.window.selection_auto_scroll_edge_rows);
+    source.dword(L"window.cursor_blink_ms", config.window.cursor_blink_ms);
+    source.dword(L"window.selection_auto_scroll_interval_ms", config.window.selection_auto_scroll_interval_ms);
+    source.dword(L"window.selection_auto_scroll_edge_rows", config.window.selection_auto_scroll_edge_rows);
     source.enumeration(L"window.exit_policy",
                        std::array{std::pair{L"keep_open"sv, client_exit_policy::keep_open},
                                   std::pair{L"exit_if_never_read_input"sv,
                                             client_exit_policy::exit_if_never_read_input},
                                   std::pair{L"always_exit"sv, client_exit_policy::always_exit}},
                        config.window.exit_policy);
-    source.i32(L"window.initial_columns", config.window.initial_columns);
-    source.i32(L"window.initial_rows", config.window.initial_rows);
-    source.i32(L"window.candidate_offset_cells", config.window.candidate_offset_cells);
+    source.dword(L"window.initial_columns", config.window.initial_columns);
+    source.dword(L"window.initial_rows", config.window.initial_rows);
+    source.dword(L"window.candidate_offset_cells", config.window.candidate_offset_cells);
     source.enumeration(L"window.hyperlink",
                        std::array{std::pair{L"none"sv, hyperlink_modifier::none},
                                   std::pair{L"control"sv, hyperlink_modifier::control},

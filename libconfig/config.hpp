@@ -207,8 +207,8 @@ struct window_behavior_config final
 {
     bool shadow{true};
     launch_mode launch{launch_mode::automatic};
-    int position_x{};
-    int position_y{};
+    std::int32_t position_x{};
+    std::int32_t position_y{};
     bool always_on_top{};
     bool inherit_working_directory{};
     bool allow_move_resize{true};
@@ -218,7 +218,7 @@ struct mouse_config final
 {
     bool hide_while_typing{};
     mouse_shift_capture shift_capture{mouse_shift_capture::shift};
-    int scroll_multiplier{default_mouse_wheel_lines};
+    std::uint32_t scroll_multiplier{default_mouse_wheel_lines};
     mouse_selection_mode selection_mode{mouse_selection_mode::line};
     bool selection_copy_on_select{};
     bool selection_double_click{true};
@@ -233,7 +233,7 @@ struct clipboard_config final
     clipboard_policy read_policy{clipboard_policy::allow};
     clipboard_policy write_policy{clipboard_policy::allow};
     clipboard_policy selection_policy{clipboard_policy::deny};
-    std::int32_t paste_max_size{};
+    std::uint32_t paste_max_size{};
     clipboard_format copy_format{clipboard_format::text};
     bool large_paste_warning{};
     bool multi_line_paste_confirm{};
@@ -250,7 +250,7 @@ inline bool clipboard_write_allowed(const clipboard_config &config) noexcept
     return config.write_policy == clipboard_policy::allow;
 }
 
-inline bool clipboard_paste_fits(const clipboard_config &config, std::int32_t bytes, std::int32_t cells) noexcept
+inline bool clipboard_paste_fits(const clipboard_config &config, std::uint32_t bytes, std::uint32_t cells) noexcept
 {
     const auto limit = config.paste_max_size == 0 ? cells * sizeof(char16_t) : config.paste_max_size;
     return bytes <= limit;
@@ -272,7 +272,7 @@ struct title_config final
 
 struct scrollback_config final
 {
-    int lines{3000};
+    std::int32_t lines{3000};
     bool smooth{};
     bool scroll_on_output{true};
     bool scroll_to_bottom_on_input{true};
@@ -327,14 +327,14 @@ struct render_config final
 struct ime_config final
 {
     bool tsf_enabled{true};
-    std::int32_t candidate_offset_cells{2};
+    std::uint32_t candidate_offset_cells{2};
     bool message_pump{};
 };
 
 struct accessibility_config final
 {
     bool uia_enable{true};
-    int high_contrast{};
+    std::uint32_t high_contrast{};
     bool reduce_motion{};
 };
 
