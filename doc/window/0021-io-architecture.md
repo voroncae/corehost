@@ -350,3 +350,15 @@ kernel 不 include 它们。
 - 关闭时所有等待被 stop event 唤醒；
 - 不出现 `std::mutex`、虚函数、CAS 队列、周期 polling；
 - 光标 blink 关闭后无周期唤醒。
+## 6.1 UIA document port
+
+`window_snapshot` 是渲染用的 dirty-row 数据，不是 UIA 文档：它没有完整可见文本、
+row offsets、history/viewport 指标。
+
+UIA 使用独立的 `uia_document` 请求/响应：
+
+- provider 发请求事件；
+- kernel 构造完整可见文本、selection、cursor、scroll/viewport/history；
+- response event 唤醒 provider；
+- provider 不持有 console，不读 render snapshot；
+- UIA 是低频路径，不做周期快照。
