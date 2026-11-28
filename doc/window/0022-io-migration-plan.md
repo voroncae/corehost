@@ -23,12 +23,12 @@
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
-| 16 | window_renderer_snapshot | 进行中：kernel→view→real HWND smoke 已通过；生产 window_host 切换未完成 | `cbcbb60` | 全量 46/46，`Window.RendererView*`、kernel smoke |
+| 16 | window_renderer_snapshot | 已完成：window_host 使用具体 view worker | `e79347e` | 全量 46/46，`Window.RendererView*`、kernel/real smoke |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–15。模块 16 进行中：renderer_view_worker 已实现并可编译；生产接线未完成；real_window_app/UIA 顺延。
+当前已完成模块 1–16。模块 17 real_window_app 未开始；UIA/cleanup 顺延。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
