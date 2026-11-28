@@ -39,7 +39,8 @@ class real_window_app final
           kernel_ingress_{kernel_}, connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
           raw_{kernel_}, server_ingress_{connection_, kernel_ingress_, raw_, server},
           server_{transport_}, pump_{server_ingress_}, server_handle_{server}, transport_stop_{transport_stop},
-          window_{width, height}, config_{config}, clipboard_{config.clipboard}, renderer_{config_, damage_event_}
+          window_{static_cast<short>(width * 8), static_cast<short>(height * 16)}, config_{config},
+          clipboard_{config.clipboard}, renderer_{config_, damage_event_}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
         kernel_.input().set_space_event(&input_space_);
@@ -55,7 +56,9 @@ class real_window_app final
 
     ~real_window_app()
     {
+        LOG2("app wait stop");
         stop_components();
+        LOG2("app stopped");
     }
 
     [[nodiscard]] HWND window_handle() const noexcept
@@ -106,7 +109,9 @@ class real_window_app final
 
 
         com_apartment_ = std::make_unique<win32::com_apartment>(COINIT_APARTMENTTHREADED);
+        LOG2("app start window");
         window_.start();
+        LOG2("app window created");
         if (config_.accessibility.uia_enable)
         {
             window_.set_uia_factory(&real_window_app::uia_factory_callback, this);
@@ -116,8 +121,8 @@ class real_window_app final
         kernel_.api().set_window_handle(reinterpret_cast<std::uintptr_t>(window_.handle()));
         submit_view();
         renderer_.start(window_.handle());
+        LOG2("app server start");
         server_.start();
-        (void)::WaitForSingleObject(server_.reading_event().get(), 5000);
     }
 
     void wait()
@@ -189,7 +194,9 @@ class real_window_app final
             win32::throw_last_error();
         }
 
+        LOG2("app wait stop");
         stop_components();
+        LOG2("app stopped");
     }
 
     void run()

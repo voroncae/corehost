@@ -564,7 +564,7 @@ inline HRESULT uia_provider::GetRuntimeId(SAFEARRAY **runtime_id)
     {
         return E_POINTER;
     }
-    *runtime_id = SafeArrayCreateVector(VT_I4, 0, 2);
+    *runtime_id = SafeArrayCreateVector(VT_I4, 0, 3);
     if (*runtime_id == nullptr)
     {
         return E_OUTOFMEMORY;

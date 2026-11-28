@@ -116,7 +116,24 @@ class renderer_view_worker final
   private:
     static DWORD WINAPI thread_entry(LPVOID self)
     {
-        static_cast<renderer_view_worker *>(self)->run();
+        auto *worker = static_cast<renderer_view_worker *>(self);
+        try
+        {
+            worker->run();
+        }
+        catch (const winrt::hresult_error &error)
+        {
+            LOG2("renderer_view_worker hresult=%08x message=%ls", static_cast<unsigned>(error.code()),
+                 error.message().c_str());
+        }
+        catch (const std::exception &error)
+        {
+            LOG2("renderer_view_worker failed: %s", error.what());
+        }
+        catch (...)
+        {
+            LOG2("renderer_view_worker failed: unknown exception");
+        }
         return 0;
     }
 
