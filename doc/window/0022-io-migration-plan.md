@@ -21,13 +21,13 @@
 | 11 | defterm_app | 已完成（旧 console_session 不可达，cleanup 删除） | `6091ecd` | 全量 32/32，`DeftermApp.Reference` 真实 ConDrv server smoke；defterm 入口已走新 app |
 | 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
-| 14 | window_tsf_input | 未开始 | - | - |
+| 14 | window_tsf_input | 进行中：adapter/disabled smoke 已完成，真实 TSF 启用/集成未完成 | `477ba1a` | 全量 35/35，`Window.TsfDisabled` |
 | 15 | window_uia | 未开始 | - | - |
 | 16 | window_clipboard | 未开始 | - | - |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–13。TSF/UIA/剪贴板拆为模块 14–16；模块 14 尚未创建。
+当前已完成模块 1–13。模块 14 进行中：TSF adapter/disabled smoke 已完成；真实 TSF 启用与窗口线程集成未完成；模块 15 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -54,7 +54,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `34/34` tests passed；
+- `35/35` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -530,7 +530,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 34/34；
+- 全量 tests 35/35；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
