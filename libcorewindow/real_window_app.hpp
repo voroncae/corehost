@@ -398,8 +398,26 @@ class real_window_app final
         const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns / client_width);
         const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows / client_height);
 
-        if (event.button_down && !selecting_)
+        if (event.button_down && !event.moved && !selecting_)
         {
+            const auto now = ::GetTickCount64();
+            const bool same = cell_x == last_click_x_ && cell_y == last_click_y_ &&
+                              now - last_click_time_ <= static_cast<std::uint64_t>(::GetDoubleClickTime());
+            click_count_ = same ? click_count_ + 1 : 1;
+            last_click_time_ = now;
+            last_click_x_ = cell_x;
+            last_click_y_ = cell_y;
+            if (click_count_ == 2)
+            {
+                select_word(cell_x, cell_y);
+                return;
+            }
+            if (click_count_ >= 3)
+            {
+                kernel_.state().set_selection(0, cell_y, columns - 1, cell_y);
+                click_count_ = 0;
+                return;
+            }
             selection_anchor_x_ = cell_x;
             selection_anchor_y_ = cell_y;
             selecting_ = true;
@@ -422,6 +440,35 @@ class real_window_app final
         {
             delivery.deliver(static_cast<DWORD>(static_cast<std::uint32_t>(process)), event, window_.handle());
         }
+    }
+
+    void select_word(std::size_t x, std::size_t y)
+    {
+        const auto columns = kernel_.screen().width();
+        const auto is_word = [&](std::size_t column) {
+            const auto &cell = kernel_.screen().at(column, y);
+            if (cell.is_blank())
+            {
+                return false;
+            }
+            return cell.primary() != u' ';
+        };
+        if (!is_word(x))
+        {
+            return;
+        }
+        auto begin = x;
+        auto end = x;
+        while (begin > 0 && is_word(begin - 1))
+        {
+            --begin;
+        }
+        while (end + 1 < columns && is_word(end + 1))
+        {
+            ++end;
+        }
+        kernel_.state().set_selection(begin, y, end, y);
+        click_count_ = 0;
     }
 
     bool copy_selection()
@@ -535,6 +582,10 @@ class real_window_app final
     winrt::com_ptr<IRawElementProviderSimple> uia_provider_;
     winrt::com_ptr<IUiaEvents> uia_events_;
     window_clipboard clipboard_;
+    std::size_t last_click_x_{};
+    std::size_t last_click_y_{};
+    std::uint64_t last_click_time_{};
+    int click_count_{};
     std::size_t selection_anchor_x_{};
     std::size_t selection_anchor_y_{};
     bool selecting_{};
