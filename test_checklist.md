@@ -202,7 +202,7 @@ ative_corehost_paste3.png`。
 
 - [ ] E1 cmd.exe
   - 见 D7 嵌套 cmd 测试。
-- [ ] E2 pwsh.exe
+- [x] E2 pwsh.exe
   - 启动 PowerShell 7.7.0，提示符正常。
 - [ ] E3 edit.exe
   - edit 启动并显示 `EDIT-TEST`，状态栏/菜单正常；证据 `C:\\1\\wt_edit.png`。
@@ -423,3 +423,9 @@ C8-LINE3`；
 - 同一窗口执行 `cmd /c echo D7-NESTED-OK`，输出正常；
 - D5 由 B16 alternate screen 主屏恢复覆盖；
 - D2、D5、D7 标记 `[x]`。
+### 2026-11-29 E2/E9
+
+- E2：`C:\1\e2_pwsh.png` 显示 pwsh 7 prompt，正常；
+- E9：`C:\1\e9_python.png` Python 3.15 REPL 启动，但提示符出现字面量 `?[?2004h ?[?25l ?[?25h`；
+- 说明 Python 通过 console API 写入的 VT 序列未被 `write_console_text` 解析；
+- E9 不标记通过，记录为待修 BUG。
