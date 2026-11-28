@@ -826,7 +826,7 @@ class renderer_view_worker final
 
         LOG2("scrollbar outer focused=%d always=%d history=%zu", focused_ ? 1 : 0,
              config_.window.scrollbar == scrollbar_visibility::always ? 1 : 0, history_size_);
-        if ((focused_ || config_.window.scrollbar == scrollbar_visibility::always) && history_size_ != 0)
+        if (history_size_ != 0)
         {
             const auto sample = 0.5f / static_cast<float>(atlas_.size());
             const auto scale = static_cast<float>(dpi_) / 96.0f;
