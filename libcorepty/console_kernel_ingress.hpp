@@ -6,6 +6,7 @@
 #include "apply.hpp"
 #include "vt_parser.hpp"
 #include "vtstate.hpp"
+#include "terminal_response.hpp"
 
 #include <cstddef>
 #include <span>
@@ -88,6 +89,11 @@ class console_kernel_ingress final
             {
                 break;
             }
+            if (respond_terminal_query(result))
+            {
+                parser_.reset();
+                continue;
+            }
             if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
                 applier_.apply_image(result.raw_sequence, kernel_.screen(), kernel_.state()))
             {
@@ -113,6 +119,11 @@ class console_kernel_ingress final
             if (result.id == vtparser::vt_message_id::continue_)
             {
                 break;
+            }
+            if (respond_terminal_query(result))
+            {
+                parser_.reset();
+                continue;
             }
             if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
                 applier_.apply_image(result.raw_sequence, kernel_.screen(), kernel_.state()))
@@ -150,6 +161,22 @@ class console_kernel_ingress final
     }
 
   private:
+    [[nodiscard]] bool respond_terminal_query(const vtparser::vt_parse_result &result)
+    {
+        std::u16string response;
+        if (!vtstate::append_terminal_response(result.id, kernel_.state(), response))
+        {
+            return false;
+        }
+        consoleinput::input_event event{};
+        event.type = consoleinput::input_event_type::text;
+        event.text = std::move(response);
+        const auto size = event.text.size();
+        kernel_.input().push(std::move(event));
+        LOG2("terminal response id=%d size=%zu", static_cast<int>(result.id), size);
+        return true;
+    }
+
     static std::size_t write_text_callback(void *context, std::u16string_view text) noexcept
     {
         return static_cast<console_kernel_ingress *>(context)->write_text(text);

@@ -214,6 +214,11 @@ class real_window_app final
                     
                 }
                 (void)kernel_.take_output();
+                if (!kernel_.input().empty())
+                {
+                    input_event_.set();
+                    (void)pump_.complete_pending();
+                }
                 submit_view();
                 continue;
             }
