@@ -78,3 +78,9 @@ add_executable(test_console_output_equivalence
 target_link_libraries(test_console_output_equivalence PRIVATE libcorepty)
 add_test(NAME ConsoleOutputEquivalence.Reference COMMAND test_console_output_equivalence)
 set_tests_properties(ConsoleOutputEquivalence.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
+add_executable(test_console_output_cursor
+    test_console_output_cursor.cpp
+)
+target_link_libraries(test_console_output_cursor PRIVATE libcorepty)
+add_test(NAME ConsoleOutputCursor.Reference COMMAND test_console_output_cursor)
+set_tests_properties(ConsoleOutputCursor.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
