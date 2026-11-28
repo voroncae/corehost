@@ -14,7 +14,7 @@
 | 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
 | 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
 | 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 8 接入 |
-| 7 | terminal_sink | 已完成 | `014f071` | 全量 21/21，`TerminalSink.Reference`；同时补 kernel 中性输出契约 |
+| 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
 | 8 | conpty_app | 未开始 | - | - |
 | 9 | defterm_app | 未开始 | - | - |
 | 10 | window_snapshot_sink | 未开始 | - | - |
