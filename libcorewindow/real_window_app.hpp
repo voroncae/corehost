@@ -491,7 +491,6 @@ class real_window_app final
             ++end;
         }
         kernel_.state().set_selection(begin, y, end, y);
-        click_count_ = 0;
     }
 
     bool copy_selection()
