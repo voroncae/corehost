@@ -141,7 +141,7 @@ review 目标：修复根因，不降低性能。
   - F1 VK=0x70 收到。
 - [ ] C5 Tab / Shift+Tab
   - Tab 和 Shift+Tab 均收到 VK=0x09。
-- [ ] C6 Ctrl+C
+- [x] C6 Ctrl+C
   - `ping -t` 被中断，interactive PowerShell 显示 `^C` 后回到提示符；
   - `ConsoleEndTask` 必须携带窗口 HWND，否则静默成功但不生效；
   - 按 `console_api` 的 process registry 枚举附着进程投递给 CTRL_C_EVENT；
@@ -352,3 +352,12 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
   - `coreio::ctrl_delivery::deliver(process, CTRL_C_EVENT, hwnd)`
 - 新 `real_window_app` 尚未移植该路径；
 - C6 不通过，未标记 `[x]`。
+### 2026-11-29 C6 通过
+
+- 修复 `6fb1c54`：
+  - 无选区 Ctrl+C：取消 pending cooked read，投递 `CTRL_C_EVENT`；
+  - 有选区 Ctrl+C：复制；
+  - `pump.cancel_pending_api()` 使用 STATUS_ALERTED 完成挂起读；
+  - 增加回归测试。
+- 证据：`C:\1\c6_fixed.png` 显示 ping 统计、`^C` 和回到 `C:\Users\yx>`；
+- 全量测试 48/48。
