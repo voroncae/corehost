@@ -233,7 +233,7 @@ struct clipboard_config final
     clipboard_policy read_policy{clipboard_policy::allow};
     clipboard_policy write_policy{clipboard_policy::allow};
     clipboard_policy selection_policy{clipboard_policy::deny};
-    std::size_t paste_max_size{};
+    std::int32_t paste_max_size{};
     clipboard_format copy_format{clipboard_format::text};
     bool large_paste_warning{};
     bool multi_line_paste_confirm{};
@@ -250,7 +250,7 @@ inline bool clipboard_write_allowed(const clipboard_config &config) noexcept
     return config.write_policy == clipboard_policy::allow;
 }
 
-inline bool clipboard_paste_fits(const clipboard_config &config, std::size_t bytes, std::size_t cells) noexcept
+inline bool clipboard_paste_fits(const clipboard_config &config, std::int32_t bytes, std::int32_t cells) noexcept
 {
     const auto limit = config.paste_max_size == 0 ? cells * sizeof(char16_t) : config.paste_max_size;
     return bytes <= limit;

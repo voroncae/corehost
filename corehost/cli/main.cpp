@@ -13,6 +13,7 @@
 #include "libcorepty/conpty.hpp"
 #ifdef COREHOST_WINDOW
 #include "window/window_entry.hpp"
+#include "window/registry_config.hpp"
 #else
 #include "client/client.hpp"
 #endif
@@ -66,7 +67,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     }
 
 #ifdef COREHOST_WINDOW
-    auto config = corehost::window::corehost_config{};
+    auto config = corehost::window::load_config_from_registry();
     auto cmdline = args.client_command_line();
     if (cmdline.empty())
     {
