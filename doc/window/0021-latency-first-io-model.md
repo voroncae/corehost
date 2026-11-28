@@ -159,7 +159,7 @@ struct io_request {
 };
 
 bizwen::deque<io_request> requests_;
-std::mutex requests_mutex_;
+win32::srwlock requests_mutex_;
 win32::event io_ready_{win32::create_tag, true, false};
 win32::event io_space_{win32::create_tag, false, false};
 ```
@@ -238,7 +238,7 @@ struct render_snapshot {
 };
 
 bizwen::deque<render_snapshot> snapshots_; // 硬上限 1
-std::mutex snapshot_mutex_;
+win32::srwlock snapshot_mutex_;
 win32::event snapshot_ready_{win32::create_tag, true, false};
 ```
 
@@ -315,7 +315,7 @@ constexpr std::size_t max_output_bytes_per_wake = 64 * 1024;
 - UI 线程不等待 render；
 - IO 线程不持有 console 锁；
 - UI 处理 IO 请求时只短暂持 deque 锁；
-- `std::mutex`/`win32::srwlock` 只保护 deque 的 push/pop，不覆盖 console API、渲染、剪贴板；
+- `win32::srwlock` 只保护 deque 的 push/pop，不覆盖 console API、渲染、剪贴板；
 - 原子只用于 `stop_requested`、`sequence`、队列计数快照；不做 CAS 自旋。
 
 ## 8. 对象与所有权

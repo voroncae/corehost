@@ -90,7 +90,7 @@ public:
     HANDLE space() const noexcept;
 private:
     bizwen::deque<T> slot_;            // capacity = 1
-    std::mutex lock_;                  // 只保护 push/pop
+    win32::srwlock lock_;              // 只保护 push/pop
     win32::event ready_;               // manual reset
     win32::event space_;               // auto reset
 };
@@ -101,7 +101,7 @@ private:
 - `try_push` 失败时，source **不丢弃新事件**，也不继续读取下一个输入；
 - `try_pop` 成功后 `SetEvent(space_)`；
 - source 等 `space_` 后再继续；
-- 不使用 `std::atomic` CAS 队列；
+- 不使用 `std::atomic` CAS 队列；不使用 `std::mutex`；
 - 锁只覆盖 `bizwen::deque` 的 push/pop，不覆盖 console 处理。
 
 ### 3.2 每类事件一个槽
