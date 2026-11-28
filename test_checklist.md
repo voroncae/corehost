@@ -305,3 +305,8 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - `C:\1\b12_native.png`：native `WriteFile` 客户端输出 `ESC[10;10H`、`ESC[12;1H`，显示位置分别在第 10 行第 10 列和第 12 行第 1 列；
 - 说明 CUP 在 native VT 路径正常；此前 PowerShell `OpenStandardOutput` 测试走的是非 VT 文本路径，不能作为失败依据；
 - B12 的 CUU/CUD/CUF/CUB/CHA/VPA 仍未逐项截图，保持 `[ ]`。
+### C1 复制测试尝试（未通过）
+
+- 2026-11-28 在运行中的 `corehostw` 上用鼠标拖拽 prompt 行后未看到选区高亮；
+- Ctrl+C 后剪贴板为空格而不是文本；
+- 未把 C1 标为通过；需继续确认是测试坐标/焦点问题还是选择渲染/复制路径问题。
