@@ -33,10 +33,11 @@ namespace corehost::window
 
 // Owns the renderer, text engine and atlas. It samples console damage on
 // compositor clock ticks and presents only when something changed.
+template <typename ConsoleView>
 class render_worker final
 {
   public:
-    render_worker(console &console, win32::srwlock &console_mutex, const corehost_config &config,
+    render_worker(ConsoleView &console, win32::srwlock &console_mutex, const corehost_config &config,
                   win32::handle_view damage_event)
         : columns{console.buffer().width()}, rows{console.buffer().height()}, console_{console}, console_mutex_{console_mutex},
           config_{config}, scheme_{select_scheme(config.color, config.window.dark_mode)},
@@ -1319,7 +1320,7 @@ class render_worker final
     std::size_t columns{};
     std::size_t rows{};
 
-    console &console_;
+    ConsoleView &console_;
     win32::srwlock &console_mutex_;
     HWND window_{};
     d3d12ui::d3d12_window_renderer renderer_;

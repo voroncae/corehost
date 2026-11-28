@@ -1635,7 +1635,7 @@ class window_host final
     win32::handle_view damage_event_;
     coreio::process_registry &processes_;
     std::vector<DWORD> ctrl_process_ids_;
-    render_worker worker_;
+    render_worker<console> worker_;
     HWND window_;
     tsf_host tsf_;
     bool client_exited_{};
