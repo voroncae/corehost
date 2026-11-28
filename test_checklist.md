@@ -159,7 +159,7 @@ review 目标：修复根因，不降低性能。
   - 原生客户端 `native_echo.exe` 使用继承 std handles，粘贴 3 行（末尾带换行）得到 3 条 NATIVE-LINE；
   - 禁止 CONIN$；证据 `C:\1
 ative_corehost_paste3.png`。
-- [ ] C9 鼠标点击/拖动/滚轮
+- [x] C9 鼠标点击/拖动/滚轮
   - 双击选中单词（`SCROLL`），三击选中整行（`SCROLL-LINE-078`）；
   - 双击/三击后不再遗留鼠标 capture，标题栏按钮无需先点一次获取焦点；
   - 证据：GetGUIThreadInfo `hwndCapture=0`。
@@ -536,3 +536,11 @@ C8-LINE3`；
 - 测试 960x480 -> 700x350 -> 1000x550，输出 80 行；
 - 截图 `C:\1\b22_alpha1_text.png` 内容填满新窗口，无黑区；
 - B22 标记 `[x]`。
+### 2026-11-29 C9 通过
+
+- 双击选词：Ctrl+C 剪贴板 `WORD`；
+- 三击选行：Ctrl+C 剪贴板 `C:\Users\yx>C9 WORD TARGET`；
+- 鼠标 up 后 `GetGUIThreadInfo` hwndCapture=0；
+- C9a/C9b 已单独通过；
+- 修复 `fix: allow third click to promote word selection to line`；
+- C9 标记 `[x]`。
