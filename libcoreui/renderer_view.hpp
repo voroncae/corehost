@@ -311,8 +311,15 @@ class renderer_view final
     view.state().title = source.state().title;
     view.state().title_changed = source.state().title_changed;
     view.title = source.state().title;
-    view.state().set_selection(source.selection().anchor_x, source.selection().anchor_y, source.selection().caret_x,
-                               source.selection().caret_y, source.selection().mode);
+    if (source.selection().active)
+    {
+        view.state().set_selection(source.selection().anchor_x, source.selection().anchor_y, source.selection().caret_x,
+                                   source.selection().caret_y, source.selection().mode);
+    }
+    else
+    {
+        view.state().clear_selection();
+    }
     view.composition_ = std::u16string{source.ime_composition()};
     view.focused_ = source.has_focus();
     view.scrollbar_hovered_ = source.scrollbar_hovered();
@@ -393,9 +400,16 @@ class renderer_view final
     view.state().title = source.state().title;
     view.state().title_changed = source.state().title_changed;
     view.title = source.state().title;
-    view.state().set_selection(source.state().selection().anchor_x, source.state().selection().anchor_y,
-                               source.state().selection().caret_x, source.state().selection().caret_y,
-                               source.state().selection().mode);
+    if (source.state().selection().active)
+    {
+        view.state().set_selection(source.state().selection().anchor_x, source.state().selection().anchor_y,
+                                   source.state().selection().caret_x, source.state().selection().caret_y,
+                                   source.state().selection().mode);
+    }
+    else
+    {
+        view.state().clear_selection();
+    }
     view.composition_ = std::u16string{composition};
     view.focused_ = focused;
     return view;

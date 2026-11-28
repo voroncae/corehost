@@ -388,7 +388,10 @@ class real_window_app final
             }
             if (event.button == window_input_event::mouse_button::left)
             {
-                update_selection(event);
+                if (!vt_mouse_active() && (kernel_.state().input_mode & 0x0010) == 0)
+                {
+                    update_selection(event);
+                }
             }
             forward_mouse(event);
             return false;
@@ -868,6 +871,12 @@ class real_window_app final
         if (!event.button_down)
         {
             selecting_ = false;
+            const auto &selection = kernel_.state().selection();
+            if (selection.active && selection.anchor_x == selection.caret_x &&
+                selection.anchor_y == selection.caret_y)
+            {
+                kernel_.state().clear_selection();
+            }
         }
         if (selecting_)
         {

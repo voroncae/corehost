@@ -790,6 +790,18 @@ class renderer_view_worker final
             }
         }
 
+        if (!draw_cursor_)
+        {
+            static ULONGLONG last_cursor_log = 0;
+            const auto now = ::GetTickCount64();
+            if (now - last_cursor_log > 1000)
+            {
+                last_cursor_log = now;
+                LOG2("cursor hidden visible=%d focused=%d scroll=%.2f selection=%d comp=%zu pos=%zu,%zu",
+                     cursor_.visible ? 1 : 0, focused_ ? 1 : 0, scroll_pixels_, selection_.active ? 1 : 0,
+                     composition_.size(), cursor_.x, cursor_.y);
+            }
+        }
         if (draw_cursor_)
         {
             const auto cell_left = static_cast<float>(cursor_.x) * cell_width;
