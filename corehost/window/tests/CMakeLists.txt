@@ -66,3 +66,9 @@ add_executable(test_resize_model
 target_link_libraries(test_resize_model PRIVATE libcoreui)
 add_test(NAME Window.ResizeModel COMMAND test_resize_model)
 set_tests_properties(Window.ResizeModel PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_renderer_view_worker
+    test_renderer_view_worker.cpp
+)
+target_link_libraries(test_renderer_view_worker PRIVATE libcoreui)
+add_test(NAME Window.RendererViewWorker COMMAND test_renderer_view_worker)
+set_tests_properties(Window.RendererViewWorker PROPERTIES LABELS "window" TIMEOUT 30)
