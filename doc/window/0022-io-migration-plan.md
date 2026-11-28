@@ -23,12 +23,12 @@
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
-| 16 | window_renderer_snapshot | 进行中：renderer_view 设计完成，代码未开始 | - | - |
+| 16 | window_renderer_snapshot | 进行中：renderer_view 快照已完成，render_worker 模板化未完成 | `2a20ce9` | 全量 39/39，`Window.RendererView` |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–15。模块 16 window_renderer_snapshot 尚未创建；real_window_app/UIA 顺延。
+当前已完成模块 1–15。模块 16 进行中：renderer_view 快照已完成；render_worker 模板化未完成；real_window_app/UIA 顺延。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -55,7 +55,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `38/38` tests passed；
+- `39/39` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -576,7 +576,7 @@ UIA provider 的 COM 虚接口是外部要求；新 source/command 接口仍禁�
 
 ### 验收
 
-- 全量 tests 38/38；
+- 全量 tests 39/39；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
