@@ -54,6 +54,7 @@ struct window_input_event
     std::int16_t mouse_y{};
     bool button_down{};
     bool moved{};
+    std::int16_t wheel_delta{};
     bool control{};
     bool shift{};
     bool alt{};
@@ -331,6 +332,18 @@ class real_window_source final
             event.button = window_input_event::mouse_button::left;
             event.moved = message == WM_MOUSEMOVE;
             event.button_down = message != WM_LBUTTONUP && (wparam & MK_LBUTTON) != 0;
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            POINT point{static_cast<short>(LOWORD(lparam)), static_cast<short>(HIWORD(lparam))};
+            (void)::ScreenToClient(hwnd, &point);
+            window_input_event event;
+            event.type = window_input_event::kind::mouse;
+            event.button = window_input_event::mouse_button::middle;
+            event.mouse_x = static_cast<std::int16_t>(point.x);
+            event.mouse_y = static_cast<std::int16_t>(point.y);
+            event.wheel_delta = static_cast<std::int16_t>(GET_WHEEL_DELTA_WPARAM(wparam));
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }

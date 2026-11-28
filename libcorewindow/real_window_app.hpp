@@ -310,6 +310,24 @@ class real_window_app final
 
     void forward_mouse(const window_input_event &event)
     {
+        if (event.wheel_delta != 0)
+        {
+            if (!kernel_.screen().alternate_active())
+            {
+                return;
+            }
+            kernel_.input().push(consoleinput::input_event{
+                .type = consoleinput::input_event_type::mouse,
+                .mouse = consoleinput::mouse_event{
+                    .x = 0,
+                    .y = 0,
+                    .button_state = static_cast<std::uint32_t>(static_cast<std::uint16_t>(event.wheel_delta)) << 16,
+                    .event_flags = 0x0004U,
+                },
+            });
+            input_event_.set();
+            return;
+        }
         if ((kernel_.state().input_mode & 0x0010) == 0)
         {
             return;
