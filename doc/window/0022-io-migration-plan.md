@@ -15,14 +15,14 @@
 | 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
 | 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 8 接入 |
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
-| 8 | conpty_app | 进行中：input/signal/raw ingress 已完成，server API ingress 未完成 | `77347c0` | 全量 22/22，`ConsoleKernelIngress.Reference` |
+| 8 | conpty_app | 进行中：input/signal/raw/API payload ingress 已完成，连接/对象/raw read/pending 未完成 | `3a13afa` | 全量 22/22，`ConsoleKernelIngress.Reference` |
 | 9 | defterm_app | 未开始 | - | - |
 | 10 | window_snapshot_sink | 未开始 | - | - |
 | 11 | real_window_source | 未开始 | - | - |
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–7。模块 8 正在进行：input/signal/raw ingress 已完成；server API ingress 未完成；未创建模块 9。
+当前已完成模块 1–7。模块 8 正在进行：input/signal/raw/API payload ingress 已完成；连接/对象/raw read/pending 未完成；未创建模块 9。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
