@@ -475,3 +475,12 @@ C8-LINE3`；
 - 窗口从 960x480 缩到 700x350 再放大到 1000x550；
 - 截图 `C:\1\b22_resize.png` 显示内容仍停留在 700x350，右侧/底部黑屏；
 - 实验已回退，未提交；B22 不通过，当前 resize 仍只由 renderer 调整，console grid 不重排。
+### 2026-11-29 B22 诊断补充
+
+- 临时 D3D 日志显示：
+  `d3d resize old=944x441 new=684x311`
+  `d3d resize old=684x311 new=984x511`
+- `renderer_.resize` 已用正确 client 尺寸调用；
+- 但截图仍显示 684x311 内容，右侧/底部黑屏；
+- 说明问题在 D3D/DComp 呈现区域，不是 grid 尺寸；
+- 临时日志已回退，B22 仍未通过。
