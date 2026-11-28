@@ -2,7 +2,8 @@
 
 #include "condrv_io.hpp"
 #include "server_loop.hpp"
-#include "source_mailbox.hpp"\n#include "utility/log.hpp"
+#include "source_mailbox.hpp"
+#include "utility/log.hpp"
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"

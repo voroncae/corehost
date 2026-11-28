@@ -234,7 +234,7 @@ class real_window_app final
     bool apply_window_appearance() noexcept
     {
         const auto hwnd = window_.handle();
-        BOOL dark = theme_is_dark(config_.color.mode, config_.color.dark_mode) ? TRUE : FALSE;
+        BOOL dark = theme_is_dark(config_.color.mode, true) ? TRUE : FALSE;
         (void)::DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
         bool backdrop_applied = false;
         if (config_.window_behavior.backdrop != backdrop_mode::none)

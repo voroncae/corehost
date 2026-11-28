@@ -162,7 +162,6 @@ struct color_scheme final
 struct color_config final
 {
     theme_mode mode{theme_mode::auto_mode};
-    bool dark_mode{default_dark_mode};
     color_scheme light{};
     color_scheme dark{};
 };

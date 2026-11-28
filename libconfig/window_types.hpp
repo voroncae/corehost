@@ -67,7 +67,6 @@ namespace corehost::window
     inline constexpr copy_line_ending default_copy_line_ending = copy_line_ending::crlf;
     inline constexpr bell_mode default_bell_mode = bell_mode::visual;
     inline constexpr std::uint8_t default_opacity = 255;
-    inline constexpr bool default_dark_mode = true;
     inline constexpr client_exit_policy default_exit_policy = client_exit_policy::always_exit;
     struct unicode_range final
     {

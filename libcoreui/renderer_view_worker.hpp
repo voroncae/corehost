@@ -19,7 +19,8 @@
 #include <Windows.h>
 
 #include <algorithm>
-#include <functional>\n#include <limits>
+#include <functional>
+#include <limits>
 #include <array>
 #include <flat_map>
 #include <flat_set>
@@ -41,7 +42,7 @@ class renderer_view_worker final
     renderer_view_worker(const corehost_config &config,
                   win32::handle_view damage_event)
         : columns{1}, rows{1},
-          config_{config}, scheme_{select_scheme(config.color, config.color.dark_mode)},
+          config_{config}, scheme_{select_scheme(config.color, true)},
           fallback_families_{make_fallback_families(config.font)},
           fallback_count_{make_fallback_count(config.font)},
           text_{std::span<const uitext::font_fallback_entry>{fallback_families_}.first(fallback_count_),

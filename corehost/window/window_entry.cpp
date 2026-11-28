@@ -12,7 +12,9 @@
 
 #include <cstddef>
 #include <optional>
-#include <cstring>\n#include <cwchar>\n#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <cstdlib>
 #include "utility/log.hpp"
 
 namespace corehost::window
