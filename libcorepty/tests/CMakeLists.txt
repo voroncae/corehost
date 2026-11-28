@@ -60,3 +60,9 @@ add_executable(test_console_server_ingress
 target_link_libraries(test_console_server_ingress PRIVATE libcorepty)
 add_test(NAME ConsoleServerIngress.Reference COMMAND test_console_server_ingress)
 set_tests_properties(ConsoleServerIngress.Reference PROPERTIES LABELS "consolekernel" TIMEOUT 30)
+add_executable(test_console_server_frame_pump
+    test_console_server_frame_pump.cpp
+)
+target_link_libraries(test_console_server_frame_pump PRIVATE libcorepty)
+add_test(NAME ConsoleServerFramePump.Reference COMMAND test_console_server_frame_pump)
+set_tests_properties(ConsoleServerFramePump.Reference PROPERTIES LABELS "consolekernel" TIMEOUT 30)
