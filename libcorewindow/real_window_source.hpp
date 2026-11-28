@@ -347,6 +347,9 @@ class real_window_source final
             event.button = window_input_event::mouse_button::left;
             event.moved = message == WM_MOUSEMOVE;
             event.button_down = message != WM_LBUTTONUP && (wparam & MK_LBUTTON) != 0;
+            event.shift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            event.control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            event.alt = (::GetKeyState(VK_MENU) & 0x8000) != 0;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }

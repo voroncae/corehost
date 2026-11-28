@@ -12,6 +12,7 @@
 #include "console_server_ingress.hpp"
 #include "real_window_source.hpp"
 #include "renderer_view_worker.hpp"
+#include "scrollbar.hpp"
 #include "window_clipboard.hpp"
 #include "uia_provider.hpp"
 
@@ -265,6 +266,7 @@ class real_window_app final
         switch (event.type)
         {
         case window_input_event::kind::text: {
+            scrollbar_focused_ = false;
             auto key = consoleinput::key_from_character(event.character);
             key.control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
                                                             (event.shift ? 0x0010U : 0U) |
@@ -277,6 +279,14 @@ class real_window_app final
             return false;
         }
         case window_input_event::kind::key:
+            if (handle_scrollbar_key(event))
+            {
+                return false;
+            }
+            if (!event.control && !event.alt)
+            {
+                scrollbar_focused_ = false;
+            }
             if (event.control && (event.character == u'C' || event.character == u'c'))
             {
                 const auto &selection = kernel_.state().selection();
@@ -314,12 +324,12 @@ class real_window_app final
             return false;
         case window_input_event::kind::mouse:
             update_scrollbar_hover(event);
+            if (handle_scrollbar_mouse(event))
+            {
+                return false;
+            }
             if (event.button == window_input_event::mouse_button::left)
             {
-                if (update_scrollbar_drag(event))
-                {
-                    return false;
-                }
                 update_selection(event);
             }
             forward_mouse(event);
@@ -355,6 +365,8 @@ class real_window_app final
             if (!focused_)
             {
                 composition_.clear();
+                scrollbar_focused_ = false;
+                dragging_scrollbar_ = false;
             }
             submit_view();
             return false;
@@ -453,7 +465,7 @@ class real_window_app final
         }
     }
 
-    bool update_scrollbar_drag(const window_input_event &event)
+    bool handle_scrollbar_mouse(const window_input_event &event)
     {
         RECT client{};
         if (::GetClientRect(window_.handle(), &client) == FALSE || client.bottom <= 0 || client.right <= 0)
@@ -461,34 +473,124 @@ class real_window_app final
             dragging_scrollbar_ = false;
             return false;
         }
-        const auto width = client.right - client.left;
-        const bool over = event.mouse_x >= width - 20 && event.mouse_x < width && event.mouse_y >= 0 &&
-                          event.mouse_y < client.bottom && kernel_.screen().history_size() != 0;
-        if (!dragging_scrollbar_ && !event.moved && event.button_down && over)
-        {
-            dragging_scrollbar_ = true;
-            drag_last_y_ = event.mouse_y;
-        }
-        else if (dragging_scrollbar_ && !event.button_down && !event.moved)
+        const auto history = kernel_.screen().history_size();
+        if (history == 0)
         {
             dragging_scrollbar_ = false;
+            if (event.button == window_input_event::mouse_button::left && !event.moved && event.button_down)
+            {
+                scrollbar_focused_ = false;
+            }
+            return false;
+        }
+
+        const auto scale = static_cast<float>(::GetDpiForWindow(window_.handle())) / 96.0f;
+        const auto width = static_cast<float>(client.right - client.left);
+        const auto height = static_cast<float>(client.bottom);
+        const auto bar_width = scrollbar::default_width * scale;
+        const auto rows = std::max<std::size_t>(renderer_.grid_rows(), 1);
+        const auto scroll_row = std::min(renderer_.scroll_row(), history);
+        const auto top = static_cast<double>(history - scroll_row);
+        const scrollbar::state state{history + rows, rows, top};
+        const auto geometry = scrollbar::compute(width - bar_width, 0.0f, bar_width, height, state,
+                                                 scrollbar::track_inset * scale);
+        const auto mouse_x = static_cast<float>(event.mouse_x);
+        const auto mouse_y = static_cast<float>(event.mouse_y);
+        const auto hit = scrollbar::hit_test(geometry, mouse_x, mouse_y);
+        const bool over = hit != scrollbar::hit_target::none;
+
+        if (event.button == window_input_event::mouse_button::left && !event.moved && event.button_down)
+        {
+            if (!over)
+            {
+                scrollbar_focused_ = false;
+                dragging_scrollbar_ = false;
+                return false;
+            }
+            scrollbar_focused_ = true;
+            if (hit == scrollbar::hit_target::thumb)
+            {
+                dragging_scrollbar_ = true;
+                drag_last_y_ = event.mouse_y;
+                return true;
+            }
+            if (hit == scrollbar::hit_target::arrow_up)
+            {
+                renderer_.scroll_by_rows(1.0);
+                return true;
+            }
+            if (hit == scrollbar::hit_target::arrow_down)
+            {
+                renderer_.scroll_by_rows(-1.0);
+                return true;
+            }
+            if (event.shift)
+            {
+                const auto travel = std::max(1.0f, geometry.track_height - geometry.thumb_height);
+                const auto fraction = std::clamp((mouse_y - geometry.track_y - geometry.thumb_height * 0.5f) / travel,
+                                                 0.0f, 1.0f);
+                const auto jump_top = static_cast<double>(fraction) * static_cast<double>(history);
+                const auto jump_row = static_cast<std::size_t>(std::llround(static_cast<double>(history) - jump_top));
+                renderer_.set_scroll_row(std::min(jump_row, history));
+                return true;
+            }
+            if (hit == scrollbar::hit_target::above_thumb)
+            {
+                renderer_.scroll_by_rows(static_cast<double>(rows));
+                return true;
+            }
+            if (hit == scrollbar::hit_target::below_thumb)
+            {
+                renderer_.scroll_by_rows(-static_cast<double>(rows));
+                return true;
+            }
             return true;
         }
-        if (!dragging_scrollbar_)
+
+        if (dragging_scrollbar_)
+        {
+            if (!event.button_down)
+            {
+                dragging_scrollbar_ = false;
+            }
+            else if (event.moved)
+            {
+                const auto delta = drag_last_y_ - event.mouse_y;
+                drag_last_y_ = event.mouse_y;
+                if (delta != 0)
+                {
+                    renderer_.scroll_by_drag_pixels(delta);
+                }
+            }
+            return true;
+        }
+        return over;
+    }
+
+    bool handle_scrollbar_key(const window_input_event &event)
+    {
+        if (!scrollbar_focused_ || event.control || event.alt || kernel_.screen().history_size() == 0)
         {
             return false;
         }
-        if (!event.moved)
+        const auto rows = static_cast<double>(std::max<std::size_t>(renderer_.grid_rows(), 1));
+        switch (event.character)
         {
+        case VK_PRIOR:
+            renderer_.scroll_by_rows(rows);
             return true;
+        case VK_NEXT:
+            renderer_.scroll_by_rows(-rows);
+            return true;
+        case VK_HOME:
+            renderer_.set_scroll_row(kernel_.screen().history_size());
+            return true;
+        case VK_END:
+            renderer_.set_scroll_row(0);
+            return true;
+        default:
+            return false;
         }
-        const auto delta = drag_last_y_ - event.mouse_y;
-        drag_last_y_ = event.mouse_y;
-        if (delta != 0)
-        {
-            renderer_.scroll_by_drag_pixels(delta);
-        }
-        return true;
     }
 
     void update_selection(const window_input_event &event)
@@ -705,6 +807,7 @@ class real_window_app final
     bool selecting_{};
     bool focused_{true};
     bool scrollbar_hovered_{};
+    bool scrollbar_focused_{};
     bool dragging_scrollbar_{};
     int drag_last_y_{};
     win32::event input_space_{win32::create_tag, true, false};
