@@ -49,7 +49,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `14/14` tests passed；
+- `15/15` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -395,7 +395,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 14/14；
+- 全量 tests 15/15；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
