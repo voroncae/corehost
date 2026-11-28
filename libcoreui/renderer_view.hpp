@@ -10,7 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>\n#include <string>
+#include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
