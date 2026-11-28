@@ -7,7 +7,7 @@
 //          ConDrv 启动 conhost.exe 0x<HANDLE> (defterm 路径)
 //          defterm 实例 → IO 循环 → COM 移交 → WT
 //
-//     3. corehost 退出
+//     2. corehost 退出
 //
 
 #pragma once
