@@ -19,7 +19,7 @@
 #include "win32/handle.hpp"
 #include "win32/com_apartment.hpp"
 
-#include <Windows.h>
+#include <Windows.h>\n#include <dwmapi.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -225,6 +225,29 @@ class real_window_app final
         uia_provider_ = provider.as<IRawElementProviderSimple>();
         uia_events_ = provider.as<IUiaEvents>();
         return uia_provider_.get();
+    }
+
+    void apply_window_appearance() noexcept
+    {
+        const auto hwnd = window_.handle();
+        BOOL dark = config_.window.dark_mode ? TRUE : FALSE;
+        (void)::DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
+        if (config_.window.backdrop != backdrop_mode::none)
+        {
+            const int backdrop = config_.window.backdrop == backdrop_mode::mica ? 2 : 3;
+            (void)::DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));
+        }
+        if (!config_.window_behavior.shadow)
+        {
+            const int policy = 1; // DWMNCRP_DISABLED
+            (void)::DwmSetWindowAttribute(hwnd, 2, &policy, sizeof(policy)); // DWMWA_NCRENDERING_POLICY
+        }
+        if (config_.window.opacity < 255)
+        {
+            const auto style = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            (void)::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED);
+            (void)::SetLayeredWindowAttributes(hwnd, 0, config_.window.opacity, LWA_ALPHA);
+        }
     }
 
     bool handle_input(const window_input_event &event)
