@@ -173,7 +173,7 @@ ative_corehost_paste3.png`。
   - 滚轮在普通屏幕未转发（代码要求 alternate + VT tracking），未判定；
   - 证据：`C:\1\wt_mouse_result.txt`。
 - [-] C10 滚轮回滚/回到底部：原版 conhost 对照同样无 scrollback，非 corehost 回归
-- [-] C11 控制台窗口大小变化事件
+- [x] C11 控制台窗口大小变化事件
   - 窗口 resize 后 console log 显示 120x30 -> 132x34；
   - PowerShell ReadConsoleInput 未观察到 WINDOW_BUFFER_SIZE_EVENT，测试客户端限制，暂不判定。
 - [x] C12 ReadConsole 行编辑
@@ -544,3 +544,10 @@ C8-LINE3`；
 - C9a/C9b 已单独通过；
 - 修复 `fix: allow third click to promote word selection to line`；
 - C9 标记 `[x]`。
+### 2026-11-29 C11 通过
+
+- native input probe resize 后收到：
+  `WINDOW W=98 H=23`
+  `WINDOW W=71 H=16`
+- 修复 `337f506`：WM_SIZE 后应用 renderer grid 并 push WINDOW_BUFFER_SIZE_EVENT；
+- C11 标记 `[x]`。
