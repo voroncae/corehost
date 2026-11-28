@@ -1,0 +1,430 @@
+# corehost IO 架构迁移计划
+
+架构依据：`0021-io-architecture.md`。
+
+本文只描述迁移顺序和验收门槛，不重新设计架构。
+
+## 0. 总规则
+
+1. **一次只迁移一个模块**。
+2. 当前模块没有通过验收门槛，禁止创建下一个模块的文件、类型、TODO 或 stub。
+3. 每个模块一个独立 commit，禁止把两个模块混在一个 commit。
+4. 每个模块必须：
+   - 全量构建通过；
+   - 相关单元/集成测试通过；
+   - 当前已工作的模式 smoke 通过；
+   - 不留下临时类型、空句柄、`#if 0`、未使用代码；
+   - 不引入 `std::mutex`、虚函数、CAS 队列；
+   - 模式依赖检查通过。
+5. 迁移期间旧路径只能作为**当前模块尚未替换掉的实现**存在；不能为下一模块预埋接口。
+6. 任一模块失败，回滚该模块 commit，不继续下一个模块。
+
+## 1. 基线
+
+迁移前先确认：
+
+```text
+cmake --build build-check
+ctest --test-dir build-check -C Release --output-on-failure
+```
+
+基线要求：
+
+- `14/14` tests passed；
+- `corehostw.exe` real window 可启动；
+- ConPTY 模式可启动；
+- defterm 模式可启动；
+- 记录当前二进制路径和日志目录，避免迁移时误判。
+
+基线不创建新模块。
+
+## 2. 模块顺序
+
+| 序号 | 模块 | 主要目标 | 依赖 |
+|---:|---|---|---|
+| 1 | console_kernel | 抽出模式无关 console 状态 | 无 |
+| 2 | source_mailbox | 单槽事件投递原语 | 1 |
+| 3 | pseudo_window_source | 统一 pseudo/real window 消息源 | 1,2 |
+| 4 | pty_input_source | ConPTY vt_in 独立线程进入 kernel | 1,2 |
+| 5 | pty_signal_source | ConPTY signal 精确单槽 | 1,2,3 |
+| 6 | condrv_server_source | ConDrv 请求/完成按连接进入 kernel | 1,2 |
+| 7 | terminal_sink | ConPTY VT 输出从 kernel 分离 | 1,2,6 |
+| 8 | conpty_app | 组合并替换 conpty 旧路径 | 1–7 |
+| 9 | defterm_app | pseudo + server + null sink | 1–6,8 |
+| 10 | window_snapshot_sink | real window 的 delta→snapshot | 1 |
+| 11 | real_window_source | 真窗口消息/TSF/UIA/剪贴板线程 | 1,2,3 |
+| 12 | real_window_app | 组合并替换 window_entry | 1–12 |
+| 13 | cleanup | 删除旧 session/锁/无界输入路径 | 1–12 |
+
+## 3. 模块 1：console_kernel
+
+### 目标
+
+把 `screen_buffer`、`console_state`、`console_api`、selection、pending read
+从 `libcorepty/session.hpp`、`libcorepty/server_session.hpp`、
+`corehost/defterm/console_session.hpp`、`window_console_session` 中收敛到
+一个 mode-neutral kernel。
+
+### 不允许
+
+- 不引入 source/sink/mailbox；
+- 不引入 `vt_in`/`vt_out`/HWND；
+- 不改变现有 IO 行为；
+- 不预写 conpty/defterm/window app。
+
+### 验收
+
+- kernel 不 include `libcorepty`、`libcoreui`、`libcorewindow`；
+- `ConsoleAPI.Reference`、`VtState.Reference`、`LibScreen.*` 全部通过；
+- ConPTY/defterm 现有路径仍工作；
+- 代码中不存在空 vt 句柄占位。
+
+## 4. 模块 2：source_mailbox
+
+### 目标
+
+实现模块级单槽 mailbox：
+
+- `bizwen::deque` 容量 1；
+- `win32::srwlock` 保护 push/pop；
+- `win32::event` 通知 ready/space；
+- 支持 stop；
+- 不使用 `std::mutex`、虚函数、CAS 队列。
+
+### 不允许
+
+- 不接入任何 source；
+- 不修改 console kernel；
+- 不新增 mode app。
+
+### 验收
+
+- push 满返回失败，source 不丢事件；
+- pop 后 space 唤醒；
+- stop 能唤醒等待；
+- 单元测试覆盖满/空/stop；
+- 无忙循环。
+
+## 5. 模块 3：pseudo_window_source
+
+### 目标
+
+把 `libpseudowindow/pseudo_window.hpp` 的消息线程改为统一 window source：
+
+- 保留独立 `win32::basic_thread`；
+- 产生 resize/visibility/close；
+- 增加 window control 接收路径；
+- pseudo/real 共用消息循环语义。
+
+### 不允许
+
+- 不迁移 real window 的 TSF/UIA；
+- 不接入 pty；
+- 不修改 kernel 输出。
+
+### 验收
+
+- pseudo window 可创建/关闭；
+- close/show/hide 事件有序；
+- 低频事件单槽；
+- defterm/ConPTY 现有 pseudo window 行为不变。
+
+## 6. 模块 4：pty_input_source
+
+### 目标
+
+替换 `libcorepty/vt_input_thread.hpp` 的 consumer：
+
+- vt_in 独立线程保留；
+- 读取并解码输入；
+- 投递 source mailbox；
+- kernel 消费后产生输入事件。
+
+### 不允许
+
+- 不迁移 signal；
+- 不改 terminal writer；
+- 不删除旧 session 的输出路径。
+
+### 验收
+
+- ConPTY 键盘输入仍工作；
+- 输入槽满时停止读 pipe；
+- 不丢键；
+- `ConptyIO.Reference`/`CorePty.Reference` 通过。
+
+## 7. 模块 5：pty_signal_source
+
+### 目标
+
+替换 `libcorepty/signal_thread.hpp` 的 consumer：
+
+- 精确 10B 单消息槽；
+- resize/clear 进 kernel；
+- show/hide/set_parent 进 window control；
+- 不构造 64 项队列。
+
+### 不允许
+
+- 不迁移 server；
+- 不改 terminal output；
+- 不修改 real/defterm。
+
+### 验收
+
+- resize/show/hide/clear/set_parent 均正确；
+- 单槽满时停止读 signal pipe；
+- 不丢控制事件；
+- 无任意 64 项容量。
+
+## 8. 模块 6：condrv_server_source
+
+### 目标
+
+从 `window_console_session` / `server_session` 中抽出 ConDrv server source：
+
+- 一个 server 独立线程；
+- 每连接最多一个 frame；
+- 请求队列长度等于连接数；
+- kernel 处理请求并写 completion；
+- 不再全局 pending 复制。
+
+### 不允许
+
+- 不迁移 terminal writer；
+- 不改 real window；
+- 不改 defterm app。
+
+### 验收
+
+- ConPTY Console API 正常；
+- 连接/断开/create/close 正常；
+- 队列不超过连接数；
+- `ConsoleAPI.Reference`、`ConptyIO.Reference` 通过。
+
+## 9. 模块 7：terminal_sink
+
+### 目标
+
+把 `libcorepty/server_session.hpp` 中的 `render_state`/`terminal_writer`
+序列化职责移到 ConPTY 专属 sink：
+
+- kernel 只产生中性 delta；
+- terminal sink 生成 VT；
+- writer 线程写 `vt_out`；
+- kernel 不 include terminal 类型。
+
+### 不允许
+
+- 不改 server source 协议；
+- 不改 real/defterm；
+- 不为 real 预写 snapshot sink。
+
+### 验收
+
+- ConPTY 输出字节流与迁移前等价（固定测试场景）；
+- alternate screen/device attributes/palette 等转发不丢；
+- output 队列满时 kernel 等待；
+- 无 ConPTY 类型进入 kernel。
+
+## 10. 模块 8：conpty_app
+
+### 目标
+
+组合：
+
+```text
+pty_input_source
+pty_signal_source
+pseudo_window_source
+condrv_server_source
+console_kernel
+terminal_sink
+```
+
+替换 `libcorepty/session_loop` 的旧装配。
+
+### 不允许
+
+- 不改 defterm；
+- 不改 real window；
+- 不保留第二套 conpty 路径。
+
+### 验收
+
+- ConPTY 模式启动/输入/输出/resize/close 全通过；
+- 只有 conpty_app 持有 vt 句柄；
+- 删除旧 conpty 装配；
+- `CorePty`、`ConptyIO` 全绿。
+
+## 11. 模块 9：defterm_app
+
+### 目标
+
+组合：
+
+```text
+pseudo_window_source
+condrv_server_source
+console_kernel
+null_sink
+```
+
+替换 `corehost/defterm/console_session` 的旧装配。
+
+### 不允许
+
+- 不引入 vt 类型/terminal_writer；
+- 不改 real window；
+- 不保留 defterm 旧核心。
+
+### 验收
+
+- defterm 启动/Console API/close 正常；
+- 编译依赖中没有 corepty vt 类型；
+- 没有空 vt 句柄；
+- defterm smoke 通过。
+
+## 12. 模块 10：window_snapshot_sink
+
+### 目标
+
+实现 real window 的 delta→snapshot 输出：
+
+- dirty rows；
+- cursor/selection/title；
+- snapshot 容量 1，旧帧覆盖；
+- render 线程只读 snapshot。
+
+### 不允许
+
+- 不改 window 输入；
+- 不改 TSF/UIA；
+- 不接入 real app。
+
+### 验收
+
+- 单元测试构造 delta 并验证 snapshot；
+- render 慢时队列不超过 1；
+- 无 console 锁。
+
+## 13. 模块 11：real_window_source
+
+### 目标
+
+从 `libcorewindow/window_host` 拆出：
+
+- HWND 消息源；
+- 键盘/鼠标/IME/TSF；
+- UIA/clipboard 的 UI 线程职责；
+- resize/focus/close 事件。
+
+### 不允许
+
+- 不迁移 render；
+- 不改 defterm/conpty；
+- 不接入 real app。
+
+### 验收
+
+- real window 消息/输入正确；
+- 窗口消息不被 kernel 输出阻塞；
+- 输入槽满时控制消息仍处理；
+- TSF/UIA 基本 smoke 通过。
+
+## 14. 模块 12：real_window_app
+
+### 目标
+
+组合：
+
+```text
+real_window_source
+condrv_server_source
+console_kernel
+window_snapshot_sink
+```
+
+替换 `window_entry.cpp` 的旧装配和 `window_host` 的 console 职责。
+
+### 不允许
+
+- 不保留 `window_console_session` 第二套路径；
+- 不保留 `console_mutex` 热路径；
+- 不引入 vt 类型。
+
+### 验收
+
+- real window 启动/输入/选择/复制/TSF/UIA 通过；
+- render 不再引用 console；
+- 无 `console_mutex` 跨 console 状态；
+- `Window.UIA`、real smoke 通过。
+
+## 15. 模块 13：cleanup
+
+### 目标
+
+删除旧实现：
+
+- `window_console_session`；
+- 旧 `corepty/session_loop` 装配；
+- 旧 `defterm/console_session` 核心；
+- 无界 `input_queue` 在生产路径的使用；
+- 全局 pending 槽；
+- 旧 window console 锁；
+- 任何临时 compatibility shim。
+
+### 验收
+
+- 全量 tests 14/14；
+- 三种模式 smoke；
+- grep：
+  - 非 conpty 无 `vt_in`/`vt_out`；
+  - 无 `std::mutex`；
+  - 无 `virtual`（设计代码）；
+  - 无无界 `input_queue` 生产使用；
+- 静态检查模式依赖；
+- 更新 `STATUS.md` 和行为文档。
+
+## 16. 每模块提交模板
+
+```text
+io: migrate <module>
+
+- 目标：
+- 删除的旧路径：
+- 新增测试：
+- 模式 smoke：
+- 依赖检查：
+- 未完成项：无
+```
+
+## 17. 停止条件
+
+只有以下情况可以停下来：
+
+- 当前模块测试失败，需要修复；
+- 发现需求冲突，需要用户决策；
+- 架构文档需要修正，且修正本身必须先于代码。
+
+不允许以“先写下一模块”为理由绕过失败测试。
+
+## 18. 结论
+
+迁移按 13 个模块串行推进：
+
+- kernel；
+- mailbox；
+- pseudo window source；
+- pty input；
+- pty signal；
+- server source；
+- terminal sink；
+- conpty app；
+- defterm app；
+- snapshot sink；
+- real window source；
+- real window app；
+- cleanup。
+
+每个模块完成并验收后，才允许开始下一个模块。
