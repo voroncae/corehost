@@ -42,9 +42,18 @@ int main()
     }
 
     ::CloseHandle(read_pipe);
+    read_pipe = nullptr;
     if (bytes.find('A') == std::string::npos || bytes.find('B') == std::string::npos)
     {
         std::fprintf(stderr, "terminal sink did not serialize text: %s\n", bytes.c_str());
+        return EXIT_FAILURE;
+    }
+
+    (void)kernel.api().write_text(u"CD");
+    sink.publish(kernel.take_output());
+    if (::WaitForSingleObject(sink.closed_event().get(), 2000) != WAIT_OBJECT_0)
+    {
+        std::fprintf(stderr, "terminal sink close event missing\\n");
         return EXIT_FAILURE;
     }
 

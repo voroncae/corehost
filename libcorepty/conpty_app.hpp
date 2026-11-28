@@ -88,11 +88,12 @@ class conpty_app final
             server_.ready_event().get(),
             window_.close_requested().get(),
             server_.stopped_event().get(),
+            sink_.closed_event().get(),
         };
 
         for (;;)
         {
-            const auto wait = ::WaitForMultipleObjects(6, waits, FALSE, INFINITE);
+            const auto wait = ::WaitForMultipleObjects(7, waits, FALSE, INFINITE);
             if (wait == WAIT_OBJECT_0 + 5 || wait == WAIT_OBJECT_0)
             {
                 break;
@@ -100,6 +101,11 @@ class conpty_app final
             if (wait == WAIT_OBJECT_0 + 4)
             {
                 window_close_ = true;
+                break;
+            }
+            if (wait == WAIT_OBJECT_0 + 6)
+            {
+                terminal_close_ = true;
                 break;
             }
             if (wait == WAIT_OBJECT_0 + 1)
@@ -120,7 +126,7 @@ class conpty_app final
             win32::throw_last_error();
         }
 
-        if (window_close_)
+        if (window_close_ || terminal_close_)
         {
             for (const auto process : kernel_.processes().processes())
             {
@@ -242,6 +248,7 @@ class conpty_app final
     win32::event stop_;
     coreio::ctrl_delivery delivery_;
     bool window_close_{};
+    bool terminal_close_{};
     bool stopped_{};
 };
 

@@ -4,6 +4,7 @@
 #include "render_state.hpp"
 #include "source_mailbox.hpp"
 #include "terminal_writer.hpp"
+#include "utility/log.hpp"
 
 #include "win32/event.hpp"
 #include "win32/io.hpp"
@@ -28,7 +29,8 @@ class terminal_sink final
 {
   public:
     explicit terminal_sink(terminal_writer &writer)
-        : writer_{writer}, stop_{win32::create_tag, true, false}, idle_{win32::create_tag, false, false}
+        : writer_{writer}, stop_{win32::create_tag, true, false}, idle_{win32::create_tag, false, false},
+          closed_{win32::create_tag, true, false}
     {
         thread_ = win32::basic_thread{&terminal_sink::thread_entry, this, {.name = L"corehost-terminal-writer"}};
     }
@@ -61,6 +63,11 @@ class terminal_sink final
 
     void wait_for_space() noexcept
     {
+    }
+
+    [[nodiscard]] win32::handle_view closed_event() const noexcept
+    {
+        return closed_.view();
     }
 
     void wait_for_idle()
@@ -156,13 +163,16 @@ class terminal_sink final
                 const auto result = win32::write_all(writer_.output(), std::span<const char8_t>{bytes.data(), bytes.size()});
                 if (result.closed())
                 {
+                    (void)::SetEvent(closed_.get());
                     idle_.set();
                     return;
                 }
                 if (result.failed())
                 {
+                    LOG("terminal_sink: write failed error=%u", static_cast<unsigned>(result.error));
+                    (void)::SetEvent(closed_.get());
                     idle_.set();
-                    std::abort();
+                    return;
                 }
             }
             idle_.set();
@@ -172,6 +182,7 @@ class terminal_sink final
     terminal_writer &writer_;
     win32::event stop_;
     win32::event idle_;
+    win32::event closed_;
     coreio::source_mailbox<batch> queue_;
     win32::basic_thread thread_;
     bool joined_{};
