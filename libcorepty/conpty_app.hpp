@@ -7,6 +7,7 @@
 #include "console_raw_ingress.hpp"
 #include "console_server_frame_pump.hpp"
 #include "console_server_ingress.hpp"
+#include "console_ctrl.hpp"
 #include "pty_input_source.hpp"
 #include "pty_signal_source.hpp"
 #include "pseudo_window_source.hpp"
@@ -32,7 +33,7 @@ class conpty_app final
   public:
     conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out,
                win32::handle_view signal, win32::handle_view server, short width, short height,
-               unsigned long attached_process_id = 0)
+               unsigned long attached_process_id = 0, bool inherit_cursor = false)
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_},
           connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
@@ -48,6 +49,15 @@ class conpty_app final
         {
             kernel_.processes().add(attached_process_id);
         }
+
+        vtserializer::append_clear_screen(writer_.buffer());
+        vtserializer::append_cup(writer_.buffer(), 0, 0);
+        writer_.buffer().append_text(u8"\x1b[?9001h");
+        if (inherit_cursor)
+        {
+            vtserializer::append_request_cursor_position(writer_.buffer());
+        }
+        writer_.flush();
     }
 
     conpty_app(const conpty_app &) = delete;
@@ -87,6 +97,11 @@ class conpty_app final
             {
                 break;
             }
+            if (wait == WAIT_OBJECT_0 + 4)
+            {
+                window_close_ = true;
+                break;
+            }
             if (wait == WAIT_OBJECT_0 + 1)
             {
                 drain_input();
@@ -105,6 +120,13 @@ class conpty_app final
             win32::throw_last_error();
         }
 
+        if (window_close_)
+        {
+            for (const auto process : kernel_.processes().processes())
+            {
+                delivery_.deliver(static_cast<DWORD>(process), CTRL_CLOSE_EVENT);
+            }
+        }
         stop_components();
     }
 
@@ -218,6 +240,8 @@ class conpty_app final
     coreio::condrv_server_source<Transport> server_;
     console_server_frame_pump pump_;
     win32::event stop_;
+    coreio::ctrl_delivery delivery_;
+    bool window_close_{};
     bool stopped_{};
 };
 
