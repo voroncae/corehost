@@ -11,7 +11,15 @@
 - 允许丢弃 GUI 屏幕的中间渲染帧
 - 窗口消息必须及时回到控制台应用
 
-## 0. 线程原语\n\n- 所有线程都用 `win32::basic_thread` 创建，并在创建时设置名称；\n- 所有跨线程唤醒使用 `win32::event`；\n- 所有阻塞等待使用 `WaitForMultipleObjects` / `MsgWaitForMultipleObjectsEx`；\n- `bizwen::deque` 外包一层 `bounded_queue`，显式检查容量；\n- 原子只用于 `stop_requested`、序号或调试计数，不实现自旋队列。\n\n## 1. 总体结构
+## 0. 线程原语
+
+- 所有线程都用 `win32::basic_thread` 创建，并在创建时设置名称；
+- 所有跨线程唤醒使用 `win32::event`；
+- 所有阻塞等待使用 `WaitForMultipleObjects` / `MsgWaitForMultipleObjectsEx`；
+- `bizwen::deque` 外包一层 `bounded_queue`，显式检查容量；
+- 原子只用于 `stop_requested`、序号或调试计数，不实现自旋队列。
+
+## 1. 总体结构
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
