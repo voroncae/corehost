@@ -16,7 +16,7 @@ inline constexpr auto app_user_model_id = L"CoreHost"sv;
 
 void register_app_user_model_id()
 {
-    auto key = win32::registry_key{win32::create_tag, win32::predefined_key::hkcu,
+    auto key = win32::registry_key{win32::create_allow_exist, win32::predefined_key::hkcu,
                                    L"Software\\Classes\\AppUserModelId\\CoreHost", KEY_WRITE, REG_OPTION_VOLATILE};
 
     constexpr wchar_t display_name[] = L"CoreHost";
