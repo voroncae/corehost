@@ -297,4 +297,5 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 修复：`console_api::has_pending_read()` + frame pump 保存 pending 消息并在输入后重试；
 - 新增回归 `test_console_server_frame_pump` 的 READ_CONSOLE 挂起完成路径；
 - 证据：`C:\1\c1_echo_fixed.png` 显示 prompt 后输入 `A` 已回显；
+- `C:\1\c1_paste_fixed.png` 显示 Unicode 剪贴板 `C1-PASTE-中文-END` 粘贴成功；
 - C1 完整粘贴/复制、C2-C12 仍待继续测试，未标记 `[x]`。
