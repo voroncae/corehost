@@ -290,3 +290,11 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 观察到 CSI `[10;20H` 等被当作普通文本显示，SGR 颜色仍生效；
 - 该方法可能走了 console API 文本路径而不是 VT raw 路径，不能据此判定 B12-B18；
 - 这些项保持 `[ ]`，下一步改用 native VT client（WriteConsole/WriteFile + VT mode）重新测试。
+### C 组重新测试与修复
+
+- 2026-11-28 发现新窗口输入事件已到达 `real_window_app`，但 cooked `ReadConsole` 挂起读没有被重试，导致字符不回显、命令行无响应；
+- 根因：`console_server_frame_pump` 只重试 RAW_READ，没有重新提交 console_api 的 pending read；
+- 修复：`console_api::has_pending_read()` + frame pump 保存 pending 消息并在输入后重试；
+- 新增回归 `test_console_server_frame_pump` 的 READ_CONSOLE 挂起完成路径；
+- 证据：`C:\1\c1_echo_fixed.png` 显示 prompt 后输入 `A` 已回显；
+- C1 完整粘贴/复制、C2-C12 仍待继续测试，未标记 `[x]`。
