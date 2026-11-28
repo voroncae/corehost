@@ -219,6 +219,10 @@ class real_window_app final
                     input_event_.set();
                     (void)pump_.complete_pending();
                 }
+                if (kernel_.input().empty())
+                {
+                    input_event_.reset();
+                }
                 submit_view();
                 continue;
             }
@@ -236,6 +240,10 @@ class real_window_app final
                     break;
                 }
                 (void)pump_.complete_pending();
+                if (kernel_.input().empty())
+                {
+                    input_event_.reset();
+                }
                 submit_view();
                 continue;
             }
@@ -376,7 +384,24 @@ class real_window_app final
                 }
                 if (event.character == VK_ESCAPE)
                 {
-                    push_vt_text(u"\x1b");
+                    kernel_.input().push(consoleinput::input_event{
+                        .type = consoleinput::input_event_type::key,
+                        .key =
+                            consoleinput::key_event{
+                                .character = u'\x1b',
+                                .key = static_cast<consoleinput::virtual_key>(VK_ESCAPE),
+                                .key_down = true,
+                            },
+                    });
+                    kernel_.input().push(consoleinput::input_event{
+                        .type = consoleinput::input_event_type::key,
+                        .key =
+                            consoleinput::key_event{
+                                .key = static_cast<consoleinput::virtual_key>(VK_ESCAPE),
+                                .key_down = false,
+                            },
+                    });
+                    input_event_.set();
                     return false;
                 }
                 const auto sequence = vt_key_sequence(static_cast<std::uint16_t>(event.character), event.control,
