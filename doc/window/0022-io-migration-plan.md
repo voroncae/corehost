@@ -17,14 +17,14 @@
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
 | 8 | console_server_ingress | 已完成 | `44b6af7` | 全量 23/23，`ConsoleKernelIngress.Reference`、`ConsoleConnectionIngress.Reference` |
 | 9 | console_raw_ingress | 已完成 | `4f42b8c` | 全量 26/26，`ConsoleRawIngress.Reference`、`ConsoleServerIngress.Reference`、`ConsoleServerFramePump.Reference`；pending 不重复完成 |
-| 10 | conpty_app | 进行中：独立 composition + close + 简单/cursor 输出等价已完成，生产 session_loop 未切换 | `6280e6d` | 全量 29/29，`ConptyApp.Reference`、`ConsoleOutputEquivalence.Reference`、`ConsoleOutputCursor.Reference` |
+| 10 | conpty_app | 进行中：独立 composition + close + 简单/cursor/alternate 输出等价已完成，生产 session_loop 未切换 | `3b4e3e6` | 全量 30/30，`ConptyApp.Reference`、`ConsoleOutputEquivalence.Reference`、`ConsoleOutputCursor.Reference`、`ConsoleOutputAlternate.Reference` |
 | 11 | defterm_app | 未开始 | - | - |
 | 12 | window_snapshot_sink | 未开始 | - | - |
 | 13 | real_window_source | 未开始 | - | - |
 | 14 | real_window_app | 未开始 | - | - |
 | 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–9。模块 10 进行中：独立 conpty_app + close + 简单/cursor 输出等价已完成；alternate/raw/scroll 与生产切换未完成。
+当前已完成模块 1–9。模块 10 进行中：独立 conpty_app + close + 简单/cursor/alternate 输出等价已完成；raw/scroll 与生产切换未完成。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -51,7 +51,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `29/29` tests passed；
+- `30/30` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -466,7 +466,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 29/29；
+- 全量 tests 30/30；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
