@@ -278,7 +278,11 @@ class real_window_app final
             input_event_.set();
             return false;
         case window_input_event::kind::mouse:
-            update_selection(event);
+            if (event.button == window_input_event::mouse_button::left)
+            {
+                update_selection(event);
+            }
+            forward_mouse(event);
             return false;
         case window_input_event::kind::commit:
             composition_.clear();
@@ -302,6 +306,59 @@ class real_window_app final
             return false;
         }
         return false;
+    }
+
+    void forward_mouse(const window_input_event &event)
+    {
+        if ((kernel_.state().input_mode & 0x0010) == 0)
+        {
+            return;
+        }
+
+        RECT client{};
+        if (::GetClientRect(window_.handle(), &client) == FALSE)
+        {
+            return;
+        }
+        const auto client_width = static_cast<std::size_t>(client.right - client.left);
+        const auto client_height = static_cast<std::size_t>(client.bottom - client.top);
+        if (client_width == 0 || client_height == 0)
+        {
+            return;
+        }
+
+        const auto columns = kernel_.screen().width();
+        const auto rows = kernel_.screen().height();
+        const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns / client_width);
+        const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows / client_height);
+
+        std::uint32_t buttons = 0;
+        if (event.button_down)
+        {
+            switch (event.button)
+            {
+            case window_input_event::mouse_button::left:
+                buttons = 0x0001;
+                break;
+            case window_input_event::mouse_button::right:
+                buttons = 0x0002;
+                break;
+            case window_input_event::mouse_button::middle:
+                buttons = 0x0004;
+                break;
+            }
+        }
+
+        kernel_.input().push(consoleinput::input_event{
+            .type = consoleinput::input_event_type::mouse,
+            .mouse = consoleinput::mouse_event{
+                .x = static_cast<std::int32_t>(cell_x),
+                .y = static_cast<std::int32_t>(cell_y),
+                .button_state = buttons,
+                .event_flags = event.moved ? 0x0001U : 0U,
+            },
+        });
+        input_event_.set();
     }
 
     void update_selection(const window_input_event &event)

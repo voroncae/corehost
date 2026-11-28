@@ -36,7 +36,15 @@ struct window_input_event
         close,
     };
 
+    enum class mouse_button
+    {
+        left,
+        right,
+        middle,
+    };
+
     kind type{};
+    mouse_button button{};
     char16_t character{};
     std::u16string text;
     std::int16_t width{};
@@ -45,6 +53,7 @@ struct window_input_event
     std::int16_t mouse_x{};
     std::int16_t mouse_y{};
     bool button_down{};
+    bool moved{};
     bool control{};
     bool shift{};
     bool alt{};
@@ -319,7 +328,24 @@ class real_window_source final
             event.type = window_input_event::kind::mouse;
             event.mouse_x = static_cast<std::int16_t>(LOWORD(lparam));
             event.mouse_y = static_cast<std::int16_t>(HIWORD(lparam));
+            event.button = window_input_event::mouse_button::left;
+            event.moved = message == WM_MOUSEMOVE;
             event.button_down = message != WM_LBUTTONUP && (wparam & MK_LBUTTON) != 0;
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONUP:
+        case WM_MBUTTONDOWN:
+        case WM_MBUTTONUP: {
+            window_input_event event;
+            event.type = window_input_event::kind::mouse;
+            event.button = (message == WM_RBUTTONDOWN || message == WM_RBUTTONUP)
+                               ? window_input_event::mouse_button::right
+                               : window_input_event::mouse_button::middle;
+            event.mouse_x = static_cast<std::int16_t>(LOWORD(lparam));
+            event.mouse_y = static_cast<std::int16_t>(HIWORD(lparam));
+            event.button_down = message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
