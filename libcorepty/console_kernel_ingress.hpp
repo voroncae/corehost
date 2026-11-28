@@ -25,6 +25,7 @@ class console_kernel_ingress final
     {
         kernel_.state().measurement = screen::text_measurement::graphemes;
         kernel_.state().ambiguous_is_wide = true;
+        kernel_.api().set_text_writer(&console_kernel_ingress::write_text_callback, this);
     }
 
     console_kernel_ingress(const console_kernel_ingress &) = delete;
@@ -99,6 +100,30 @@ class console_kernel_ingress final
         return units;
     }
 
+    std::size_t write_text(std::u16string_view input) noexcept
+    {
+        const auto size = input.size();
+        auto remaining = input;
+        while (!remaining.empty())
+        {
+            const auto result = parser_.parse(remaining);
+            remaining.remove_prefix(result.consumed);
+            if (result.id == vtparser::vt_message_id::continue_)
+            {
+                break;
+            }
+            if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
+                applier_.apply_image(result.raw_sequence, kernel_.screen(), kernel_.state()))
+            {
+                parser_.reset();
+                continue;
+            }
+            (void)vtstate::apply(result.id, result.message, kernel_.screen(), kernel_.state(), applier_);
+            parser_.reset();
+        }
+        return size;
+    }
+
     void apply_resize(std::uint16_t width, std::uint16_t height)
     {
         if (width == 0 || height == 0)
@@ -126,6 +151,11 @@ class console_kernel_ingress final
     }
 
   private:
+    static std::size_t write_text_callback(void *context, std::u16string_view text) noexcept
+    {
+        return static_cast<console_kernel_ingress *>(context)->write_text(text);
+    }
+
     [[nodiscard]] static std::u16string_view vt_input_sequence(consoleinput::virtual_key key) noexcept
     {
         switch (key)

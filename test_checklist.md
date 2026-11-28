@@ -210,7 +210,7 @@ ative_corehost_paste3.png`。
   - vim 启动并正确显示文件内容和 `~` 行；退出流程未判定。
 - [ ] E7 PowerShell / cmd 嵌套 shell
 - [ ] E8 长输出程序（100 行输出）
-- [ ] E9 python.exe
+- [x] E9 python.exe
   - Python 3.15.0 REPL 启动正常。
 
 ## F. 压力与回归
@@ -429,3 +429,10 @@ C8-LINE3`；
 - E9：`C:\1\e9_python.png` Python 3.15 REPL 启动，但提示符出现字面量 `?[?2004h ?[?25l ?[?25h`；
 - 说明 Python 通过 console API 写入的 VT 序列未被 `write_console_text` 解析；
 - E9 不标记通过，记录为待修 BUG。
+### 2026-11-29 E9 通过
+
+- 根因：`console_api::write_console_text` 在 VT output mode 下仍按字面量写；
+- 修复：console_api 增加 text_writer 回调，kernel ingress 注册 VT parser；
+- Python 3.15 REPL 截图 `C:\1\e9_python_fixed.png` 不再出现 `?[?2004h`；
+- 全量测试 48/48；
+- E9 标记 `[x]`。

@@ -181,6 +181,14 @@ class console_api final
         input_object_ = object;
     }
 
+    using text_writer = std::size_t (*)(void *context, std::u16string_view text);
+
+    void set_text_writer(text_writer writer, void *context) noexcept
+    {
+        text_writer_ = writer;
+        text_writer_context_ = context;
+    }
+
     void set_input_handle(std::uintptr_t handle) noexcept
     {
         input_handle_ = handle;
@@ -2603,6 +2611,10 @@ class console_api final
 
     std::size_t write_console_text(std::u16string_view text) noexcept
     {
+        if (text_writer_ != nullptr && (state_.output_mode & 0x0004) != 0)
+        {
+            return text_writer_(text_writer_context_, text);
+        }
         screen::coord cursor{static_cast<std::int32_t>(state_.cursor().x),
                              static_cast<std::int32_t>(state_.cursor().y)};
         const auto text_size = text.size();
@@ -2922,6 +2934,8 @@ class console_api final
     std::uintptr_t input_handle_{};
     std::uintptr_t output_handle_{};
     std::uintptr_t alternate_object_{};
+    text_writer text_writer_{};
+    void *text_writer_context_{};
     std::uintptr_t output_object_{};
     std::uintptr_t window_handle_{};
     coreio::process_registry *processes_{};
