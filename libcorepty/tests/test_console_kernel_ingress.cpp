@@ -25,6 +25,15 @@ int main()
     }
 
     ingress.clear();
+    const char raw[] = "XY";
+    ingress.write_raw(std::span<const char>{raw, 2});
+    if (kernel.screen().at(0, 0).primary() != u'X' || kernel.screen().at(1, 0).primary() != u'Y')
+    {
+        std::fprintf(stderr, "raw write ingress failed\n");
+        return EXIT_FAILURE;
+    }
+
+    ingress.clear();
     if (kernel.state().cursor().x != 0 || kernel.state().cursor().y != 0)
     {
         std::fprintf(stderr, "clear ingress failed\n");

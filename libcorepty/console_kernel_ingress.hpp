@@ -8,6 +8,7 @@
 #include "vtstate.hpp"
 
 #include <cstddef>
+#include <span>
 #include <cstdint>
 #include <string_view>
 
@@ -42,6 +43,45 @@ class console_kernel_ingress final
             consume(result, true, raw_passthrough);
             parser_.reset();
         }
+    }
+
+    std::size_t write_raw(std::span<const char> bytes)
+    {
+        if (bytes.empty())
+        {
+            return 0;
+        }
+
+        const auto code_page = kernel_.state().output_code_page;
+        text_.resize(bytes.size());
+        const auto units = ::MultiByteToWideChar(code_page, 0, bytes.data(), static_cast<int>(bytes.size()),
+                                                  reinterpret_cast<LPWSTR>(text_.data()), static_cast<int>(text_.size()));
+        if (units <= 0)
+        {
+            text_.clear();
+            return 0;
+        }
+        text_.resize(static_cast<std::size_t>(units));
+
+        auto input = std::u16string_view{text_};
+        while (!input.empty())
+        {
+            const auto result = parser_.parse(input);
+            input.remove_prefix(result.consumed);
+            if (result.id == vtparser::vt_message_id::continue_)
+            {
+                break;
+            }
+            if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
+                applier_.apply_image(result.raw_sequence, kernel_.screen(), kernel_.state()))
+            {
+                parser_.reset();
+                continue;
+            }
+            (void)vtstate::apply(result.id, result.message, kernel_.screen(), kernel_.state(), applier_);
+            parser_.reset();
+        }
+        return units;
     }
 
     void apply_resize(std::uint16_t width, std::uint16_t height)
@@ -328,6 +368,7 @@ class console_kernel_ingress final
     vtparser::raw_u16buffer raw_;
     vtparser::vt_parser parser_;
     vtstate::state_applier applier_;
+    vtparser::raw_u16string text_;
     std::uint32_t mouse_button_state_{};
 };
 
