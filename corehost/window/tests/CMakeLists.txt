@@ -48,3 +48,9 @@ add_executable(test_window_clipboard
 target_link_libraries(test_window_clipboard PRIVATE libcorewindow)
 add_test(NAME Window.Clipboard COMMAND test_window_clipboard)
 set_tests_properties(Window.Clipboard PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_renderer_view
+    test_renderer_view.cpp
+)
+target_link_libraries(test_renderer_view PRIVATE libcoreui)
+add_test(NAME Window.RendererView COMMAND test_renderer_view)
+set_tests_properties(Window.RendererView PROPERTIES LABELS "window" TIMEOUT 30)
