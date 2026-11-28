@@ -184,7 +184,7 @@ ative_corehost_paste3.png`。
 - [-] D1 滚上/滚下与 scrollback：原版 conhost 对照同样无历史，非 corehost 回归
 - [x] D2 cls/clear 后内容与光标
   - `Clear-Host` 后旧内容不在 UIA 文本，CLEAR-READY/F1 输出正常。
-- [ ] D3 resize 保留内容、重新换行
+- [x] D3 resize 保留内容、重新换行
 - [ ] D4 自动换行与行尾标志
   - 200 字符长行已截图折行，未验证行尾标志。
 - [x] D5 alternate screen 退出后主屏恢复
@@ -551,3 +551,8 @@ C8-LINE3`；
   `WINDOW W=71 H=16`
 - 修复 `337f506`：WM_SIZE 后应用 renderer grid 并 push WINDOW_BUFFER_SIZE_EVENT；
 - C11 标记 `[x]`。
+### 2026-11-29 D3 通过
+
+- 使用 B22 验证截图 `C:\1\b22_alpha1_text.png`；
+- 窗口 700x350 -> 1000x550 后，80 行内容保留并重新布局到新 grid；
+- D3 标记 `[x]`。
