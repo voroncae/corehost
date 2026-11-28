@@ -15,6 +15,7 @@
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
+#include "win32/com_apartment.hpp"
 
 #include <Windows.h>
 
@@ -103,8 +104,7 @@ class real_window_app final
     {
 
 
-        const auto com_result = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        com_initialized_ = SUCCEEDED(com_result);
+        com_apartment_ = std::make_unique<win32::com_apartment>(COINIT_APARTMENTTHREADED);
         window_.start();
         if (config_.accessibility.uia_enable)
         {
@@ -318,7 +318,7 @@ class real_window_app final
     {
         renderer_.submit(capture_renderer_view(kernel_, composition_, focused_));
 
-        if (uia_provider_)
+        if (config_.accessibility.uia_enable)
         {
             auto document = capture_renderer_view(kernel_, composition_, focused_);
             {
@@ -370,11 +370,7 @@ class real_window_app final
         renderer_.stop();
         
         window_.stop_and_join();
-        if (com_initialized_)
-        {
-            ::CoUninitialize();
-            com_initialized_ = false;
-        }
+        com_apartment_.reset();
         
     }
 
@@ -405,7 +401,7 @@ class real_window_app final
     std::u16string composition_;
     win32::event quit_{win32::create_tag, true, false};
     bool stopped_{};
-    bool com_initialized_{};
+    std::unique_ptr<win32::com_apartment> com_apartment_;
 };
 
 } // namespace corehost::window

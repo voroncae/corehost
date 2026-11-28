@@ -5,6 +5,7 @@
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
+#include "win32/com_apartment.hpp"
 #include "win32/srwlock.hpp"
 #include "win32/thread.hpp"
 
@@ -141,11 +142,12 @@ class real_window_source final
 
     void run()
     {
+        const auto class_name = std::wstring{L"CorehostRealWindowSource"} + std::to_wstring(::GetCurrentProcessId());
         WNDCLASSEXW window_class{};
         window_class.cbSize = sizeof(window_class);
         window_class.lpfnWndProc = &real_window_source::window_proc;
         window_class.hInstance = ::GetModuleHandleW(nullptr);
-        window_class.lpszClassName = class_name_;
+        window_class.lpszClassName = class_name.c_str();
         window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
         if (::RegisterClassExW(&window_class) == 0 && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         {
@@ -153,7 +155,7 @@ class real_window_source final
             return;
         }
 
-        hwnd_ = ::CreateWindowExW(0, class_name_, L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+        hwnd_ = ::CreateWindowExW(0, class_name.c_str(), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                                   width_, height_, nullptr, nullptr, window_class.hInstance, this);
         ready_.set();
         if (hwnd_ == nullptr)
@@ -161,9 +163,8 @@ class real_window_source final
             return;
         }
 
-        const auto com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        const bool com_initialized = SUCCEEDED(com);
-        if (com_initialized && enable_tsf_)
+        win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
+        if (enable_tsf_)
         {
             tsf_ = std::make_unique<window_tsf_input>(hwnd_);
         }
@@ -246,10 +247,7 @@ class real_window_source final
             std::unique_lock<win32::srwlock> lock{tsf_lock_};
             tsf_.reset();
         }
-        if (com_initialized)
-        {
-            ::CoUninitialize();
-        }
+
     }
 
     void drain_tsf()
@@ -379,7 +377,7 @@ class real_window_source final
         }
     }
 
-    static constexpr const wchar_t *class_name_ = L"CorehostRealWindowSource";
+
 
     IRawElementProviderSimple *uia_root_{};
     uia_factory uia_factory_{};
