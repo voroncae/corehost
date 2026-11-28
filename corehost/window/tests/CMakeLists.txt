@@ -36,3 +36,9 @@ add_executable(test_window_tsf_enabled
 target_link_libraries(test_window_tsf_enabled PRIVATE libcorewindow)
 add_test(NAME Window.TsfEnabled COMMAND test_window_tsf_enabled)
 set_tests_properties(Window.TsfEnabled PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_window_tsf_bridge
+    test_window_tsf_bridge.cpp
+)
+target_link_libraries(test_window_tsf_bridge PRIVATE libcorewindow)
+add_test(NAME Window.TsfBridge COMMAND test_window_tsf_bridge)
+set_tests_properties(Window.TsfBridge PROPERTIES LABELS "window" TIMEOUT 30)
