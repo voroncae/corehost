@@ -18,3 +18,9 @@ add_executable(test_pseudo_window_source
 target_link_libraries(test_pseudo_window_source PRIVATE libcorepty)
 add_test(NAME PseudoWindow.Reference COMMAND test_pseudo_window_source)
 set_tests_properties(PseudoWindow.Reference PROPERTIES LABELS "pseudowindow" TIMEOUT 30)
+add_executable(test_pty_input_source
+    test_pty_input_source.cpp
+)
+target_link_libraries(test_pty_input_source PRIVATE libcorepty)
+add_test(NAME PtyInputSource.Reference COMMAND test_pty_input_source)
+set_tests_properties(PtyInputSource.Reference PROPERTIES LABELS "ptyinput" TIMEOUT 30)
