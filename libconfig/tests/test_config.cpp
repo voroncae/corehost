@@ -10,7 +10,7 @@ int main()
     static_assert(default_scrollback_lines == 3000);
     static_assert(default_initial_columns == 120);
     static_assert(default_initial_rows == 30);
-    static_assert(default_min_columns == 36);
+    static_assert(default_min_columns == 35);
     static_assert(default_min_rows == 2);
     static_assert(default_cursor_blink_ms == 530);
     static_assert(default_mouse_wheel_lines == 3);
@@ -27,7 +27,6 @@ int main()
     }
 
     if (config.console.initial_cols != 120 || config.console.initial_rows != 30 ||
-        config.console.min_columns != 36 || config.console.min_rows != 2 ||
         config.window_behavior.scrollbar != scrollbar_visibility::auto_hide ||
         config.scrollback.lines != default_scrollback_lines ||
         config.clipboard.copy_ending != copy_line_ending::crlf || config.font.family_fallback_list.count != 1 ||

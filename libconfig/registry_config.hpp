@@ -487,8 +487,6 @@ inline corehost_config load_config_from_registry() noexcept
     source.dword(L"accessibility.high_contrast", config.accessibility.high_contrast);
     source.boolean(L"accessibility.reduce_motion", config.accessibility.reduce_motion);
 
-    source.dword(L"console.min_columns", config.console.min_columns);
-    source.dword(L"console.min_rows", config.console.min_rows);
     source.enumeration(L"font.text_options.font",
                        std::array{std::pair{L"cascadia_mono"sv, uitext::font_family::cascadia_mono},
                                   std::pair{L"cascadia_code"sv, uitext::font_family::cascadia_code}},
