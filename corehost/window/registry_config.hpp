@@ -31,7 +31,7 @@ class reader final
     {
         DWORD type = 0;
         DWORD size = sizeof(value);
-        const auto result = ::RegGetValueW(key_, nullptr, std::wstring{name}.c_str(), RRF_RT_REG_DWORD, &type,
+        const auto result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_DWORD, &type,
                                            &value, &size);
         return result == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value);
     }
@@ -40,7 +40,7 @@ class reader final
     {
         DWORD type = 0;
         DWORD size = sizeof(value);
-        const auto result = ::RegGetValueW(key_, nullptr, std::wstring{name}.c_str(), RRF_RT_REG_QWORD, &type,
+        const auto result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_QWORD, &type,
                                            &value, &size);
         return result == ERROR_SUCCESS && type == REG_QWORD && size == sizeof(value);
     }
@@ -49,14 +49,14 @@ class reader final
     {
         DWORD type = 0;
         DWORD size = 0;
-        auto result = ::RegGetValueW(key_, nullptr, std::wstring{name}.c_str(), RRF_RT_REG_SZ, &type, nullptr,
+        auto result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_SZ, &type, nullptr,
                                      &size);
         if (result != ERROR_SUCCESS || type != REG_SZ || size < sizeof(wchar_t))
         {
             return false;
         }
         std::wstring buffer(size / sizeof(wchar_t), L'\0');
-        result = ::RegGetValueW(key_, nullptr, std::wstring{name}.c_str(), RRF_RT_REG_SZ, &type, buffer.data(),
+        result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_SZ, &type, buffer.data(),
                                  &size);
         if (result != ERROR_SUCCESS || type != REG_SZ || size == 0)
         {
@@ -152,32 +152,45 @@ inline void read_axes(const reader &source, std::wstring_view prefix,
 {
     static constexpr std::array<std::wstring_view, 5> names{L"weight", L"width", L"italic", L"slant",
                                                              L"optical_size"};
+    std::wstring key{prefix};
+    key.reserve(prefix.size() + 16);
+    key.push_back(L'.');
+    const auto base_size = key.size();
     for (std::size_t index = 0; index < names.size(); ++index)
     {
-        source.f32(std::wstring{prefix} + L"." + std::wstring{names[index]}, axes[index].value);
+        key.resize(base_size);
+        key.append(names[index]);
+        source.f32(key, axes[index].value);
     }
 }
 
 inline void read_scheme(const reader &source, std::wstring_view prefix, color_scheme &scheme) noexcept
 {
-    copy_color(source, std::wstring{prefix} + L"foreground", scheme.foreground);
-    copy_color(source, std::wstring{prefix} + L"background", scheme.background);
-    copy_color(source, std::wstring{prefix} + L"selection_background", scheme.selection_background);
-    copy_color(source, std::wstring{prefix} + L"underline", scheme.underline);
-    copy_color(source, std::wstring{prefix} + L"cursor", scheme.cursor);
-    copy_color(source, std::wstring{prefix} + L"hyperlink", scheme.hyperlink);
-    copy_color(source, std::wstring{prefix} + L"scrollbar", scheme.scrollbar);
-    copy_color(source, std::wstring{prefix} + L"scrollbar_background", scheme.scrollbar_background);
-    source.enumeration(std::wstring{prefix} + L"selection_foreground",
+    std::wstring key{prefix};
+    key.reserve(prefix.size() + 32);
+    const auto make_key = [&](std::wstring_view suffix) -> std::wstring_view {
+        key.resize(prefix.size());
+        key.append(suffix);
+        return key;
+    };
+    copy_color(source, make_key(L"foreground"), scheme.foreground);
+    copy_color(source, make_key(L"background"), scheme.background);
+    copy_color(source, make_key(L"selection_background"), scheme.selection_background);
+    copy_color(source, make_key(L"underline"), scheme.underline);
+    copy_color(source, make_key(L"cursor"), scheme.cursor);
+    copy_color(source, make_key(L"hyperlink"), scheme.hyperlink);
+    copy_color(source, make_key(L"scrollbar"), scheme.scrollbar);
+    copy_color(source, make_key(L"scrollbar_background"), scheme.scrollbar_background);
+    source.enumeration(make_key(L"selection_foreground"),
                        std::array{std::pair{L"background"sv, selection_foreground::background},
                                   std::pair{L"reverse"sv, selection_foreground::reverse}},
                        scheme.selection_foreground_mode);
-    source.enumeration(std::wstring{prefix} + L"cursor_text",
+    source.enumeration(make_key(L"cursor_text"),
                        std::array{std::pair{L"background"sv, cursor_text_mode::background},
                                   std::pair{L"reverse"sv, cursor_text_mode::reverse}},
                        scheme.cursor_text);
-    source.f32(std::wstring{prefix} + L"faint_opacity", scheme.faint_opacity);
-    source.enumeration(std::wstring{prefix} + L"palette.faint",
+    source.f32(make_key(L"faint_opacity"), scheme.faint_opacity);
+    source.enumeration(make_key(L"palette.faint"),
                        std::array{std::pair{L"blend_background"sv, faint_mode::blend_background},
                                   std::pair{L"alpha"sv, faint_mode::alpha}},
                        scheme.palette.faint);
@@ -190,8 +203,10 @@ inline void read_scheme(const reader &source, std::wstring_view prefix, color_sc
     };
     for (std::size_t index = 0; index < ansi_names.size(); ++index)
     {
-        copy_color(source, std::wstring{prefix} + L"palette.ansi." + std::wstring{ansi_names[index]},
-                   scheme.ansi[index]);
+        key.resize(prefix.size());
+        key.append(L"palette.ansi.");
+        key.append(ansi_names[index]);
+        copy_color(source, key, scheme.ansi[index]);
     }
     scheme.palette.indexed = scheme.ansi;
     scheme.palette.default_foreground = scheme.foreground;
@@ -227,11 +242,15 @@ inline void read_fallbacks(const reader &source, const corehost_config &defaults
         return;
     }
     split_fallbacks(text, list);
+    std::wstring range_key;
+    range_key.reserve(64);
     for (std::int32_t index = 0; index < list.count; ++index)
     {
         auto &entry = list.entries[static_cast<std::size_t>(index)];
+        range_key.assign(entry.family);
+        range_key.append(L".range");
         std::uint64_t range = 0;
-        if (source.qword(entry.family + L".range", range))
+        if (source.qword(range_key, range))
         {
             const auto first = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(range & 0xFFFFFFFFu));
             const auto last = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(range >> 32));
@@ -488,8 +507,16 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"accessibility.uia_enable", config.accessibility.uia_enable);
     source.i32(L"accessibility.high_contrast", config.accessibility.high_contrast);
     source.boolean(L"accessibility.reduce_motion", config.accessibility.reduce_motion);
+    source.boolean(L"window.dark_mode", config.window.dark_mode);
+
+    registry_detail::sync_legacy(config);
 
     source.enumeration(L"window.blur",
+                       std::array{std::pair{L"none"sv, backdrop_mode::none},
+                                  std::pair{L"mica"sv, backdrop_mode::mica},
+                                  std::pair{L"acrylic"sv, backdrop_mode::acrylic}},
+                       config.window.backdrop);
+    source.enumeration(L"window.backdrop",
                        std::array{std::pair{L"none"sv, backdrop_mode::none},
                                   std::pair{L"mica"sv, backdrop_mode::mica},
                                   std::pair{L"acrylic"sv, backdrop_mode::acrylic}},
@@ -503,8 +530,56 @@ inline corehost_config load_config_from_registry() noexcept
                        std::array{std::pair{L"auto_hide"sv, scrollbar_visibility::auto_hide},
                                   std::pair{L"always"sv, scrollbar_visibility::always}},
                        config.window.scrollbar);
+    source.f32(L"window.font_size_dip", config.window.font_size_dip);
+    source.enumeration(L"window.cursor_shape",
+                       std::array{std::pair{L"automatic"sv, cursor_style::automatic},
+                                  std::pair{L"beam"sv, cursor_style::beam},
+                                  std::pair{L"block"sv, cursor_style::block},
+                                  std::pair{L"underline"sv, cursor_style::underline},
+                                  std::pair{L"double_underline"sv, cursor_style::double_underline},
+                                  std::pair{L"hollow_block"sv, cursor_style::hollow_block},
+                                  std::pair{L"vintage"sv, cursor_style::vintage}},
+                       config.window.cursor_shape);
+    source.i32(L"window.scrollback_lines", config.window.scrollback_lines);
+    source.i32(L"window.mouse_wheel_lines", config.window.mouse_wheel_lines);
+    source.enumeration(L"window.right_click",
+                       std::array{std::pair{L"automatic"sv, right_click_action::automatic},
+                                  std::pair{L"copy"sv, right_click_action::copy},
+                                  std::pair{L"paste"sv, right_click_action::paste},
+                                  std::pair{L"menu"sv, right_click_action::menu},
+                                  std::pair{L"none"sv, right_click_action::none}},
+                       config.window.right_click);
+    source.boolean(L"window.uia_enabled", config.window.uia_enabled);
+    source.boolean(L"window.tsf_enabled", config.window.tsf_enabled);
+    source.u32(L"window.cursor_blink_ms", config.window.cursor_blink_ms);
+    source.u32(L"window.selection_auto_scroll_interval_ms", config.window.selection_auto_scroll_interval_ms);
+    source.i32(L"window.selection_auto_scroll_edge_rows", config.window.selection_auto_scroll_edge_rows);
+    source.enumeration(L"window.exit_policy",
+                       std::array{std::pair{L"keep_open"sv, client_exit_policy::keep_open},
+                                  std::pair{L"exit_if_never_read_input"sv,
+                                            client_exit_policy::exit_if_never_read_input},
+                                  std::pair{L"always_exit"sv, client_exit_policy::always_exit}},
+                       config.window.exit_policy);
+    source.i32(L"window.initial_columns", config.window.initial_columns);
+    source.i32(L"window.initial_rows", config.window.initial_rows);
+    source.i32(L"window.candidate_offset_cells", config.window.candidate_offset_cells);
+    source.enumeration(L"window.hyperlink",
+                       std::array{std::pair{L"none"sv, hyperlink_modifier::none},
+                                  std::pair{L"control"sv, hyperlink_modifier::control},
+                                  std::pair{L"alt"sv, hyperlink_modifier::alt},
+                                  std::pair{L"shift"sv, hyperlink_modifier::shift}},
+                       config.window.hyperlink);
+    source.enumeration(L"window.bell",
+                       std::array{std::pair{L"off"sv, bell_mode::off},
+                                  std::pair{L"visual"sv, bell_mode::visual}},
+                       config.window.bell);
+    source.enumeration(L"window.text_options.font",
+                       std::array{std::pair{L"cascadia_mono"sv, uitext::font_family::cascadia_mono},
+                                  std::pair{L"cascadia_code"sv, uitext::font_family::cascadia_code}},
+                       config.window.text_options.font);
+    source.boolean(L"window.text_options.contrast", config.window.text_options.contrast);
+    source.boolean(L"window.text_options.alpha_correction", config.window.text_options.alpha_correction);
 
-    registry_detail::sync_legacy(config);
     return config;
 }
 } // namespace corehost::window
