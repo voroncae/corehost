@@ -167,7 +167,7 @@ ative_corehost_paste3.png`。
   - 真实鼠标拖拽选中 9 行，滚轮滚动 viewport 正常；
   - 证据：`C:\\1\\wt_drag_real.png`、`C:\\1\\wt_scroll_fixed.png`。
 - [x] C9a 鼠标左键/右键/中键
-- [ ] C9b 鼠标滚轮
+- [x] C9b 鼠标滚轮
   - alternate screen 中 WM_MOUSEWHEEL 收到 flags=0x4。
   - `ReadConsoleInputW` 收到左键 down/up、右键、中键；
   - 滚轮在普通屏幕未转发（代码要求 alternate + VT tracking），未判定；
@@ -452,3 +452,10 @@ C8-LINE3`；
   - middle `BUTTON=00000004`
   - 对应 up `BUTTON=00000000`
 - C9a 标记 `[x]`。
+### 2026-11-29 C9b 通过
+
+- native alt-screen probe 收到：
+  `MOUSE X=0 Y=0 BUTTON=00780000 FLAGS=00000004`
+- 截图 `C:\1\c9b_wheel.png`；
+- 修复 `1aca32c`：WM_MOUSEWHEEL -> MOUSE_WHEELED，alternate 下转发；
+- C9b 标记 `[x]`。
