@@ -28,13 +28,18 @@ int main()
         return EXIT_FAILURE;
     }
 
-    kernel.state().input_mode |= 0x0002;
+    kernel.state().input_mode |= 0x0006;
     input_ingress.feed_input(u"AB\r");
     char cooked[8]{};
     const auto cooked_count = raw_ingress.read(std::span<char>{cooked, sizeof(cooked)});
     if (cooked_count != 4 || cooked[0] != 'A' || cooked[1] != 'B' || cooked[2] != '\r' || cooked[3] != '\n')
     {
         std::fprintf(stderr, "cooked line read failed\n");
+        return EXIT_FAILURE;
+    }
+    if (kernel.screen().at(0, 0).primary() != u'A' || kernel.screen().at(1, 0).primary() != u'B')
+    {
+        std::fprintf(stderr, "cooked echo failed\n");
         return EXIT_FAILURE;
     }
 

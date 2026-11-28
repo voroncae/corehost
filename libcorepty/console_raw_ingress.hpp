@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string>
 
 namespace corehost::conpty
 {
@@ -98,8 +99,48 @@ class console_raw_ingress final
         }
     }
 
+    void start_line()
+    {
+        if (!line_started_)
+        {
+            const auto cursor = kernel_.state().cursor();
+            line_start_x_ = static_cast<std::int32_t>(cursor.x);
+            line_start_y_ = static_cast<std::int32_t>(cursor.y);
+            line_started_ = true;
+        }
+    }
+
+    void redraw_line()
+    {
+        if ((kernel_.state().input_mode & 0x0004) == 0)
+        {
+            return;
+        }
+
+        start_line();
+        auto &screen = kernel_.screen();
+        auto &state = kernel_.state();
+        state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
+        if (line_echo_columns_ != 0)
+        {
+            std::u16string blanks(line_echo_columns_, u' ');
+            (void)kernel_.api().write_text(blanks);
+        }
+        state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
+        const auto text = line_.text();
+        (void)kernel_.api().write_text(text);
+        line_echo_columns_ = static_cast<std::size_t>(
+            std::max(screen::text_width_for(state.measurement, text, state.ambiguous_is_wide), 0));
+        const auto cursor_units = std::min(line_.cursor(), text.size());
+        const auto cursor_columns = static_cast<std::size_t>(std::max(
+            screen::text_width_for(state.measurement, text.substr(0, cursor_units), state.ambiguous_is_wide), 0));
+        state.set_cursor(static_cast<std::size_t>(line_start_x_) + cursor_columns,
+                         static_cast<std::size_t>(line_start_y_));
+    }
+
     void append_line_bytes()
     {
+        redraw_line();
         const auto text = line_.text();
         for (const auto character : text)
         {
@@ -107,7 +148,13 @@ class console_raw_ingress final
         }
         raw_.push_back('\r');
         raw_.push_back('\n');
+        if ((kernel_.state().input_mode & 0x0004) != 0)
+        {
+            (void)kernel_.api().write_text(u"\r\n");
+        }
         line_.reset();
+        line_started_ = false;
+        line_echo_columns_ = 0;
     }
 
     void cooked_event(const consoleinput::input_event &event)
@@ -198,6 +245,7 @@ class console_raw_ingress final
                 if (line_input)
                 {
                     cooked_event(events[i]);
+                    redraw_line();
                     continue;
                 }
 
@@ -224,6 +272,10 @@ class console_raw_ingress final
     bool eof_{};
     bool read_pending_{};
     bool alerted_{};
+    bool line_started_{};
+    std::int32_t line_start_x_{};
+    std::int32_t line_start_y_{};
+    std::size_t line_echo_columns_{};
 };
 
 } // namespace corehost::conpty
