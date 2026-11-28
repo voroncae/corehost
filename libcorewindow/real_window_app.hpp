@@ -10,12 +10,14 @@
 #include "console_server_ingress.hpp"
 #include "real_window_source.hpp"
 #include "renderer_view_worker.hpp"
+#include "window_clipboard.hpp"
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -35,7 +37,7 @@ class real_window_app final
           kernel_ingress_{kernel_}, connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
           raw_{kernel_}, server_ingress_{connection_, kernel_ingress_, raw_, server},
           server_{transport_}, pump_{server_ingress_}, server_handle_{server}, transport_stop_{transport_stop},
-          window_{width, height}, config_{config}, renderer_{config_, damage_event_}
+          window_{width, height}, config_{config}, clipboard_{config.clipboard}, renderer_{config_, damage_event_}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
         coreio::set_server_info(server, input_event_.view());
@@ -51,6 +53,21 @@ class real_window_app final
     ~real_window_app()
     {
         stop_components();
+    }
+
+    [[nodiscard]] HWND window_handle() const noexcept
+    {
+        return window_.handle();
+    }
+
+    void select_cells(std::size_t anchor_x, std::size_t anchor_y, std::size_t caret_x, std::size_t caret_y)
+    {
+        kernel_.state().set_selection(anchor_x, anchor_y, caret_x, caret_y);
+    }
+
+    [[nodiscard]] bool copy_selection_to_clipboard()
+    {
+        return copy_selection();
     }
 
     void request_stop() noexcept
@@ -135,12 +152,27 @@ class real_window_app final
                 .type = consoleinput::input_event_type::key,
                 .key = consoleinput::key_from_text_character(event.character),
             });
+            input_event_.set();
             return false;
         case window_input_event::kind::key:
+            if (event.control && (event.character == u'C' || event.character == u'c'))
+            {
+                copy_selection();
+                return false;
+            }
+            if (event.control && (event.character == u'V' || event.character == u'v'))
+            {
+                paste_clipboard();
+                return false;
+            }
             kernel_.input().push(consoleinput::input_event{
                 .type = consoleinput::input_event_type::key,
                 .key = consoleinput::key_event{.key = static_cast<consoleinput::virtual_key>(event.character)},
             });
+            input_event_.set();
+            return false;
+        case window_input_event::kind::mouse:
+            update_selection(event);
             return false;
         case window_input_event::kind::commit:
             composition_.clear();
@@ -155,14 +187,102 @@ class real_window_app final
             composition_ = event.text;
             return false;
         case window_input_event::kind::focus:
+            focused_ = event.focused;
+            if (!focused_)
+            {
+                composition_.clear();
+            }
             return false;
         }
         return false;
     }
 
+    void update_selection(const window_input_event &event)
+    {
+        RECT client{};
+        if (::GetClientRect(window_.handle(), &client) == FALSE)
+        {
+            return;
+        }
+        const auto client_width = static_cast<std::size_t>(client.right - client.left);
+        const auto client_height = static_cast<std::size_t>(client.bottom - client.top);
+        if (client_width == 0 || client_height == 0)
+        {
+            return;
+        }
+
+        const auto columns = kernel_.screen().width();
+        const auto rows = kernel_.screen().height();
+        const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns / client_width);
+        const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows / client_height);
+
+        if (event.button_down && !selecting_)
+        {
+            selection_anchor_x_ = cell_x;
+            selection_anchor_y_ = cell_y;
+            selecting_ = true;
+        }
+        if (!event.button_down)
+        {
+            selecting_ = false;
+        }
+        if (selecting_)
+        {
+            kernel_.state().set_selection(selection_anchor_x_, selection_anchor_y_, cell_x, cell_y);
+        }
+    }
+
+    bool copy_selection()
+    {
+        if (!kernel_.state().selection().active)
+        {
+            return false;
+        }
+        std::u16string text;
+        kernel_.state().selected_text_into(kernel_.screen(), text);
+        if (text.empty())
+        {
+            return false;
+        }
+        return clipboard_.copy_text(window_.handle(), text);
+    }
+
+    void paste_clipboard()
+    {
+        const auto text = clipboard_.read_text(window_.handle(), kernel_.screen().width() * kernel_.screen().height(),
+                                              false);
+        if (!text)
+        {
+            return;
+        }
+        kernel_.state().clear_selection();
+        for (const auto character : *text)
+        {
+            kernel_.input().push(consoleinput::input_event{
+                .type = consoleinput::input_event_type::key,
+                .key = consoleinput::key_from_text_character(character),
+            });
+        }
+        input_event_.set();
+    }
+
     void submit_view()
     {
-        renderer_.submit(capture_renderer_view(kernel_, composition_, true));
+        renderer_.submit(capture_renderer_view(kernel_, composition_, focused_));
+
+        RECT client{};
+        if (::GetClientRect(window_.handle(), &client) == TRUE && kernel_.screen().width() > 0 &&
+            kernel_.screen().height() > 0)
+        {
+            const auto cell_width = static_cast<LONG>(client.right - client.left) /
+                                    static_cast<LONG>(kernel_.screen().width());
+            const auto cell_height = static_cast<LONG>(client.bottom - client.top) /
+                                     static_cast<LONG>(kernel_.screen().height());
+            const auto cursor = kernel_.state().cursor();
+            RECT caret{static_cast<LONG>(cursor.x) * cell_width, static_cast<LONG>(cursor.y) * cell_height,
+                       static_cast<LONG>(cursor.x + 1) * cell_width, static_cast<LONG>(cursor.y + 1) * cell_height};
+            window_.set_caret_rect(caret);
+        }
     }
 
     void stop_components() noexcept
@@ -196,6 +316,11 @@ class real_window_app final
     win32::handle_view transport_stop_;
     real_window_source window_;
     corehost_config config_;
+    window_clipboard clipboard_;
+    std::size_t selection_anchor_x_{};
+    std::size_t selection_anchor_y_{};
+    bool selecting_{};
+    bool focused_{true};
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};
     renderer_view_worker renderer_;

@@ -27,6 +27,7 @@ struct window_input_event
         key,
         composition,
         commit,
+        mouse,
         resize,
         focus,
         close,
@@ -38,6 +39,10 @@ struct window_input_event
     std::int16_t width{};
     std::int16_t height{};
     bool focused{};
+    std::int16_t mouse_x{};
+    std::int16_t mouse_y{};
+    bool button_down{};
+    bool control{};
 };
 
 // Real-window input source. It owns only the HWND message loop and emits input
@@ -280,6 +285,25 @@ class real_window_source final
 
         switch (message)
         {
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP:
+        case WM_MOUSEMOVE: {
+            if (message == WM_LBUTTONDOWN)
+            {
+                (void)::SetCapture(hwnd);
+            }
+            else if (message == WM_LBUTTONUP)
+            {
+                (void)::ReleaseCapture();
+            }
+            window_input_event event;
+            event.type = window_input_event::kind::mouse;
+            event.mouse_x = static_cast<std::int16_t>(LOWORD(lparam));
+            event.mouse_y = static_cast<std::int16_t>(HIWORD(lparam));
+            event.button_down = message != WM_LBUTTONUP && (wparam & MK_LBUTTON) != 0;
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
         case WM_CHAR: {
             window_input_event event;
             event.type = window_input_event::kind::text;
@@ -291,6 +315,7 @@ class real_window_source final
             window_input_event event;
             event.type = window_input_event::kind::key;
             event.character = static_cast<char16_t>(wparam);
+            event.control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }

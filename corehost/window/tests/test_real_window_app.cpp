@@ -30,13 +30,18 @@ int main()
     std::thread worker{[&app] { app.run(); }};
     ::Sleep(200);
 
-    
     try
     {
-        corehost::window::window_client_process client{server.view(), L"test", L"cmd.exe /c \"echo hello\"", config};
-        
-        (void)client.wait_for(5000);
-        
+        corehost::window::window_client_process client{server.view(), L"test", L"cmd.exe /k echo hello", config};
+        (void)client.wait_for(700);
+        ::Sleep(500);
+        client.terminate();
+
+        app.select_cells(0, 0, 79, 9);
+        if (!app.copy_selection_to_clipboard())
+        {
+            std::fprintf(stderr, "copy selection failed\n");
+        }
     }
     catch (const std::exception &error)
     {

@@ -104,3 +104,9 @@ target_link_libraries(test_real_window_app PRIVATE libcorewindow libcorepty)
 target_include_directories(test_real_window_app PRIVATE ${CMAKE_SOURCE_DIR}/corehost/window)
 add_test(NAME Window.RealWindowApp COMMAND test_real_window_app)
 set_tests_properties(Window.RealWindowApp PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_real_window_mouse
+    test_real_window_mouse.cpp
+)
+target_link_libraries(test_real_window_mouse PRIVATE libcorewindow)
+add_test(NAME Window.RealWindowMouse COMMAND test_real_window_mouse)
+set_tests_properties(Window.RealWindowMouse PROPERTIES LABELS "window" TIMEOUT 30)
