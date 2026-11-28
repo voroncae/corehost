@@ -43,6 +43,11 @@ class terminal_writer final
         return close_requested_.view();
     }
 
+    [[nodiscard]] win32::handle_view output() const noexcept
+    {
+        return output_;
+    }
+
     [[nodiscard]] vtserializer::byte_buffer &buffer() noexcept
     {
         return buffer_;

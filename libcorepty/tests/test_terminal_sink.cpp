@@ -29,6 +29,7 @@ int main()
     }
 
     sink.publish(kernel.take_output());
+    sink.wait_for_idle();
     ::CloseHandle(write_pipe);
     write_pipe = nullptr;
 
