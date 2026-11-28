@@ -2,7 +2,7 @@
 
 #include "vt_parser.hpp"
 
-#include "deque.hpp"
+#include "deque.hpp"\n#include "utility/log.hpp"
 #include "win32/event.hpp"
 
 #include <algorithm>
