@@ -1,4 +1,6 @@
-# corehost 模式隔离的统一输入源模型
+# corehost 模式隔离的统一输入源模型（已由 0024 review 修正）
+
+> 队列容量、输出 sink、window control 的修正在 `0024-io-model-review-refined.md`。
 
 本设计取代 `0022-unified-source-thread-model.md`。
 
