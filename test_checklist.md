@@ -200,7 +200,7 @@ ative_corehost_paste3.png`。
 
 ## E. 第三方程序
 
-- [ ] E1 cmd.exe
+- [x] E1 cmd.exe
   - 见 D7 嵌套 cmd 测试。
 - [x] E2 pwsh.exe
   - 启动 PowerShell 7.7.0，提示符正常。
