@@ -36,3 +36,9 @@ add_executable(test_terminal_sink
 target_link_libraries(test_terminal_sink PRIVATE libcorepty)
 add_test(NAME TerminalSink.Reference COMMAND test_terminal_sink)
 set_tests_properties(TerminalSink.Reference PROPERTIES LABELS "terminalsink" TIMEOUT 30)
+add_executable(test_console_kernel_ingress
+    test_console_kernel_ingress.cpp
+)
+target_link_libraries(test_console_kernel_ingress PRIVATE libcorepty)
+add_test(NAME ConsoleKernelIngress.Reference COMMAND test_console_kernel_ingress)
+set_tests_properties(ConsoleKernelIngress.Reference PROPERTIES LABELS "consolekernel" TIMEOUT 30)
