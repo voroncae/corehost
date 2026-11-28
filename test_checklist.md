@@ -316,3 +316,9 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 但窗口截图没有选区高亮，Ctrl+C 剪贴板为空格；
 - 问题已缩小到 selection 从 `real_window_app` 到 `renderer_view_worker`/渲染的传递；
 - C1 仍不通过，未标记 `[x]`。
+### 2026-11-29 C1 选区根因候选
+
+- 日志显示 `submit selection active=1 a=300,421 c=300,421`，坐标是像素而不是 cell；
+- 说明 `WM_SIZE` 的 client 像素尺寸被 `apply_resize` 当成 console columns/rows，kernel 变成 944x441；
+- 选区因此落在 renderer view 的可见行之外，无法高亮/复制；
+- 未提交临时“忽略 resize”改动，因为会破坏 B22 resize 语义；下一步应把像素尺寸换算成 cell 行列后 apply_resize。
