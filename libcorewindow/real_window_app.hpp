@@ -42,6 +42,7 @@ class real_window_app final
           window_{width, height}, config_{config}, clipboard_{config.clipboard}, renderer_{config_, damage_event_}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
+        kernel_.input().set_space_event(&input_space_);
         coreio::set_server_info(server, input_event_.view());
         if (initial_connect != nullptr && connection_.handle(*initial_connect))
         {
@@ -129,6 +130,26 @@ class real_window_app final
 
         for (;;)
         {
+            if (kernel_.input().full())
+            {
+                ::ResetEvent(input_space_.get());
+                const HANDLE full_waits[] = {
+                    quit_.get(),
+                    server_.stopped_event().get(),
+                    input_space_.get(),
+                };
+                const auto full_wait = ::WaitForMultipleObjects(3, full_waits, FALSE, INFINITE);
+                if (full_wait == WAIT_OBJECT_0 || full_wait == WAIT_OBJECT_0 + 1)
+                {
+                    break;
+                }
+                if (full_wait != WAIT_OBJECT_0 + 2)
+                {
+                    win32::throw_last_error();
+                }
+                continue;
+            }
+
             const auto wait = ::WaitForMultipleObjects(4, waits, FALSE, INFINITE);
             if (wait == WAIT_OBJECT_0 || wait == WAIT_OBJECT_0 + 2)
             {
@@ -395,6 +416,7 @@ class real_window_app final
     std::size_t selection_anchor_y_{};
     bool selecting_{};
     bool focused_{true};
+    win32::event input_space_{win32::create_tag, true, false};
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};
     renderer_view_worker renderer_;

@@ -3,6 +3,7 @@
 #include "vt_parser.hpp"
 
 #include "deque.hpp"
+#include "win32/event.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -12,6 +13,8 @@
 #include <optional>
 #include <span>
 #include <utility>
+
+namespace win32 { class event; }
 
 namespace corehost::consoleinput
 {
@@ -133,6 +136,18 @@ struct input_event final
 class input_queue final
 {
   public:
+    static constexpr std::size_t max_events = 4096;
+
+    [[nodiscard]] bool full() const noexcept
+    {
+        return events_.size() >= max_events;
+    }
+
+    void set_space_event(win32::event *event) noexcept
+    {
+        space_event_ = event;
+    }
+
     void push(input_event &&event)
     {
         account(event);
@@ -205,6 +220,10 @@ class input_queue final
             destination[i] = std::move(front);
             events_.pop_front();
         }
+        if (space_event_ != nullptr)
+        {
+            space_event_->set();
+        }
         return count;
     }
 
@@ -244,6 +263,10 @@ class input_queue final
                 break;
             if (front.text_offset >= front.text.size())
                 events_.pop_front();
+        }
+        if (space_event_ != nullptr)
+        {
+            space_event_->set();
         }
         return count;
     }
@@ -317,6 +340,7 @@ class input_queue final
     }
 
     bizwen::deque<input_event> events_;
+    win32::event *space_event_{};
     std::size_t key_count_{};
     bool text_up_pending_{};
     char16_t text_up_char_{};
