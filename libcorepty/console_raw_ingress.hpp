@@ -2,6 +2,7 @@
 
 #include "console_kernel.hpp"
 #include "deque.hpp"
+#include "line_editor.hpp"
 
 #include <Windows.h>
 
@@ -64,6 +65,13 @@ class console_raw_ingress final
         eof_ = true;
     }
 
+    [[nodiscard]] bool take_alerted() noexcept
+    {
+        const auto value = alerted_;
+        alerted_ = false;
+        return value;
+    }
+
     [[nodiscard]] bool eof() const noexcept
     {
         return eof_ && raw_.empty();
@@ -90,6 +98,65 @@ class console_raw_ingress final
         }
     }
 
+    void append_line_bytes()
+    {
+        const auto text = line_.text();
+        for (const auto character : text)
+        {
+            append_utf8(character);
+        }
+        raw_.push_back('\r');
+        raw_.push_back('\n');
+        line_.reset();
+    }
+
+    void cooked_event(const consoleinput::input_event &event)
+    {
+        if (event.type == consoleinput::input_event_type::text)
+        {
+            for (const auto character : event.text)
+            {
+                if (character == u'\r' || character == u'\n')
+                {
+                    append_line_bytes();
+                }
+                else
+                {
+                    (void)line_.append(std::u16string_view{&character, 1});
+                }
+            }
+            return;
+        }
+
+        if (event.type != consoleinput::input_event_type::key || !event.key.key_down)
+        {
+            return;
+        }
+
+        const auto character = event.key.character;
+        if (character == 0x0D || character == 0x0A)
+        {
+            append_line_bytes();
+        }
+        else if (character == 0x08 || character == 0x7F)
+        {
+            (void)line_.backspace();
+        }
+        else if (character == 0x03)
+        {
+            alerted_ = true;
+            line_.reset();
+        }
+        else if (character == 0x1A)
+        {
+            eof_ = true;
+        }
+        else if (character >= 0x20)
+        {
+            (void)line_.append(std::u16string_view{&character, 1});
+        }
+    }
+
     void ingest()
     {
         std::array<consoleinput::input_event, 128> events{};
@@ -101,8 +168,15 @@ class console_raw_ingress final
                 return;
             }
 
+            const bool line_input = (kernel_.state().input_mode & 0x0002) != 0;
             for (std::size_t i = 0; i < count; ++i)
             {
+                if (line_input)
+                {
+                    cooked_event(events[i]);
+                    continue;
+                }
+
                 const auto &event = events[i];
                 if (event.type == consoleinput::input_event_type::text)
                 {
@@ -122,8 +196,10 @@ class console_raw_ingress final
 
     console::console_kernel &kernel_;
     bizwen::deque<char> raw_;
+    consoleinput::line_editor line_;
     bool eof_{};
     bool read_pending_{};
+    bool alerted_{};
 };
 
 } // namespace corehost::conpty

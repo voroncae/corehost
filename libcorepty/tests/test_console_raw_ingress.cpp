@@ -8,6 +8,7 @@
 int main()
 {
     corehost::console::console_kernel kernel{80, 25};
+    kernel.state().input_mode &= ~0x0002;
     corehost::console::console_kernel_ingress input_ingress{kernel};
     corehost::conpty::console_raw_ingress raw_ingress{kernel};
 
@@ -24,6 +25,23 @@ int main()
     if (count != 2 || output[0] != 'A' || output[1] != 'B' || raw_ingress.read_pending())
     {
         std::fprintf(stderr, "raw text read failed\n");
+        return EXIT_FAILURE;
+    }
+
+    kernel.state().input_mode |= 0x0002;
+    input_ingress.feed_input(u"AB\r");
+    char cooked[8]{};
+    const auto cooked_count = raw_ingress.read(std::span<char>{cooked, sizeof(cooked)});
+    if (cooked_count != 4 || cooked[0] != 'A' || cooked[1] != 'B' || cooked[2] != '\r' || cooked[3] != '\n')
+    {
+        std::fprintf(stderr, "cooked line read failed\n");
+        return EXIT_FAILURE;
+    }
+
+    input_ingress.feed_input(u"\x03");
+    if (raw_ingress.read(std::span<char>{cooked, sizeof(cooked)}) != 0 || !raw_ingress.take_alerted())
+    {
+        std::fprintf(stderr, "cooked alert failed\n");
         return EXIT_FAILURE;
     }
 
