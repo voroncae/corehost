@@ -46,6 +46,20 @@ int main()
         return EXIT_FAILURE;
     }
 
+    kernel_ingress.clear();
+    corehost::coreio::io_msg raw_write{};
+    raw_write.descriptor.Function = CONSOLE_IO_RAW_WRITE;
+    raw_write.descriptor.InputSize = 2;
+    raw_write.body[0] = 'W';
+    raw_write.body[1] = 'X';
+    if (!server.handle(raw_write) || raw_write.complete.IoStatus.Status != 0 ||
+        raw_write.complete.IoStatus.Information != 2 || kernel.screen().at(0, 0).primary() != u'W' ||
+        kernel.screen().at(1, 0).primary() != u'X')
+    {
+        std::fprintf(stderr, "server raw write failed\n");
+        return EXIT_FAILURE;
+    }
+
     std::printf("console server ingress test passed\n");
     return EXIT_SUCCESS;
 }

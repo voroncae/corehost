@@ -5,6 +5,7 @@
 #include "console_raw_ingress.hpp"
 
 #include "condrv_io.hpp"
+#include "input_payload.hpp"
 
 namespace corehost::conpty
 {
@@ -15,8 +16,8 @@ class console_server_ingress final
 {
   public:
     console_server_ingress(console_connection_ingress &connection, console::console_kernel_ingress &kernel,
-                           console_raw_ingress &raw) noexcept
-        : connection_{connection}, kernel_{kernel}, raw_{raw}
+                           console_raw_ingress &raw, win32::handle_view server = {}) noexcept
+        : connection_{connection}, kernel_{kernel}, raw_{raw}, server_{server}
     {
     }
 
@@ -32,6 +33,13 @@ class console_server_ingress final
         case CONSOLE_IO_CLOSE_OBJECT:
         case CONSOLE_IO_DISCONNECT:
             return connection_.handle(message);
+        case CONSOLE_IO_RAW_WRITE: {
+            coreio::input_payload_reader payload{server_};
+            const auto bytes = payload.read(message, 0);
+            kernel_.write_raw(std::span<const char>{reinterpret_cast<const char *>(bytes.data()), bytes.size()});
+            coreio::prepare_completion(message, 0, bytes.size());
+            return true;
+        }
         case CONSOLE_IO_RAW_READ:
             return raw_.handle_raw_read(message);
         case CONSOLE_IO_USER_DEFINED:
@@ -51,6 +59,7 @@ class console_server_ingress final
     console_connection_ingress &connection_;
     console::console_kernel_ingress &kernel_;
     console_raw_ingress &raw_;
+    win32::handle_view server_;
 };
 
 } // namespace corehost::conpty
