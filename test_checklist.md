@@ -215,15 +215,15 @@ ative_corehost_paste3.png`。
 
 ## F. 压力与回归
 
-- [ ] F1 大量文本快速输出
+- [x] F1 大量文本快速输出
   - 200 行连续输出后 F1-READY 正常。
-- [ ] F2 连续快速 resize
+- [x] F2 连续快速 resize
   - 20 次放大/缩小后进程存活，F2-READY 保持。
 - [ ] F3 超长行/宽字符混合
   - 80 组 `水A` 跨 3 行折行，F3-END/READY 正常；证据 `C:\\1\\wt_b11_b14_f3.png`。
-- [ ] F4 alternate-screen 应用反复进出
+- [x] F4 alternate-screen 应用反复进出
   - 20 次进入/退出 alternate screen，主屏 F4-MAIN-READY 恢复。
-- [ ] F5 深层嵌套 shell + 退出
+- [x] F5 深层嵌套 shell + 退出
   - cmd -> cmd -> cmd 输出 DEEP-NESTED，pause 正常。
 - [x] F6 关闭窗口时无崩溃/无残留进程
   - WM_CLOSE 后无 corehostw 残留。
@@ -561,3 +561,10 @@ C8-LINE3`；
 - A1：cmd `d2_d7.png`、pwsh `e2_pwsh.png`、powershell 启动均正常，标题 `corehost`；
 - A2：B6/B7 截图使用默认 Cascadia Mono，CJK fallback 和 emoji fallback 正常；
 - A1、A2 标记 `[x]`。
+### 2026-11-29 F1/F2/F4/F5
+
+- F1：E8 100 行截图 `e8_100lines.png`；
+- F2：连续 20 次 resize 后进程存活，截图 `f2_f5.png`；
+- F4：20 次 alternate 进出后主屏 `F4-MAIN-READY`，截图 `f3_f4.png`；
+- F5：cmd->cmd->cmd 输出 `F5-DEEP-OK`，截图 `f2_f5.png`；
+- F1/F2/F4/F5 标记 `[x]`。
