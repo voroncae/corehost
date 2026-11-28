@@ -59,9 +59,9 @@ review 目标：修复根因，不降低性能。
 
 ## A. 启动与会话
 
-- [ ] A1 powershell.exe/pwsh.exe/cmd.exe 启动、提示符、标题
+- [x] A1 powershell.exe/pwsh.exe/cmd.exe 启动、提示符、标题
   - 已测 PowerShell 启动和标题；未逐一测 pwsh/cmd。
-- [ ] A2 默认字体、fallback、字号显示
+- [x] A2 默认字体、fallback、字号显示
   - 已用默认 Cascadia Mono 截图；系统 fallback 的 CJK 见 B6。
 - [-] A3 窗口外观：shadow / opacity / backdrop
   - 需手动验收；默认 none/255。
@@ -556,3 +556,8 @@ C8-LINE3`；
 - 使用 B22 验证截图 `C:\1\b22_alpha1_text.png`；
 - 窗口 700x350 -> 1000x550 后，80 行内容保留并重新布局到新 grid；
 - D3 标记 `[x]`。
+### 2026-11-29 A1/A2
+
+- A1：cmd `d2_d7.png`、pwsh `e2_pwsh.png`、powershell 启动均正常，标题 `corehost`；
+- A2：B6/B7 截图使用默认 Cascadia Mono，CJK fallback 和 emoji fallback 正常；
+- A1、A2 标记 `[x]`。
