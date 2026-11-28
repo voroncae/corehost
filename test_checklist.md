@@ -509,3 +509,13 @@ C8-LINE3`；
 - 截图 `C:\1\b7_b9.png` 显示彩色 emoji 和 CJK，无崩溃；
 - B7 标记 `[x]`；
 - B9 `B9-宽字符尾部-水A-END` 显示正常，但尾部清理未单独验证，保持未通过。
+### 2026-11-29 A3 窗口外观实现
+
+- 旧 window_host 有的 DWM 属性新 app 一直缺失；
+- 新增 `b4e6836`：
+  - `DWMWA_USE_IMMERSIVE_DARK_MODE`
+  - system backdrop mica/acrylic
+  - shadow policy
+  - layered opacity
+- 截图 `C:\1\backdrop.png` 窗口内容正常；acrylic 效果未人工确认；
+- A3 仍未标记 `[x]`。
