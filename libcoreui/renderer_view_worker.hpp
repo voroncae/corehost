@@ -78,6 +78,14 @@ class renderer_view_worker final
         (void)::SetEvent(wake_event_.get());
     }
 
+    using view_provider = bool (*)(void *context, renderer_view &view);
+
+    void set_view_provider(view_provider provider, void *context) noexcept
+    {
+        view_provider_ = provider;
+        view_provider_context_ = context;
+    }
+
     void submit(renderer_view &&view)
     {
         source_.submit(std::move(view));
@@ -987,6 +995,16 @@ class renderer_view_worker final
                 break;
             }
 
+            if (view_provider_ != nullptr && view_provider_(view_provider_context_, next))
+            {
+                view_ = std::move(next);
+                columns = 0;
+                rows = 0;
+                history_size_ = 0;
+                cursor_dirty = true;
+                first_frame = true;
+            }
+
             if (source_.try_pop(next))
             {
                 view_ = std::move(next);
@@ -1337,6 +1355,8 @@ class renderer_view_worker final
 
     renderer_view view_{1, 1};
     renderer_view_source source_;
+    view_provider view_provider_{};
+    void *view_provider_context_{};
     HWND window_{};
     d3d12ui::d3d12_window_renderer renderer_;
     const corehost_config &config_;

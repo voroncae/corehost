@@ -9,7 +9,7 @@
 #include "console_config.hpp"
 #include "window_config.hpp"
 #include "utility/log.hpp"
-#include "render_worker.hpp"
+#include "renderer_view_worker.hpp"
 #include "tsf_host.hpp"
 #include "win32/error.hpp"
 #include "win32/srwlock.hpp"
@@ -47,7 +47,7 @@ class window_host final
                 coreio::process_registry &processes)
         : title_{title}, console_{console}, console_mutex_{console_mutex}, client_process_{client_process},
           config_{config}, damage_event_{damage_event}, processes_{processes},
-          worker_{console, console_mutex, config_, damage_event_},
+          worker_{config_, damage_event_},
           window_{create_window()},
           tsf_{window_, tsf_host::callbacks{
                             .context = this,
@@ -66,6 +66,7 @@ class window_host final
         }
         window_ready_ = true;
         worker_.set_text_changed_callback(&window_host::text_changed_notify, this);
+        worker_.set_view_provider(&window_host::capture_view, this);
     }
 
     ~window_host() = default;
@@ -190,6 +191,24 @@ class window_host final
         ::SetWindowTextW(window_, window_title_buffer_.c_str());
     }
   private:
+    static bool capture_view(void *context, renderer_view &view)
+    {
+        auto *self = static_cast<window_host *>(context);
+        if (!self->view_dirty_.exchange(false, std::memory_order_relaxed))
+        {
+            return false;
+        }
+        std::unique_lock<win32::srwlock> lock{self->console_mutex_};
+        view = capture_renderer_view(self->console_);
+        return true;
+    }
+
+    void request_redraw() noexcept
+    {
+        view_dirty_.store(true, std::memory_order_relaxed);
+        worker_.request_redraw();
+    }
+
     struct resolved_font_families final
     {
         std::array<uitext::font_fallback_entry, max_font_fallbacks> entries{};
@@ -358,7 +377,7 @@ class window_host final
                 .key = consoleinput::key_from_text_character(character),
             });
         }
-        worker_.request_redraw();
+        request_redraw();
     }
 
     void handle_tsf_composition(std::wstring_view text) noexcept
@@ -367,7 +386,7 @@ class window_host final
         console_.set_ime_composition(
             std::u16string_view{reinterpret_cast<const char16_t *>(text.data()), text.size()});
         LOG2("tsf composition length=%zu", text.size());
-        worker_.request_redraw();
+        request_redraw();
     }
 
     // Chromium's InputMethodWinBase deliberately keeps handling these IMM32
@@ -643,7 +662,7 @@ class window_host final
             copy_selection(hwnd);
         }
         notify_uia_selection();
-        worker_.request_redraw();
+        request_redraw();
     }
 
     void update_selection(HWND hwnd, LPARAM lparam)
@@ -657,7 +676,7 @@ class window_host final
         x = console_.snap_selection_column(x, y);
         console_.set_selection(selection_anchor_x_, selection_anchor_y_, x, y, selection_mode());
         notify_uia_selection();
-        worker_.request_redraw();
+        request_redraw();
     }
 
     void update_hyperlink_hover(HWND hwnd, LPARAM lparam)
@@ -669,7 +688,7 @@ class window_host final
         {
             LOG2("hyperlink hover x=%zu y=%zu link=%u", x, y, static_cast<unsigned>(link));
             console_.set_hovered_hyperlink(link);
-            worker_.request_redraw();
+            request_redraw();
         }
     }
 
@@ -761,7 +780,7 @@ class window_host final
         console_.set_selection(selection_anchor_x_, selection_anchor_y_,
                                console_.snap_selection_column(cell.first, cell.second), cell.second, selection_mode());
         notify_uia_selection();
-        worker_.request_redraw();
+        request_redraw();
     }
 
     [[nodiscard]] bool mouse_tracking() const noexcept
@@ -824,7 +843,7 @@ class window_host final
             vtserializer::append_mouse_sgr(text_event.text, button, static_cast<int>(x), static_cast<int>(y),
                                            release);
             console_.push_input(std::move(text_event));
-            worker_.request_redraw();
+            request_redraw();
             return;
         }
 
@@ -838,7 +857,7 @@ class window_host final
         };
         console_.push_input(std::move(event));
         LOG2("push_mouse queued=%zu", console_.input().record_count());
-        worker_.request_redraw();
+        request_redraw();
     }
 
     void deliver_ctrl_event(DWORD event, HWND hwnd, bool flush_input) noexcept
@@ -999,7 +1018,7 @@ class window_host final
         if (hovered != console_.scrollbar_hovered())
         {
             console_.set_scrollbar_hovered(hovered);
-            worker_.request_redraw();
+            request_redraw();
         }
         if (!tracking_mouse_leave_)
         {
@@ -1058,7 +1077,7 @@ class window_host final
                 console_.scroll_by(-static_cast<std::ptrdiff_t>(rows));
             }
         }
-        worker_.request_redraw();
+        request_redraw();
     }
 
     void handle_scrollbar_mouse_move(HWND hwnd, LPARAM lparam)
@@ -1079,7 +1098,7 @@ class window_host final
         const auto desired = static_cast<double>(history) - top;
         const auto row_height = static_cast<double>(console_.scroll_row_height());
         console_.scroll_by_pixels(desired * row_height - console_.scroll_pixels());
-        worker_.request_redraw();
+        request_redraw();
     }
 
     static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
@@ -1123,14 +1142,14 @@ class window_host final
         }
         case WM_SIZE:
         case WM_DISPLAYCHANGE:
-            self->worker_.request_redraw();
+            self->request_redraw();
             return 0;
         case WM_DPICHANGED:
         {
             const auto *suggested = reinterpret_cast<const RECT *>(lparam);
             ::SetWindowPos(hwnd, nullptr, suggested->left, suggested->top, suggested->right - suggested->left,
                            suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
-            self->worker_.request_redraw();
+            self->request_redraw();
             return 0;
         }
         case WM_IME_REQUEST:
@@ -1141,7 +1160,7 @@ class window_host final
             self->console_.set_focused(true);
             lock.unlock();
             self->tsf_.focus();
-            self->worker_.request_redraw();
+            self->request_redraw();
             return 0;
         }
         case WM_KILLFOCUS:
@@ -1150,7 +1169,7 @@ class window_host final
             self->console_.set_focused(false);
             lock.unlock();
             self->tsf_.unfocus();
-            self->worker_.request_redraw();
+            self->request_redraw();
             return 0;
         }
         case WM_APP + 0x102:
@@ -1226,7 +1245,7 @@ class window_host final
                                      static_cast<double>(self->config_.mouse.scroll_multiplier) /
                                      static_cast<double>(WHEEL_DELTA));
             LOG2("wheel delta=%d scroll=%.1f", static_cast<int>(delta), self->console_.scroll_pixels());
-            self->worker_.request_redraw();
+            self->request_redraw();
             return 0;
         }
         case WM_MOUSEMOVE:
@@ -1324,7 +1343,7 @@ class window_host final
                 {
                     self->copy_selection(hwnd);
                     self->console_.clear_selection();
-                    self->worker_.request_redraw();
+                    self->request_redraw();
                 }
                 return 0;
             }
@@ -1337,7 +1356,7 @@ class window_host final
             {
                 self->copy_selection(hwnd);
                 self->console_.clear_selection();
-                self->worker_.request_redraw();
+                self->request_redraw();
                 return 0;
             }
             self->paste_clipboard(hwnd);
@@ -1405,7 +1424,7 @@ class window_host final
                     {
                         self->copy_selection(hwnd);
                         self->console_.clear_selection();
-                        self->worker_.request_redraw();
+                        self->request_redraw();
                         return 0;
                     }
                 }
@@ -1434,7 +1453,7 @@ class window_host final
             {
                 std::unique_lock<win32::srwlock> lock{self->console_mutex_};
                 self->console_.toggle_scroll_lock();
-                self->worker_.request_redraw();
+                self->request_redraw();
                 return 0;
             }
 
@@ -1470,7 +1489,7 @@ class window_host final
                 if (lines != 0 && (offset != 0 || shift))
                 {
                     self->console_.scroll_by(lines);
-                    self->worker_.request_redraw();
+                    self->request_redraw();
                     return 0;
                 }
             }
@@ -1635,7 +1654,8 @@ class window_host final
     win32::handle_view damage_event_;
     coreio::process_registry &processes_;
     std::vector<DWORD> ctrl_process_ids_;
-    render_worker worker_;
+    std::atomic_bool view_dirty_{true};
+    renderer_view_worker worker_;
     HWND window_;
     tsf_host tsf_;
     bool client_exited_{};
