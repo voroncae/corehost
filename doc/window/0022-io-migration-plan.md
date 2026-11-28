@@ -13,7 +13,7 @@
 | 3 | pseudo_window_source | 已完成 | `0e70bb3` | 全量 17/17，`PseudoWindow.Reference` |
 | 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
 | 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
-| 6 | condrv_server_source | 未开始（独立实现，模块 8 接入） | - | - |
+| 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 8 接入 |
 | 7 | terminal_sink | 未开始 | - | - |
 | 8 | conpty_app | 未开始 | - | - |
 | 9 | defterm_app | 未开始 | - | - |
@@ -22,7 +22,7 @@
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–5。模块 6 尚未创建任何文件。
+当前已完成模块 1–6。模块 7 尚未创建任何文件。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -49,7 +49,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `19/19` tests passed；
+- `20/20` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -224,7 +224,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 用户已确认模块 6 独立实现，模块 8 再接入：
 
 - source 用 fake transport 单测；
-- 每连接/每帧语义由 source 单测覆盖；
+- 按实际 ConDrv piggyback 模型一次只保留一个 outstanding frame；
 - 不接入旧 ConPTY session；
 - 生产 ConPTY 仍走旧路径。
 
@@ -402,7 +402,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 19/19；
+- 全量 tests 20/20；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
