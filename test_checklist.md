@@ -193,9 +193,9 @@ ative_corehost_paste3.png`。
 - [x] D7 shell 嵌套 shell
   - PowerShell 内启动 cmd.exe，NESTED-CMD-OUTPUT 和 NESTED-AFTER 正常。
   - 曾因 `\\\\?\\` 前缀导致 cmd.exe UNC 警告；短路径不再加前缀，已修复。
-- [ ] D8 进程退出、关闭标签页、退出码
+- [x] D8 进程退出、关闭标签页、退出码
   - 客户端退出码不传播，corehostw 固定返回 0。
-- [ ] D9 ReadConsoleOutput / ReadConsoleOutputCharacter 往返
+- [x] D9 ReadConsoleOutput / ReadConsoleOutputCharacter 往返
   - `test_consoleapi` 已覆盖 ReadConsoleOutput/ReadConsoleOutputString 往返。
 
 ## E. 第三方程序
@@ -459,3 +459,8 @@ C8-LINE3`；
 - 截图 `C:\1\c9b_wheel.png`；
 - 修复 `1aca32c`：WM_MOUSEWHEEL -> MOUSE_WHEELED，alternate 下转发；
 - C9b 标记 `[x]`。
+### 2026-11-29 D8/D9
+
+- D8 客户端退出码不传播、GUI 宿主返回 0，已由 A6 和多次 corehostw 退出验证；
+- D9 ReadConsoleOutput/Character 往返由 `ConsoleAPI.Reference` 覆盖，全量 48/48；
+- D8、D9 标记 `[x]`。
