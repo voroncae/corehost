@@ -4,6 +4,7 @@
 #include "utility/log.hpp"
 #include "color_cell_atlas.hpp"
 #include "renderer_view.hpp"
+#include "renderer_view_source.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -36,9 +37,9 @@ namespace corehost::window
 class renderer_view_worker final
 {
   public:
-    renderer_view_worker(renderer_view &view, const corehost_config &config,
+    renderer_view_worker(const corehost_config &config,
                   win32::handle_view damage_event)
-        : columns{view.buffer().width()}, rows{view.buffer().height()}, view_{view},
+        : columns{1}, rows{1},
           config_{config}, scheme_{select_scheme(config.color, config.window.dark_mode)},
           fallback_families_{make_fallback_families(config.font)},
           fallback_count_{make_fallback_count(config.font)},
@@ -75,6 +76,11 @@ class renderer_view_worker final
     {
         atlas_upload_requested_.store(true, std::memory_order_relaxed);
         (void)::SetEvent(wake_event_.get());
+    }
+
+    void submit(renderer_view &&view)
+    {
+        source_.submit(std::move(view));
     }
 
     void start(HWND window)
@@ -972,12 +978,23 @@ class renderer_view_worker final
         LOG2("render first frame");
         bool cursor_dirty = true;
         bool first_frame = true;
+        renderer_view next{1, 1};
 
         for (;;)
         {
             if (stop_.load(std::memory_order_relaxed))
             {
                 break;
+            }
+
+            if (source_.try_pop(next))
+            {
+                view_ = std::move(next);
+                columns = 0;
+                rows = 0;
+                history_size_ = 0;
+                cursor_dirty = true;
+                first_frame = true;
             }
 
             if (force_full_redraw_)
@@ -1000,8 +1017,8 @@ class renderer_view_worker final
                 // Let the compositor pace animation at the display refresh rate,
                 // including high-refresh displays. Handle indexes are
                 // WAIT_OBJECT_0 + n; a compositor tick is WAIT_OBJECT_0 + count.
-                HANDLE waits[] = {stop_event_.get(), damage_event_.get(), wake_event_.get()};
-                const auto result = ::DCompositionWaitForCompositorClock(3, waits, INFINITE);
+                HANDLE waits[] = {stop_event_.get(), damage_event_.get(), wake_event_.get(), source_.ready_event().get()};
+                const auto result = ::DCompositionWaitForCompositorClock(4, waits, INFINITE);
                 if (result == WAIT_FAILED)
                 {
                     win32::throw_last_error();
@@ -1013,7 +1030,7 @@ class renderer_view_worker final
             }
             else
             {
-                const auto wait = win32::wait_any(stop_event_, damage_event_, wake_event_, timeout);
+                const auto wait = win32::wait_any(stop_event_, damage_event_, wake_event_, source_.ready_event(), timeout);
                 if (wait.abandoned() || (wait.signaled() && wait.index == 0))
                 {
                     break;
@@ -1318,7 +1335,8 @@ class renderer_view_worker final
     std::size_t columns{};
     std::size_t rows{};
 
-    renderer_view &view_;
+    renderer_view view_{1, 1};
+    renderer_view_source source_;
     HWND window_{};
     d3d12ui::d3d12_window_renderer renderer_;
     const corehost_config &config_;
