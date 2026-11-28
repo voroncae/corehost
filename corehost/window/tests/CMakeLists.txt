@@ -84,3 +84,9 @@ add_executable(test_renderer_view_source
 target_link_libraries(test_renderer_view_source PRIVATE libcoreui)
 add_test(NAME Window.RendererViewSource COMMAND test_renderer_view_source)
 set_tests_properties(Window.RendererViewSource PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_renderer_view_smoke
+    test_renderer_view_smoke.cpp
+)
+target_link_libraries(test_renderer_view_smoke PRIVATE libcoreui libcorewindow)
+add_test(NAME Window.RendererViewSmoke COMMAND test_renderer_view_smoke)
+set_tests_properties(Window.RendererViewSmoke PROPERTIES LABELS "window" TIMEOUT 30)
