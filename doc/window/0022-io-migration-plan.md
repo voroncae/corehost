@@ -13,7 +13,7 @@
 | 3 | pseudo_window_source | 已完成 | `0e70bb3` | 全量 17/17，`PseudoWindow.Reference` |
 | 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
 | 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
-| 6 | condrv_server_source | 未开始 | - | - |
+| 6 | condrv_server_source | 未开始（独立实现，模块 8 接入） | - | - |
 | 7 | terminal_sink | 未开始 | - | - |
 | 8 | conpty_app | 未开始 | - | - |
 | 9 | defterm_app | 未开始 | - | - |
@@ -221,10 +221,12 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 ### 验收
 
-- ConPTY Console API 正常；
-- 连接/断开/create/close 正常；
-- 队列不超过连接数；
-- `ConsoleAPI.Reference`、`ConptyIO.Reference` 通过。
+用户已确认模块 6 独立实现，模块 8 再接入：
+
+- source 用 fake transport 单测；
+- 每连接/每帧语义由 source 单测覆盖；
+- 不接入旧 ConPTY session；
+- 生产 ConPTY 仍走旧路径。
 
 ## 9. 模块 7：terminal_sink
 
