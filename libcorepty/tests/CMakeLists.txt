@@ -102,3 +102,9 @@ add_executable(test_conpty_real_server
 target_link_libraries(test_conpty_real_server PRIVATE libcorepty)
 add_test(NAME ConptyRealServer.Reference COMMAND test_conpty_real_server)
 set_tests_properties(ConptyRealServer.Reference PROPERTIES LABELS "conptyapp" TIMEOUT 30)
+add_executable(test_defterm_app
+    test_defterm_app.cpp
+)
+target_link_libraries(test_defterm_app PRIVATE libcorepty)
+add_test(NAME DeftermApp.Reference COMMAND test_defterm_app)
+set_tests_properties(DeftermApp.Reference PROPERTIES LABELS "defterm" TIMEOUT 30)

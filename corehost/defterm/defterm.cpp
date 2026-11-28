@@ -1,6 +1,8 @@
 #include "defterm.hpp"
 
 #include "console_session.hpp"
+#include "defterm_app.hpp"
+#include "win32_transport.hpp"
 #include "connect_policy.hpp"
 #include "handoff_session.hpp"
 #include "terminal_handoff.hpp"
@@ -102,10 +104,12 @@ void defterm_entry(std::uintptr_t condrv_handle)
                                 ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.Y
                                 : 30;
 
-        console_session session{server.view(), input_event.view(), static_cast<short>(width > 0 ? width : 120),
-                                static_cast<short>(height > 0 ? height : 30)};
-        session.handle(message);
-        session.run();
+        win32::event transport_stop{win32::create_tag, true, false};
+        coreio::win32_transport transport{server.view(), input_event.view(), transport_stop.view()};
+        conpty::defterm_app app{transport, server.view(), &message,
+                               static_cast<short>(width > 0 ? width : 120),
+                               static_cast<short>(height > 0 ? height : 30), transport_stop.view()};
+        app.run();
         return;
     }
 }
