@@ -72,6 +72,16 @@ class condrv_server_source final
         return mailbox_.space_event();
     }
 
+    [[nodiscard]] win32::handle_view reading_event() const noexcept
+    {
+        return reading_.view();
+    }
+
+    [[nodiscard]] win32::handle_view started_event() const noexcept
+    {
+        return started_.view();
+    }
+
     [[nodiscard]] win32::handle_view stopped_event() const noexcept
     {
         return stopped_.view();
@@ -113,6 +123,7 @@ class condrv_server_source final
 
     void run()
     {
+        started_.set();
         struct stop_guard
         {
             win32::event &event;
@@ -133,6 +144,7 @@ class condrv_server_source final
             }
 
             const auto result = transport_.read(previous, message);
+            reading_.set();
             if (result == read_io_result::got_message)
             {
                 done_.reset();
@@ -170,6 +182,8 @@ class condrv_server_source final
     }
 
     Transport &transport_;
+    win32::event reading_{win32::create_tag, true, false};
+    win32::event started_{win32::create_tag, true, false};
     win32::event stop_;
     win32::event done_;
     win32::event stopped_;

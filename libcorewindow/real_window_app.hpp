@@ -118,6 +118,7 @@ class real_window_app final
         submit_view();
         renderer_.start(window_.handle());
         server_.start();
+        (void)::WaitForSingleObject(server_.reading_event().get(), 5000);
     }
 
     void wait()
@@ -344,6 +345,13 @@ class real_window_app final
         if (transport_stop_.valid())
         {
             (void)::SetEvent(transport_stop_.get());
+        }
+        if (uia_provider_)
+        {
+            (void)::UiaDisconnectProvider(uia_provider_.get());
+            window_.set_uia_root(nullptr);
+            uia_provider_ = nullptr;
+            uia_events_ = nullptr;
         }
         server_.stop_and_join();
         
