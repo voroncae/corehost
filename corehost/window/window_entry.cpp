@@ -75,6 +75,14 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
         }
     }
 
+    wchar_t blink_env[8]{};
+    if (::GetEnvironmentVariableW(L"COREHOST_CURSOR_BLINK", blink_env,
+                                  static_cast<DWORD>(sizeof(blink_env) / sizeof(blink_env[0]))) > 0 &&
+        ::_wtoi(blink_env) == 0)
+    {
+        effective.cursor.blink = false;
+    }
+
     const auto initial_columns = effective.console.initial_cols;
     const auto initial_rows = effective.console.initial_rows;
     real_window_app<coreio::win32_transport> app{transport, server.view(), nullptr,

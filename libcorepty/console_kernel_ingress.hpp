@@ -135,15 +135,12 @@ class console_kernel_ingress final
 
         auto &screen = kernel_.screen();
         auto &state = kernel_.state();
-        const auto old_height = state.height();
         const auto old_cursor = state.cursor();
+        screen::coord cursor{static_cast<std::int32_t>(old_cursor.x), static_cast<std::int32_t>(old_cursor.y)};
         state.resize(width, height);
-        screen.resize(width, height, state.default_style, true);
+        screen.resize(width, height, state.default_style, true, &cursor);
         screen.set_viewport(screen::rect{0, 0, width - 1, height - 1});
-        const auto y = height > old_height                  ? old_cursor.y + (height - old_height)
-                       : old_cursor.y > old_height - height ? old_cursor.y - (old_height - height)
-                                                            : 0;
-        state.set_cursor(old_cursor.x, y);
+        state.set_cursor(static_cast<std::size_t>(cursor.x), static_cast<std::size_t>(cursor.y));
     }
 
     void clear()

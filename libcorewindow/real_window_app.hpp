@@ -143,6 +143,7 @@ class real_window_app final
             server_.ready_event().get(),
             server_.stopped_event().get(),
             window_.ready_event().get(),
+            renderer_.grid_event().get(),
         };
 
         for (;;)
@@ -167,7 +168,7 @@ class real_window_app final
                 continue;
             }
 
-            const auto wait = ::WaitForMultipleObjects(4, waits, FALSE, INFINITE);
+            const auto wait = ::WaitForMultipleObjects(5, waits, FALSE, INFINITE);
             if (wait == WAIT_OBJECT_0 || wait == WAIT_OBJECT_0 + 2)
             {
                 break;
@@ -201,6 +202,27 @@ class real_window_app final
                 }
                 (void)pump_.complete_pending();
                 submit_view();
+                continue;
+            }
+            if (wait == WAIT_OBJECT_0 + 4)
+            {
+                const auto columns = renderer_.grid_columns();
+                const auto rows = renderer_.grid_rows();
+                if (columns > 1 && rows > 1 &&
+                    (kernel_.screen().width() != columns || kernel_.screen().height() != rows))
+                {
+                    kernel_ingress_.apply_resize(static_cast<std::uint16_t>(columns),
+                                                 static_cast<std::uint16_t>(rows));
+                    kernel_.input().push(consoleinput::input_event{
+                        .type = consoleinput::input_event_type::window,
+                        .window = consoleinput::window_event{
+                            .width = static_cast<std::int16_t>(columns),
+                            .height = static_cast<std::int16_t>(rows),
+                        },
+                    });
+                    input_event_.set();
+                    submit_view();
+                }
                 continue;
             }
             win32::throw_last_error();
@@ -340,21 +362,7 @@ class real_window_app final
             kernel_ingress_.feed_input(event.text);
             return false;
         case window_input_event::kind::resize:
-            if (::WaitForSingleObject(renderer_.grid_event().get(), 200) == WAIT_OBJECT_0 &&
-                renderer_.grid_columns() > 1 && renderer_.grid_rows() > 1)
-            {
-                kernel_ingress_.apply_resize(static_cast<std::uint16_t>(renderer_.grid_columns()),
-                                             static_cast<std::uint16_t>(renderer_.grid_rows()));
-                kernel_.input().push(consoleinput::input_event{
-                    .type = consoleinput::input_event_type::window,
-                    .window = consoleinput::window_event{
-                        .width = static_cast<std::int16_t>(renderer_.grid_columns()),
-                        .height = static_cast<std::int16_t>(renderer_.grid_rows()),
-                    },
-                });
-                input_event_.set();
-                submit_view();
-            }
+            renderer_.request_redraw();
             return false;
         case window_input_event::kind::timer:
             (void)handle_scroll_timer();
