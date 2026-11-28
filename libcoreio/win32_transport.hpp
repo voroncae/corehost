@@ -25,6 +25,11 @@ class win32_transport final
         return read_io_try(server_, previous, message);
     }
 
+    void cancel() const noexcept
+    {
+        (void)::CancelIoEx(server_.get(), nullptr);
+    }
+
     void wait() const
     {
         assert(stop_event_.valid());

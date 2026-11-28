@@ -46,8 +46,13 @@ class condrv_server_source final
     void stop_and_join()
     {
         stop_.set();
+        if constexpr (requires { transport_.cancel(); })
+        {
+            transport_.cancel();
+        }
         if (thread_.valid())
         {
+            (void)::CancelSynchronousIo(thread_.get());
             thread_.join();
         }
     }
