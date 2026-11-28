@@ -72,3 +72,9 @@ add_executable(test_renderer_view_worker
 target_link_libraries(test_renderer_view_worker PRIVATE libcoreui)
 add_test(NAME Window.RendererViewWorker COMMAND test_renderer_view_worker)
 set_tests_properties(Window.RendererViewWorker PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_renderer_view_kernel
+    test_renderer_view_kernel.cpp
+)
+target_link_libraries(test_renderer_view_kernel PRIVATE libcoreui)
+add_test(NAME Window.RendererViewKernel COMMAND test_renderer_view_kernel)
+set_tests_properties(Window.RendererViewKernel PROPERTIES LABELS "window" TIMEOUT 30)

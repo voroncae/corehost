@@ -1,6 +1,7 @@
 #pragma once
 
 #include "console.hpp"
+#include "console_kernel.hpp"
 
 #include "image.hpp"
 #include "screen_buffer.hpp"
@@ -246,6 +247,44 @@ class renderer_view final
     view.scroll_row_height_ = source.scroll_row_height();
     view.cell_width_ = source.cell_width();
     view.cell_height_ = source.cell_height();
+    return view;
+}
+
+[[nodiscard]] inline renderer_view capture_renderer_view(corehost::console::console_kernel &source,
+                                                          std::u16string_view composition = {}, bool focused = false)
+{
+    renderer_view view{source.screen().width(), source.screen().height()};
+    view.buffer().resize(view.width, view.height, source.state().default_style, true);
+    view.rows.resize(view.height);
+    for (std::size_t y = 0; y < view.height; ++y)
+    {
+        auto &row = view.rows[y];
+        row.cells.resize(view.width);
+        for (std::size_t x = 0; x < view.width; ++x)
+        {
+            const auto &value = source.screen().at(x, y);
+            auto &target = row.cells[x];
+            target.value = value;
+            const auto cluster = source.screen().cluster_of(y, value);
+            target.cluster.assign(cluster.begin(), cluster.end());
+            if (!cluster.empty())
+            {
+                (void)view.buffer().write_cluster(x, y, cluster, value.style(),
+                                                  static_cast<screen::cell_width>(value.width()), value.hyperlink(),
+                                                  value.flags());
+            }
+        }
+    }
+
+    view.cursor = source.state().cursor();
+    view.state().set_cursor(view.cursor.x, view.cursor.y);
+    view.state().title = source.state().title;
+    view.title = source.state().title;
+    view.state().set_selection(source.state().selection().anchor_x, source.state().selection().anchor_y,
+                               source.state().selection().caret_x, source.state().selection().caret_y,
+                               source.state().selection().mode);
+    view.composition_ = std::u16string{composition};
+    view.focused_ = focused;
     return view;
 }
 
