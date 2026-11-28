@@ -66,3 +66,9 @@ add_executable(test_console_server_frame_pump
 target_link_libraries(test_console_server_frame_pump PRIVATE libcorepty)
 add_test(NAME ConsoleServerFramePump.Reference COMMAND test_console_server_frame_pump)
 set_tests_properties(ConsoleServerFramePump.Reference PROPERTIES LABELS "consolekernel" TIMEOUT 30)
+add_executable(test_conpty_app
+    test_conpty_app.cpp
+)
+target_link_libraries(test_conpty_app PRIVATE libcorepty)
+add_test(NAME ConptyApp.Reference COMMAND test_conpty_app)
+set_tests_properties(ConptyApp.Reference PROPERTIES LABELS "conptyapp" TIMEOUT 30)
