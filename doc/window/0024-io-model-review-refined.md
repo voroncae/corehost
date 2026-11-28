@@ -340,3 +340,46 @@ defterm_app
 - 低频控制事件用精确单槽，不再有 64 项队列；
 - kernel 不知道 conpty/real/defterm，输出只走中立 delta/sink；
 - pseudo/real/conpty/defterm 共享 source/core/sink 语言，但句柄和类型严格隔离。
+## 12. Quiescence contract
+
+没有输入/输出/动画时，所有线程必须静止：
+
+- source 线程：`WaitForMultipleObjects` / `MsgWaitForMultipleObjectsEx` 使用 `INFINITE`；
+- console kernel：聚合事件 `WaitForMultipleObjects(..., INFINITE)`；
+- render：snapshot/stop 事件 `WaitForMultipleObjects(..., INFINITE)`；
+- ConPTY writer：output/stop 事件 `INFINITE`；
+- 不允许 heartbeat、watchdog、固定周期 polling、`Sleep` 轮询。
+
+有限等待只允许用于功能需求，且必须可取消：
+
+1. **光标闪烁**：`cursor.blink && blink_rate != 0 && !reduce_motion` 时，等待下一个
+   blink phase；等待结束后重新计算，不是固定 polling。
+2. **文字 blink**：`text.blink_enable` 开启时同上。
+3. **有限动画**：scrollbar 展开、smooth scroll 等只在动画进行中等待 compositor
+   tick 或下一个 deadline；到达目标后立即清除 `animation_active`，下一次等待
+   `INFINITE`。
+4. **selection 自动滚动**：只在拖动期间 `SetTimer`；`WM_LBUTTONUP`/停止/失去
+   capture 时 `KillTimer`。
+
+配置关闭后必须完全静止：
+
+- `cursor.blink=false` 或 `blink_rate=0`：render 不再计算 blink timeout；
+- `text.blink_enable=false`：无文字 blink timeout；
+- `accessibility.reduce_motion=true`：无动画等待；
+- 无 selection drag：无 selection timer；
+- 无 ConPTY output：writer 阻塞在 event。
+
+实现检查：
+
+- `wait_timeout()` 在无 blink/无动画时返回 `INFINITE`；
+- `scrollbar_animation_active_` 只在有限帧数内为 true；
+- `SetTimer` 只在 drag 期间存在；
+- 不允许用 `MsgWaitForMultipleObjectsEx(..., QS_ALLINPUT)` 在 input slot 满时
+  自旋；改为等待 `space_` + control-only message flags；
+- 退出时 `stop_event` 唤醒所有 `WaitForMultipleObjects`。
+
+## 13. 结论
+
+新模型只有在真实输入、输出、blink 或有限动画存在时才唤醒线程；其余时间
+所有线程都睡在 event 上。光标闪烁是唯一可配置的周期功能，关闭后不保留
+任何周期唤醒。
