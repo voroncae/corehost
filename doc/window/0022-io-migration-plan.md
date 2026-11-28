@@ -4,6 +4,25 @@
 
 本文只描述迁移顺序和验收门槛，不重新设计架构。
 
+## 迁移状态
+
+| 序号 | 模块 | 状态 | commit | 验证 |
+|---:|---|---|---|---|
+| 1 | console_kernel | 已完成 | `d2abe35` | 全量 15/15，`ConsoleKernel.Reference` |
+| 2 | source_mailbox | 未开始 | - | - |
+| 3 | pseudo_window_source | 未开始 | - | - |
+| 4 | pty_input_source | 未开始 | - | - |
+| 5 | pty_signal_source | 未开始 | - | - |
+| 6 | condrv_server_source | 未开始 | - | - |
+| 7 | terminal_sink | 未开始 | - | - |
+| 8 | conpty_app | 未开始 | - | - |
+| 9 | defterm_app | 未开始 | - | - |
+| 10 | window_snapshot_sink | 未开始 | - | - |
+| 11 | real_window_source | 未开始 | - | - |
+| 12 | real_window_app | 未开始 | - | - |
+| 13 | cleanup | 未开始 | - | - |
+
+当前只完成模块 1。模块 2 尚未创建任何文件。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
