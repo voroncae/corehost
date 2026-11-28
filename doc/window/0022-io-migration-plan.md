@@ -12,7 +12,7 @@
 | 2 | source_mailbox | 已完成 | `289050d` | 全量 16/16，`SourceMailbox.Reference` |
 | 3 | pseudo_window_source | 已完成 | `0e70bb3` | 全量 17/17，`PseudoWindow.Reference` |
 | 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
-| 5 | pty_signal_source | 未开始 | - | - |
+| 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
 | 6 | condrv_server_source | 未开始 | - | - |
 | 7 | terminal_sink | 未开始 | - | - |
 | 8 | conpty_app | 未开始 | - | - |
@@ -22,7 +22,7 @@
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–4。模块 5 尚未创建任何文件。
+当前已完成模块 1–5。模块 6 尚未创建任何文件。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -49,7 +49,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `18/18` tests passed；
+- `19/19` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -193,10 +193,13 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 ### 验收
 
-- resize/show/hide/clear/set_parent 均正确；
+用户已确认模块 5 独立实现，模块 8 再接入：
+
+- `PtySignalSource.Reference` 覆盖 show/resize/EOF；
 - 单槽满时停止读 signal pipe；
 - 不丢控制事件；
-- 无任意 64 项容量。
+- 无任意 64 项容量；
+- 生产 ConPTY 仍走旧路径。
 
 ## 8. 模块 6：condrv_server_source
 
@@ -397,7 +400,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 18/18；
+- 全量 tests 19/19；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
