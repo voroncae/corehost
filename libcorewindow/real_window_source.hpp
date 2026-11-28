@@ -88,6 +88,14 @@ class real_window_source final
         return mailbox_.try_pop(event);
     }
 
+    void set_caret_rect(RECT caret) noexcept
+    {
+        if (tsf_)
+        {
+            tsf_->set_caret_rect(caret);
+        }
+    }
+
     [[nodiscard]] win32::handle_view ready_event() const noexcept
     {
         return mailbox_.ready_event();
@@ -176,6 +184,7 @@ class real_window_source final
                 }
                 if (dispatched)
                 {
+                    drain_tsf();
                     continue;
                 }
                 continue;
