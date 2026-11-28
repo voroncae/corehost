@@ -325,6 +325,32 @@ class real_window_app final
         case window_input_event::kind::text: {
             scrollbar_focused_ = false;
             stop_scroll_repeat();
+            if (vt_input_active() && event.character == u'\b')
+            {
+                if (event.control)
+                {
+                    return false;
+                }
+                push_vt_text(u"\x7f");
+                return false;
+            }
+            if (vt_input_active() && event.character == u'\x7f')
+            {
+                if (!event.control)
+                {
+                    push_vt_text(u"\x7f");
+                }
+                return false;
+            }
+            if (event.character == u'\x1b')
+            {
+                return false;
+            }
+            if (vt_input_active() && event.character == u'\t' && event.shift)
+            {
+                push_vt_text(u"\x1b[Z");
+                return false;
+            }
             auto key = consoleinput::key_from_character(event.character);
             key.control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
                                                             (event.shift ? 0x0010U : 0U) |
@@ -340,6 +366,32 @@ class real_window_app final
             if (handle_scrollbar_key(event))
             {
                 return false;
+            }
+            if (vt_input_active())
+            {
+                if (event.character == VK_BACK && event.control)
+                {
+                    push_vt_text(u"\x08");
+                    return false;
+                }
+                if (event.character == VK_ESCAPE)
+                {
+                    push_vt_text(u"\x1b");
+                    return false;
+                }
+                const auto sequence = vt_key_sequence(static_cast<std::uint16_t>(event.character), event.control,
+                                                     event.shift, event.alt);
+                if (!sequence.empty())
+                {
+                    push_vt_text(sequence);
+                    return false;
+                }
+                if (event.control && !event.alt && event.character >= u'A' && event.character <= u'Z')
+                {
+                    const char16_t control_character = static_cast<char16_t>(event.character - u'A' + 1);
+                    push_vt_text(std::u16string_view{&control_character, 1});
+                    return false;
+                }
             }
             if (!event.control && !event.alt)
             {
@@ -423,6 +475,109 @@ class real_window_app final
             return false;
         }
         return false;
+    }
+
+    [[nodiscard]] bool vt_input_active() const noexcept
+    {
+        return (kernel_.state().input_mode & 0x0200) != 0;
+    }
+
+    void push_vt_text(std::u16string_view text)
+    {
+        if (text.empty())
+        {
+            return;
+        }
+        consoleinput::input_event event;
+        event.type = consoleinput::input_event_type::text;
+        event.text.assign(text.begin(), text.end());
+        kernel_.input().push(std::move(event));
+        input_event_.set();
+    }
+
+    [[nodiscard]] static std::u16string vt_key_sequence(std::uint16_t key, bool control, bool shift, bool alt)
+    {
+        const auto modifiers = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (control ? 4 : 0);
+        const auto append_number = [](std::u16string &text, int value) {
+            for (const auto ch : std::to_string(value))
+            {
+                text.push_back(static_cast<char16_t>(ch));
+            }
+        };
+        const auto with_parameters = [&](int code, char16_t final, bool tilde) {
+            std::u16string text;
+            text.push_back(u'\x1b');
+            text.push_back(u'[');
+            append_number(text, code);
+            if (modifiers != 1)
+            {
+                text.push_back(u';');
+                append_number(text, modifiers);
+            }
+            text.push_back(final);
+            if (tilde)
+            {
+                text.push_back(u'~');
+            }
+            return text;
+        };
+        const auto cursor_key = [&](char16_t final) {
+            if (modifiers == 1)
+            {
+                return std::u16string{u'\x1b', u'[', final};
+            }
+            return with_parameters(1, final, false);
+        };
+
+        switch (key)
+        {
+        case VK_UP:
+            return cursor_key(u'A');
+        case VK_DOWN:
+            return cursor_key(u'B');
+        case VK_RIGHT:
+            return cursor_key(u'C');
+        case VK_LEFT:
+            return cursor_key(u'D');
+        case VK_HOME:
+            return cursor_key(u'H');
+        case VK_END:
+            return cursor_key(u'F');
+        case VK_INSERT:
+            return with_parameters(2, u'~', false);
+        case VK_DELETE:
+            return with_parameters(3, u'~', false);
+        case VK_PRIOR:
+            return with_parameters(5, u'~', false);
+        case VK_NEXT:
+            return with_parameters(6, u'~', false);
+        case VK_F1:
+            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'P'} : with_parameters(1, u'P', false);
+        case VK_F2:
+            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'Q'} : with_parameters(1, u'Q', false);
+        case VK_F3:
+            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'R'} : with_parameters(1, u'R', false);
+        case VK_F4:
+            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'S'} : with_parameters(1, u'S', false);
+        case VK_F5:
+            return with_parameters(15, u'~', false);
+        case VK_F6:
+            return with_parameters(17, u'~', false);
+        case VK_F7:
+            return with_parameters(18, u'~', false);
+        case VK_F8:
+            return with_parameters(19, u'~', false);
+        case VK_F9:
+            return with_parameters(20, u'~', false);
+        case VK_F10:
+            return with_parameters(21, u'~', false);
+        case VK_F11:
+            return with_parameters(23, u'~', false);
+        case VK_F12:
+            return with_parameters(24, u'~', false);
+        default:
+            return {};
+        }
     }
 
     [[nodiscard]] bool vt_mouse_active() const noexcept

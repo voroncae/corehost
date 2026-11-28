@@ -315,7 +315,7 @@ class real_window_source final
     static bool is_text_key(UINT key) noexcept
     {
         return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == VK_SPACE ||
-               key == VK_BACK || key == VK_TAB || key == VK_RETURN || key == VK_ESCAPE ||
+               key == VK_BACK || key == VK_TAB || key == VK_RETURN ||
                (key >= VK_NUMPAD0 && key <= VK_DIVIDE) || (key >= VK_OEM_1 && key <= VK_OEM_3) ||
                (key >= VK_OEM_4 && key <= VK_OEM_8) || key == VK_OEM_102;
     }
