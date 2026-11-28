@@ -1,6 +1,8 @@
 #include "console_kernel.hpp"
 #include "console_kernel_ingress.hpp"
 
+#include "condrv_io.hpp"
+
 #include <cstdio>
 #include <cstdlib>
 
@@ -30,6 +32,18 @@ int main()
     if (kernel.screen().at(0, 0).primary() != u'X' || kernel.screen().at(1, 0).primary() != u'Y')
     {
         std::fprintf(stderr, "raw write ingress failed\n");
+        return EXIT_FAILURE;
+    }
+
+    corehost::coreio::io_msg message{};
+    message.descriptor.InputSize = sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_SCREENBUFFERINFO_MSG);
+    message.descriptor.OutputSize = sizeof(message.body);
+    auto *header = reinterpret_cast<CONSOLE_MSG_HEADER *>(message.body);
+    header->ApiNumber = ConsolepGetScreenBufferInfo;
+    if (!ingress.handle_api(message) || message.complete.IoStatus.Status != 0 ||
+        message.complete.IoStatus.Information != sizeof(CONSOLE_SCREENBUFFERINFO_MSG))
+    {
+        std::fprintf(stderr, "api ingress failed\n");
         return EXIT_FAILURE;
     }
 

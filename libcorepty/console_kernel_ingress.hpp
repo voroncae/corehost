@@ -45,6 +45,11 @@ class console_kernel_ingress final
         }
     }
 
+    [[nodiscard]] bool handle_api(coreio::io_msg &message)
+    {
+        return kernel_.api().handle(message);
+    }
+
     std::size_t write_raw(std::span<const char> bytes)
     {
         if (bytes.empty())
