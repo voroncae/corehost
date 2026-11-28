@@ -30,3 +30,9 @@ add_executable(test_pty_signal_source
 target_link_libraries(test_pty_signal_source PRIVATE libcorepty)
 add_test(NAME PtySignalSource.Reference COMMAND test_pty_signal_source)
 set_tests_properties(PtySignalSource.Reference PROPERTIES LABELS "ptysignal" TIMEOUT 30)
+add_executable(test_terminal_sink
+    test_terminal_sink.cpp
+)
+target_link_libraries(test_terminal_sink PRIVATE libcorepty)
+add_test(NAME TerminalSink.Reference COMMAND test_terminal_sink)
+set_tests_properties(TerminalSink.Reference PROPERTIES LABELS "terminalsink" TIMEOUT 30)

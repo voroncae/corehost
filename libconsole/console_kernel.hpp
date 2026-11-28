@@ -1,6 +1,7 @@
 #pragma once
 
 #include "console_api.hpp"
+#include "console_output.hpp"
 #include "console_state.hpp"
 #include "input.hpp"
 #include "process_registry.hpp"
@@ -59,6 +60,22 @@ class console_kernel final
     [[nodiscard]] consoleapi::console_api &api() noexcept
     {
         return api_;
+    }
+
+    [[nodiscard]] console_output take_output() noexcept
+    {
+        console_output output;
+        output.screen = &screen_;
+        output.state = &state_;
+        output.scroll_lines = screen_.take_scroll_up();
+        output.alternate_changed = state_.alternate_changed;
+        state_.alternate_changed = false;
+        output.viewport_changed = state_.take_viewport_changed();
+        output.damage = screen_.has_damage();
+        output.cursor_changed = state_.take_cursor_changed();
+        output.cursor_visibility_changed = state_.take_cursor_visibility_changed();
+        output.cursor_shape_changed = state_.take_cursor_shape_changed();
+        return output;
     }
 
   private:

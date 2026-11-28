@@ -53,6 +53,14 @@ class render_snapshot final
     [[nodiscard]] static render_snapshot take(screen::screen_buffer &screen, screen::console_state &console,
                                               SessionState &session) noexcept;
 
+    [[nodiscard]] static render_snapshot from_flags(std::size_t scroll_lines, bool alternate_changed,
+                                                     bool viewport_changed, bool damage, bool cursor_changed,
+                                                     bool cursor_visibility_changed, bool cursor_shape_changed) noexcept
+    {
+        return render_snapshot{scroll_lines, alternate_changed, viewport_changed, damage, cursor_changed,
+                               cursor_visibility_changed, cursor_shape_changed};
+    }
+
     [[nodiscard]] render_frame_kind kind() const noexcept
     {
         if (alternate_changed_ || viewport_changed_)
