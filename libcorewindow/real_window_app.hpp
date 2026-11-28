@@ -124,10 +124,12 @@ class real_window_app final
         {
             return;
         }
-        const auto cell_width = client_width / static_cast<int>(columns);
-        const auto cell_height = client_height / static_cast<int>(rows);
-        const auto minimum_client_width = static_cast<int>(config_.console.min_columns) * cell_width;
-        const auto minimum_client_height = static_cast<int>(config_.console.min_rows) * cell_height;
+        const auto cell_width = static_cast<double>(client_width) / static_cast<double>(columns);
+        const auto cell_height = static_cast<double>(client_height) / static_cast<double>(rows);
+        const auto minimum_client_width =
+            static_cast<int>(std::ceil(static_cast<double>(config_.console.min_columns) * cell_width));
+        const auto minimum_client_height =
+            static_cast<int>(std::ceil(static_cast<double>(config_.console.min_rows) * cell_height));
         RECT frame{0, 0, minimum_client_width, minimum_client_height};
         const auto style = ::GetWindowLongPtrW(window_.handle(), GWL_STYLE);
         const auto ex_style = ::GetWindowLongPtrW(window_.handle(), GWL_EXSTYLE);
