@@ -336,3 +336,9 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 证据：`C:\1\c1_grid3.png`，Ctrl+C 后剪贴板得到 `:\Users\yx>COPY-TARGET--噀-END`；
 - 选区高亮截图仍不明显，但选择/复制路径已实际生效；
 - C2 方向键另行截图通过。
+### 2026-11-29 C2 补充测试
+
+- `C:\1\c2_home_end_delete.png`：输入 `C2-ABCDE` 后 Home、X、End、Y、Left、Delete，画面仍为 `C2-ABCDE`；
+- 不能证明 Home/End/Delete 生效，C2 仍不标记 `[x]`；
+- 已知 Left 方向键在 `c2_arrows.png` 中可改变插入位置；
+- 下一步用 ReadConsoleInput 客户端验证 VK 事件，而不是依赖 cmd 行编辑外观。
