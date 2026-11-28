@@ -31,19 +31,19 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
     {
         if (std::wcsstr(module_path, L"opaque") != nullptr)
         {
-            effective.window.backdrop = backdrop_mode::none;
+            effective.window_behavior.backdrop = backdrop_mode::none;
         }
         else if (std::wcsstr(module_path, L"mica") != nullptr)
         {
-            effective.window.backdrop = backdrop_mode::mica;
+            effective.window_behavior.backdrop = backdrop_mode::mica;
         }
         else if (std::wcsstr(module_path, L"acrylic") != nullptr)
         {
-            effective.window.backdrop = backdrop_mode::acrylic;
+            effective.window_behavior.backdrop = backdrop_mode::acrylic;
         }
         if (std::wcsstr(module_path, L"transparent") != nullptr)
         {
-            effective.window.opacity = 160;
+            effective.window_behavior.opacity = 160;
         }
     }
     wchar_t backdrop_env[32]{};
@@ -51,15 +51,15 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
     {
         if (::_wcsicmp(backdrop_env, L"none") == 0)
         {
-            effective.window.backdrop = backdrop_mode::none;
+            effective.window_behavior.backdrop = backdrop_mode::none;
         }
         else if (::_wcsicmp(backdrop_env, L"mica") == 0)
         {
-            effective.window.backdrop = backdrop_mode::mica;
+            effective.window_behavior.backdrop = backdrop_mode::mica;
         }
         else if (::_wcsicmp(backdrop_env, L"acrylic") == 0)
         {
-            effective.window.backdrop = backdrop_mode::acrylic;
+            effective.window_behavior.backdrop = backdrop_mode::acrylic;
         }
     }
 
@@ -69,12 +69,12 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
         const auto opacity = ::_wtoi(opacity_env);
         if (opacity >= 0 && opacity <= 255)
         {
-            effective.window.opacity = static_cast<std::uint8_t>(opacity);
+            effective.window_behavior.opacity = static_cast<std::uint8_t>(opacity);
         }
     }
 
-    const auto initial_columns = effective.window.initial_columns;
-    const auto initial_rows = effective.window.initial_rows;
+    const auto initial_columns = effective.console.initial_cols;
+    const auto initial_rows = effective.console.initial_rows;
     real_window_app<coreio::win32_transport> app{transport, server.view(), nullptr,
                                                  static_cast<short>(initial_columns),
                                                  static_cast<short>(initial_rows), effective,

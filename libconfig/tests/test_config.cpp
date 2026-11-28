@@ -26,23 +26,21 @@ int main()
         return EXIT_FAILURE;
     }
 
-    if (config.window.initial_columns != 120 || config.window.initial_rows != 30 ||
-        config.window.min_columns != 36 || config.window.min_rows != 2 ||
-        config.window.scrollbar != scrollbar_visibility::auto_hide ||
-        config.window.scrollback_lines != default_scrollback_lines ||
-        config.window.copy_ending != copy_line_ending::crlf || config.window.font_fallbacks.count != 1 ||
-        config.window.font_fallbacks.entries[0].family != L"Cascadia Mono" ||
-        config.window.mouse_wheel_lines != 3 || config.window.right_click != right_click_action::automatic ||
+    if (config.console.initial_cols != 120 || config.console.initial_rows != 30 ||
+        config.console.min_columns != 36 || config.console.min_rows != 2 ||
+        config.window_behavior.scrollbar != scrollbar_visibility::auto_hide ||
+        config.scrollback.lines != default_scrollback_lines ||
+        config.clipboard.copy_ending != copy_line_ending::crlf || config.font.family_fallback_list.count != 1 ||
+        config.font.family_fallback_list.entries[0].family != L"Cascadia Mono" ||
         config.mouse.scroll_multiplier != 3 || config.mouse.right_click != right_click_action::automatic ||
         !config.cursor.blink || config.cursor.blink_rate != 530 ||
-        config.window.cursor_shape != cursor_style::automatic)
+        config.cursor.style != cursor_style::automatic)
     {
         std::fprintf(stderr, "window defaults mismatch\n");
         return EXIT_FAILURE;
     }
 
-    if (config.window.uia_enabled != default_uia_enabled || config.window.tsf_enabled != default_tsf_enabled ||
-        config.accessibility.uia_enable != default_uia_enabled || config.ime.tsf_enabled != default_tsf_enabled)
+    if (config.accessibility.uia_enable != default_uia_enabled || config.ime.tsf_enabled != default_tsf_enabled)
     {
         std::fprintf(stderr, "accessibility/IME defaults mismatch\n");
         return EXIT_FAILURE;
@@ -100,12 +98,12 @@ int main()
         config.mouse.selection_copy_on_select || config.mouse.selection_trim_block || config.mouse.middle_click_paste ||
         config.title.force_corehost || config.accessibility.reduce_motion ||
         config.window_behavior.launch != launch_mode::automatic ||
-        config.window.backdrop != backdrop_mode::acrylic || config.window_behavior.inherit_working_directory || !config.graphics.sixel || config.text.bold_is_bright || config.text.blink_enable || config.text.underline != text_underline_style::single ||
+        config.window_behavior.backdrop != backdrop_mode::acrylic || config.window_behavior.inherit_working_directory || !config.graphics.sixel || config.text.bold_is_bright || config.text.blink_enable || config.text.underline != text_underline_style::single ||
         config.text.strikethrough != text_strikethrough_style::single ||
         config.bell.mode != bell_mode_full::visual)
     {
         std::fprintf(stderr, "font/mouse defaults mismatch: backdrop=%d candidate=%d cursor=%d\n",
-                     static_cast<int>(config.window.backdrop), config.ime.candidate_offset_cells,
+                     static_cast<int>(config.window_behavior.backdrop), config.ime.candidate_offset_cells,
                      static_cast<int>(config.cursor.style));
         return EXIT_FAILURE;
     }

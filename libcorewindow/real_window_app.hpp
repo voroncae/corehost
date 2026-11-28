@@ -234,12 +234,12 @@ class real_window_app final
     bool apply_window_appearance() noexcept
     {
         const auto hwnd = window_.handle();
-        BOOL dark = config_.window.dark_mode ? TRUE : FALSE;
+        BOOL dark = theme_is_dark(config_.color.mode, config_.color.dark_mode) ? TRUE : FALSE;
         (void)::DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
         bool backdrop_applied = false;
-        if (config_.window.backdrop != backdrop_mode::none)
+        if (config_.window_behavior.backdrop != backdrop_mode::none)
         {
-            const int backdrop = config_.window.backdrop == backdrop_mode::mica ? 2 : 3;
+            const int backdrop = config_.window_behavior.backdrop == backdrop_mode::mica ? 2 : 3;
             const auto result = ::DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));
             backdrop_applied = SUCCEEDED(result);
             LOG2("window backdrop mode=%d hr=%08x", backdrop, static_cast<unsigned>(result));
@@ -249,11 +249,11 @@ class real_window_app final
             const int policy = 1; // DWMNCRP_DISABLED
             (void)::DwmSetWindowAttribute(hwnd, 2, &policy, sizeof(policy)); // DWMWA_NCRENDERING_POLICY
         }
-        if (config_.window.opacity < 255)
+        if (config_.window_behavior.opacity < 255)
         {
             const auto style = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             (void)::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED);
-            (void)::SetLayeredWindowAttributes(hwnd, 0, config_.window.opacity, LWA_ALPHA);
+            (void)::SetLayeredWindowAttributes(hwnd, 0, config_.window_behavior.opacity, LWA_ALPHA);
         }
         return backdrop_applied;
     }

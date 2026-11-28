@@ -3,7 +3,7 @@
 #include "console_config.hpp"
 #include "color_types.hpp"
 #include "font_types.hpp"
-#include "window_config.hpp"
+#include "window_types.hpp"
 
 #include <array>
 #include <cstddef>
@@ -162,6 +162,7 @@ struct color_scheme final
 struct color_config final
 {
     theme_mode mode{theme_mode::auto_mode};
+    bool dark_mode{default_dark_mode};
     color_scheme light{};
     color_scheme dark{};
 };
@@ -193,6 +194,7 @@ struct font_config final
     uitext::font_anti_alias anti_alias{uitext::font_anti_alias::grayscale};
     uitext::font_rendering_mode rendering_mode{uitext::default_rendering_mode};
     bool color_emoji{true};
+    uitext::text_options text_options{};
 };
 
 struct text_style_config final
@@ -212,6 +214,10 @@ struct window_behavior_config final
     bool always_on_top{};
     bool inherit_working_directory{};
     bool allow_move_resize{true};
+    backdrop_mode backdrop{default_backdrop_mode};
+    std::uint8_t opacity{default_opacity};
+    scrollbar_visibility scrollbar{default_scrollbar_visibility};
+    client_exit_policy exit_policy{default_exit_policy};
 };
 
 struct mouse_config final
@@ -226,6 +232,8 @@ struct mouse_config final
     bool selection_trim_block{};
     right_click_action right_click{right_click_action::automatic};
     bool middle_click_paste{};
+    std::uint32_t selection_auto_scroll_interval_ms{default_selection_auto_scroll_interval_ms};
+    std::uint32_t selection_auto_scroll_edge_rows{default_selection_auto_scroll_edge_rows};
 };
 
 struct clipboard_config final
@@ -238,6 +246,7 @@ struct clipboard_config final
     bool large_paste_warning{};
     bool multi_line_paste_confirm{};
     bool bracketed_paste{true};
+    copy_line_ending copy_ending{default_copy_line_ending};
 };
 
 inline bool clipboard_read_allowed(const clipboard_config &config) noexcept
@@ -394,7 +403,6 @@ inline corehost::window::color_config default_color_config()
 struct corehost_config final
 {
     console_config console;
-    window_config window;
     color_config color{default_color_config()};
     background_config background;
     cursor_config cursor;

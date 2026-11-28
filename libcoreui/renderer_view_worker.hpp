@@ -41,7 +41,7 @@ class renderer_view_worker final
     renderer_view_worker(const corehost_config &config,
                   win32::handle_view damage_event)
         : columns{1}, rows{1},
-          config_{config}, scheme_{select_scheme(config.color, config.window.dark_mode)},
+          config_{config}, scheme_{select_scheme(config.color, config.color.dark_mode)},
           fallback_families_{make_fallback_families(config.font)},
           fallback_count_{make_fallback_count(config.font)},
           text_{std::span<const uitext::font_fallback_entry>{fallback_families_}.first(fallback_count_),
@@ -798,7 +798,7 @@ class renderer_view_worker final
             auto cursor_width = cell_width;
             auto cursor_height = cell_height;
             auto cursor_style = cursor_.style;
-            switch (config_.window.cursor_shape)
+            switch (config_.cursor.style)
             {
             case cursor_style::beam:
                 cursor_style = screen::cursor_style::bar;

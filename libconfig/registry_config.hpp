@@ -269,36 +269,6 @@ inline void read_fallbacks(const reader &source, const corehost_config &defaults
     }
 }
 
-inline void sync_palette(corehost_config &config) noexcept
-{
-    const auto dark = theme_is_dark(config.color.mode, config.window.dark_mode);
-    config.window.palette = dark ? config.color.dark.palette : config.color.light.palette;
-}
-
-// The runtime still consumes legacy window_config fields. Derive those fields
-// from the canonical groups first; explicit window.* registry values are then
-// applied afterward as overrides.
-inline void sync_legacy(corehost_config &config) noexcept
-{
-    const auto dark = theme_is_dark(config.color.mode, config.window.dark_mode);
-    const auto &scheme = dark ? config.color.dark : config.color.light;
-    config.window.palette = scheme.palette;
-    config.window.font_size_dip = config.font.size;
-    config.window.cursor_shape = config.cursor.style;
-    config.window.scrollback_lines = config.scrollback.lines;
-    config.window.mouse_wheel_lines = config.mouse.scroll_multiplier;
-    config.window.right_click = config.mouse.right_click;
-    config.window.uia_enabled = config.accessibility.uia_enable;
-    config.window.tsf_enabled = config.ime.tsf_enabled;
-    config.window.cursor_blink_ms = config.cursor.blink_rate;
-    config.window.font_fallbacks = config.font.family_fallback_list;
-    config.window.dark_mode = dark;
-    config.window.initial_columns = config.console.initial_cols;
-    config.window.initial_rows = config.console.initial_rows;
-    config.window.candidate_offset_cells = config.ime.candidate_offset_cells;
-    config.window.hyperlink = config.hyperlink.modifier;
-    config.window.bell = config.bell.mode == bell_mode_full::none ? bell_mode::off : bell_mode::visual;
-}
 } // namespace registry_detail
 
 inline corehost_config load_config_from_registry() noexcept
@@ -517,86 +487,47 @@ inline corehost_config load_config_from_registry() noexcept
     source.dword(L"accessibility.high_contrast", config.accessibility.high_contrast);
     source.boolean(L"accessibility.reduce_motion", config.accessibility.reduce_motion);
 
-    registry_detail::sync_legacy(config);
-
-    source.boolean(L"window.dark_mode", config.window.dark_mode);
-    source.dword(L"window.min_columns", config.window.min_columns);
-    source.dword(L"window.min_rows", config.window.min_rows);
-    source.enumeration(L"window.copy_line_ending",
+    source.dword(L"console.min_columns", config.console.min_columns);
+    source.dword(L"console.min_rows", config.console.min_rows);
+    source.enumeration(L"font.text_options.font",
+                       std::array{std::pair{L"cascadia_mono"sv, uitext::font_family::cascadia_mono},
+                                  std::pair{L"cascadia_code"sv, uitext::font_family::cascadia_code}},
+                       config.font.text_options.font);
+    source.boolean(L"font.text_options.contrast", config.font.text_options.contrast);
+    source.boolean(L"font.text_options.alpha_correction", config.font.text_options.alpha_correction);
+    source.dword(L"mouse.selection_auto_scroll_interval_ms", config.mouse.selection_auto_scroll_interval_ms);
+    source.dword(L"mouse.selection_auto_scroll_edge_rows", config.mouse.selection_auto_scroll_edge_rows);
+    source.enumeration(L"clipboard.copy_line_ending",
                        std::array{std::pair{L"crlf"sv, copy_line_ending::crlf},
                                   std::pair{L"lf"sv, copy_line_ending::lf}},
-                       config.window.copy_ending);
-
+                       config.clipboard.copy_ending);
+    source.boolean(L"color.dark_mode", config.color.dark_mode);
     source.enumeration(L"window.blur",
                        std::array{std::pair{L"none"sv, backdrop_mode::none},
                                   std::pair{L"mica"sv, backdrop_mode::mica},
                                   std::pair{L"acrylic"sv, backdrop_mode::acrylic}},
-                       config.window.backdrop);
+                       config.window_behavior.backdrop);
     source.enumeration(L"window.backdrop",
                        std::array{std::pair{L"none"sv, backdrop_mode::none},
                                   std::pair{L"mica"sv, backdrop_mode::mica},
                                   std::pair{L"acrylic"sv, backdrop_mode::acrylic}},
-                       config.window.backdrop);
+                       config.window_behavior.backdrop);
     std::uint32_t opacity = 0;
     if (source.dword(L"window.opacity", opacity) && opacity <= 255)
     {
-        config.window.opacity = static_cast<std::uint8_t>(opacity);
+        config.window_behavior.opacity = static_cast<std::uint8_t>(opacity);
     }
     source.enumeration(L"window.scrollbar",
                        std::array{std::pair{L"auto_hide"sv, scrollbar_visibility::auto_hide},
                                   std::pair{L"always"sv, scrollbar_visibility::always}},
-                       config.window.scrollbar);
-    source.float32(L"window.font_size_dip", config.window.font_size_dip);
-    source.enumeration(L"window.cursor_shape",
-                       std::array{std::pair{L"automatic"sv, cursor_style::automatic},
-                                  std::pair{L"beam"sv, cursor_style::beam},
-                                  std::pair{L"block"sv, cursor_style::block},
-                                  std::pair{L"underline"sv, cursor_style::underline},
-                                  std::pair{L"double_underline"sv, cursor_style::double_underline},
-                                  std::pair{L"hollow_block"sv, cursor_style::hollow_block},
-                                  std::pair{L"vintage"sv, cursor_style::vintage}},
-                       config.window.cursor_shape);
-    registry_detail::read_signed(source, L"window.scrollback_lines", config.window.scrollback_lines);
-    source.dword(L"window.mouse_wheel_lines", config.window.mouse_wheel_lines);
-    source.enumeration(L"window.right_click",
-                       std::array{std::pair{L"automatic"sv, right_click_action::automatic},
-                                  std::pair{L"copy"sv, right_click_action::copy},
-                                  std::pair{L"paste"sv, right_click_action::paste},
-                                  std::pair{L"menu"sv, right_click_action::menu},
-                                  std::pair{L"none"sv, right_click_action::none}},
-                       config.window.right_click);
-    source.boolean(L"window.uia_enabled", config.window.uia_enabled);
-    source.boolean(L"window.tsf_enabled", config.window.tsf_enabled);
-    source.dword(L"window.cursor_blink_ms", config.window.cursor_blink_ms);
-    source.dword(L"window.selection_auto_scroll_interval_ms", config.window.selection_auto_scroll_interval_ms);
-    source.dword(L"window.selection_auto_scroll_edge_rows", config.window.selection_auto_scroll_edge_rows);
+                       config.window_behavior.scrollbar);
     source.enumeration(L"window.exit_policy",
                        std::array{std::pair{L"keep_open"sv, client_exit_policy::keep_open},
                                   std::pair{L"exit_if_never_read_input"sv,
                                             client_exit_policy::exit_if_never_read_input},
                                   std::pair{L"always_exit"sv, client_exit_policy::always_exit}},
-                       config.window.exit_policy);
-    source.dword(L"window.initial_columns", config.window.initial_columns);
-    source.dword(L"window.initial_rows", config.window.initial_rows);
-    source.dword(L"window.candidate_offset_cells", config.window.candidate_offset_cells);
-    source.enumeration(L"window.hyperlink",
-                       std::array{std::pair{L"none"sv, hyperlink_modifier::none},
-                                  std::pair{L"control"sv, hyperlink_modifier::control},
-                                  std::pair{L"alt"sv, hyperlink_modifier::alt},
-                                  std::pair{L"shift"sv, hyperlink_modifier::shift}},
-                       config.window.hyperlink);
-    source.enumeration(L"window.bell",
-                       std::array{std::pair{L"off"sv, bell_mode::off},
-                                  std::pair{L"visual"sv, bell_mode::visual}},
-                       config.window.bell);
-    source.enumeration(L"window.text_options.font",
-                       std::array{std::pair{L"cascadia_mono"sv, uitext::font_family::cascadia_mono},
-                                  std::pair{L"cascadia_code"sv, uitext::font_family::cascadia_code}},
-                       config.window.text_options.font);
-    source.boolean(L"window.text_options.contrast", config.window.text_options.contrast);
-    source.boolean(L"window.text_options.alpha_correction", config.window.text_options.alpha_correction);
+                       config.window_behavior.exit_policy);
 
-    registry_detail::sync_palette(config);
     return config;
 }
 } // namespace corehost::window
