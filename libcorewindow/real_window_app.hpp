@@ -312,8 +312,21 @@ class real_window_app final
             kernel_ingress_.feed_input(event.text);
             return false;
         case window_input_event::kind::resize:
-            // WM_SIZE reports client pixels. The renderer converts it to grid
-            // columns/rows; do not reinterpret pixels as console cells.
+            if (::WaitForSingleObject(renderer_.grid_event().get(), 200) == WAIT_OBJECT_0 &&
+                renderer_.grid_columns() > 1 && renderer_.grid_rows() > 1)
+            {
+                kernel_ingress_.apply_resize(static_cast<std::uint16_t>(renderer_.grid_columns()),
+                                             static_cast<std::uint16_t>(renderer_.grid_rows()));
+                kernel_.input().push(consoleinput::input_event{
+                    .type = consoleinput::input_event_type::window,
+                    .window = consoleinput::window_event{
+                        .width = static_cast<std::int16_t>(renderer_.grid_columns()),
+                        .height = static_cast<std::int16_t>(renderer_.grid_rows()),
+                    },
+                });
+                input_event_.set();
+                submit_view();
+            }
             return false;
         case window_input_event::kind::close:
             return true;
