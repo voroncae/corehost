@@ -21,7 +21,7 @@
 | 11 | defterm_app | 已完成（旧 console_session 不可达，cleanup 删除） | `6091ecd` | 全量 32/32，`DeftermApp.Reference` 真实 ConDrv server smoke；defterm 入口已走新 app |
 | 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
-| 14 | window_tsf_input | 进行中：adapter + 窗口线程 TSF + paused drain/caret + pointer 锁已完成，kernel composition 未完成 | `1724947` | 全量 36/36，`Window.TsfDisabled`、`Window.TsfEnabled` |
+| 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_uia | 未开始 | - | - |
 | 16 | window_clipboard | 未开始 | - | - |
 | 17 | real_window_app | 未开始 | - | - |
@@ -54,7 +54,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `36/36` tests passed；
+- `37/37` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -530,7 +530,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 36/36；
+- 全量 tests 37/37；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
