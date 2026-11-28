@@ -41,9 +41,9 @@
 - clipboard I/O 使用 RAII 对象；
 - 配置决定/接入：scrollback 默认 3000、启动 120x30（console_config）、最小 36x2、candidate_offset_cells 默认 2、hyperlink modifier、字号/fallback/可变字体轴（完整 font_config，DirectWrite typographic collection）、光标闪烁、选择自动滚动、鼠标滚轮、右击、复制换行、光标样式覆盖、dark/light 调色板、窗口 shadow/opacity/topmost/launch（含 fullscreen）、title.force_corehost、reduce_motion、color emoji、ligatures、滚动条显示模式、UIA/TSF 开关（完整 accessibility/ime 分组）和剪贴板默认 allow；bell 归 `corehost_config.bell`（visual/auditory 已接入）；Sixel 不设尺寸上限且只缓存屏幕内图像；
 - Mica/Acrylic、layered opacity（实现完成，待用户手动验收）；
-- UI Automation：provider 消费 `renderer_view`；in-process 真实窗口 UIA 文本通过；外部 `Window.UIA` 仍可能受 provider 缓存影响；
+- UI Automation：provider 消费 `renderer_view`；in-process 与外部 `Window.UIA` 文本均通过；
 - `ambiguous_is_wide` 默认 narrow；不提供 wide 反馈二进制；
-- 47/47 自动化测试通过；`Window.UIA` 暂 disabled；UIA 手动测试包部署在 `C:\\1\\corehostbinary`。
+- 48/48 自动化测试通过；`Window.UIA` 暂 disabled；UIA 手动测试包部署在 `C:\\1\\corehostbinary`。
 
 ## IO 迁移状态
 
