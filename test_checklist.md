@@ -310,3 +310,9 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 2026-11-28 在运行中的 `corehostw` 上用鼠标拖拽 prompt 行后未看到选区高亮；
 - Ctrl+C 后剪贴板为空格而不是文本；
 - 未把 C1 标为通过；需继续确认是测试坐标/焦点问题还是选择渲染/复制路径问题。
+### 2026-11-29 C1 选区渲染定位
+
+- 鼠标事件确实到达 `real_window_app`，日志显示 `app set selection active=1`；
+- 但窗口截图没有选区高亮，Ctrl+C 剪贴板为空格；
+- 问题已缩小到 selection 从 `real_window_app` 到 `renderer_view_worker`/渲染的传递；
+- C1 仍不通过，未标记 `[x]`。
