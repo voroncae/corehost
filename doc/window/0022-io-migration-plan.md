@@ -580,7 +580,7 @@ UIA provider 的 COM 虚接口是外部要求；新 source/command 接口仍禁�
 
 ### 验收
 
-- 全量 tests 46/46；
+- 全量 tests 47/47；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
