@@ -912,6 +912,13 @@ class renderer_view_worker final
                     const auto arrow_width = scrollbar::arrow_visual_width * scale;
                     const auto arrow_height = scrollbar::arrow_visual_height * scale;
                     const auto arrow_margin = scrollbar::arrow_visual_margin * scale;
+                    const auto background = palette().default_background;
+                    const bool dark_theme = (static_cast<unsigned>(background.r) + background.g + background.b) / 3 < 128;
+                    const console_color arrow_color = dark_theme ? console_color{255, 255, 255}
+                                                                  : palette().default_foreground;
+                    const console_color pressed_arrow_color =
+                        dark_theme ? console_color{0x63, 0x63, 0x63}
+                                   : blend_color(arrow_color, console_color{255, 255, 255}, 0.5f);
                     const auto *up = atlas_.find_or_add_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size,
                                                              up_mask);
                     const auto *down = atlas_.find_or_add_mask(scrollbar::arrow_down_mask_key, scrollbar::mask_size, scrollbar::mask_size,
@@ -932,15 +939,12 @@ class renderer_view_worker final
                         const auto base_y = i == 0 ? arrow_margin
                                                    : client_height - arrow_margin - arrow_height;
                         const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
-                        const auto color = pressed
-                                               ? blend_color(palette().default_foreground,
-                                                             palette().default_background, 0.5f)
-                                               : thumb_color;
+                        const auto color = pressed ? pressed_arrow_color : arrow_color;
                         add_mask_quad(quads_, std::round(arrow_center - draw_width * 0.5f),
                                       std::round(draw_y), draw_width, draw_height, u0, v0,
                                       static_cast<float>(region->x + scrollbar::mask_size) * atlas_scale,
                                       static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, color,
-                                      scrollbar::thumb_alpha * expand);
+                                      pressed ? 1.0f : scrollbar::thumb_alpha * expand);
                     }
                 }
             }
