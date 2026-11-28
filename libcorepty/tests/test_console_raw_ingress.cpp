@@ -28,6 +28,21 @@ int main()
         return EXIT_FAILURE;
     }
 
+    corehost::coreio::io_msg raw_message{};
+    raw_message.descriptor.OutputSize = sizeof(raw_message.body);
+    if (raw_ingress.handle_raw_read(raw_message) || !raw_ingress.read_pending())
+    {
+        std::fprintf(stderr, "raw suspend failed\n");
+        return EXIT_FAILURE;
+    }
+    input_ingress.feed_input(u"Z");
+    if (!raw_ingress.complete_pending() || raw_message.complete.IoStatus.Status != 0 ||
+        raw_message.complete.IoStatus.Information != 1 || raw_message.body[0] != 'Z')
+    {
+        std::fprintf(stderr, "raw complete failed\n");
+        return EXIT_FAILURE;
+    }
+
     kernel.state().input_mode |= 0x0006;
     input_ingress.feed_input(u"AB\r");
     char cooked[8]{};

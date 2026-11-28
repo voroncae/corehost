@@ -1,6 +1,7 @@
 #pragma once
 
 #include "console_kernel.hpp"
+#include "condrv_io.hpp"
 #include "deque.hpp"
 #include "line_editor.hpp"
 
@@ -49,6 +50,77 @@ class console_raw_ingress final
     [[nodiscard]] bool read_pending() const noexcept
     {
         return read_pending_;
+    }
+
+    // Server RAW_READ entry. Returns true when the request completed inline;
+    // false means the request is suspended until complete_pending().
+    [[nodiscard]] bool handle_raw_read(coreio::io_msg &message)
+    {
+        const auto capacity = std::min<std::size_t>(message.descriptor.OutputSize, sizeof(message.body));
+        if (capacity == 0)
+        {
+            coreio::prepare_completion(message, 0, 0, message.body, 0);
+            return true;
+        }
+
+        const auto written = read(std::span<char>{reinterpret_cast<char *>(message.body), capacity});
+        if (written != 0)
+        {
+            coreio::prepare_completion(message, 0, written, message.body, written);
+            return true;
+        }
+
+        if (take_alerted())
+        {
+            coreio::prepare_completion(message, coreio::error::status_alerted, 0, nullptr, 0);
+            return true;
+        }
+
+        if (eof())
+        {
+            eof_ = false;
+            coreio::prepare_completion(message, 0, 0, nullptr, 0);
+            return true;
+        }
+
+        pending_message_ = &message;
+        return false;
+    }
+
+    // Called by the app when input or close arrives for a suspended RAW_READ.
+    [[nodiscard]] bool complete_pending()
+    {
+        if (pending_message_ == nullptr)
+        {
+            return false;
+        }
+
+        auto &message = *pending_message_;
+        const auto capacity = std::min<std::size_t>(message.descriptor.OutputSize, sizeof(message.body));
+        const auto written = read(std::span<char>{reinterpret_cast<char *>(message.body), capacity});
+        if (written != 0)
+        {
+            coreio::prepare_completion(message, 0, written, message.body, written);
+            pending_message_ = nullptr;
+            return true;
+        }
+
+        if (take_alerted())
+        {
+            coreio::prepare_completion(message, coreio::error::status_alerted, 0, nullptr, 0);
+            pending_message_ = nullptr;
+            return true;
+        }
+
+        if (eof())
+        {
+            eof_ = false;
+            coreio::prepare_completion(message, 0, 0, nullptr, 0);
+            pending_message_ = nullptr;
+            return true;
+        }
+
+        return false;
     }
 
     void cancel_pending() noexcept
@@ -287,6 +359,7 @@ class console_raw_ingress final
     bool eof_{};
     bool read_pending_{};
     bool alerted_{};
+    coreio::io_msg *pending_message_{};
     bool line_started_{};
     std::int32_t line_start_x_{};
     std::int32_t line_start_y_{};
