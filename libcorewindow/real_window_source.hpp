@@ -97,6 +97,14 @@ class real_window_source final
         return mailbox_.try_pop(event);
     }
 
+    using uia_factory = IRawElementProviderSimple *(*)(void *context);
+
+    void set_uia_factory(uia_factory factory, void *context) noexcept
+    {
+        uia_factory_ = factory;
+        uia_factory_context_ = context;
+    }
+
     void show() noexcept
     {
         if (hwnd_ != nullptr)
@@ -354,7 +362,10 @@ class real_window_source final
             return 0;
         }
         case WM_GETOBJECT:
-
+            if (self->uia_root_ == nullptr && self->uia_factory_ != nullptr)
+            {
+                self->uia_root_ = self->uia_factory_(self->uia_factory_context_);
+            }
             if (self->uia_root_ != nullptr && static_cast<LONG>(lparam) == UiaRootObjectId)
             {
                 return ::UiaReturnRawElementProvider(hwnd, wparam, lparam, self->uia_root_);
@@ -371,6 +382,8 @@ class real_window_source final
     static constexpr const wchar_t *class_name_ = L"CorehostRealWindowSource";
 
     IRawElementProviderSimple *uia_root_{};
+    uia_factory uia_factory_{};
+    void *uia_factory_context_{};
     short width_{};
     short height_{};
     bool enable_tsf_{};

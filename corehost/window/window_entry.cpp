@@ -10,7 +10,7 @@
 
 #include <Windows.h>
 
-#include <cstddef>
+#include <cstddef>\n#include <optional>
 
 namespace corehost::window
 {
@@ -30,12 +30,26 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
                                                  static_cast<short>(initial_rows), config,
                                                  transport_stop.view()};
     app.start();
-    window_client_process client{server.view(), title, client_command_line, config};
+    std::optional<window_client_process> client;
+    for (int attempt = 0; attempt < 3 && !client.has_value(); ++attempt)
+    {
+        try
+        {
+            client.emplace(server.view(), title, client_command_line, config);
+        }
+        catch (const std::exception &)
+        {
+            ::Sleep(50);
+        }
+    }
     app.wait();
 
     coreio::ctrl_delivery delivery;
-    delivery.deliver(client.process_id(), CTRL_CLOSE_EVENT);
-    client.wait();
+    if (client.has_value())
+    {
+        delivery.deliver(client->process_id(), CTRL_CLOSE_EVENT);
+        client->wait();
+    }
 }
 
 } // namespace corehost::window

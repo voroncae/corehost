@@ -108,12 +108,7 @@ class real_window_app final
         window_.start();
         if (config_.accessibility.uia_enable)
         {
-            auto provider = winrt::make<uia_provider>(window_.handle(), uia_view_, uia_mutex_);
-            uia_provider_ = provider.as<IRawElementProviderSimple>();
-            uia_events_ = provider.as<IUiaEvents>();
-            window_.set_uia_root(uia_provider_.get());
-
-
+            window_.set_uia_factory(&real_window_app::uia_factory_callback, this);
         }
 
         window_.show();
@@ -183,6 +178,19 @@ class real_window_app final
     }
 
   private:
+    static IRawElementProviderSimple *uia_factory_callback(void *context)
+    {
+        return static_cast<real_window_app *>(context)->install_uia_provider();
+    }
+
+    IRawElementProviderSimple *install_uia_provider()
+    {
+        auto provider = winrt::make<uia_provider>(window_.handle(), uia_view_, uia_mutex_);
+        uia_provider_ = provider.as<IRawElementProviderSimple>();
+        uia_events_ = provider.as<IUiaEvents>();
+        return uia_provider_.get();
+    }
+
     bool handle_input(const window_input_event &event)
     {
         switch (event.type)
