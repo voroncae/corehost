@@ -16,7 +16,7 @@
 | 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 10 接入 |
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
 | 8 | console_server_ingress | 已完成 | `44b6af7` | 全量 23/23，`ConsoleKernelIngress.Reference`、`ConsoleConnectionIngress.Reference` |
-| 9 | console_raw_ingress | 进行中：非 cooked + pending + cooked 编辑/光标/增量 echo + RAW_READ/RAW_WRITE + server 路由 已完成 | `1474b81` | 全量 25/25，`ConsoleRawIngress.Reference`、`ConsoleServerIngress.Reference` |
+| 9 | console_raw_ingress | 进行中：非 cooked + pending + cooked 编辑/光标/增量 echo + RAW_READ/RAW_WRITE + server 路由 + frame done 已完成 | `31e8aff` | 全量 26/26，`ConsoleRawIngress.Reference`、`ConsoleServerIngress.Reference`、`ConsoleServerFramePump.Reference` |
 | 10 | conpty_app | 未开始 | - | - |
 | 11 | defterm_app | 未开始 | - | - |
 | 12 | window_snapshot_sink | 未开始 | - | - |
@@ -24,7 +24,7 @@
 | 14 | real_window_app | 未开始 | - | - |
 | 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–8。模块 9 进行中：非 cooked + pending + cooked 编辑/光标/增量 echo + RAW_READ/RAW_WRITE + server 路由 已完成；完整换行/滚动与 app 协作未完成；模块 10 尚未创建。
+当前已完成模块 1–8。模块 9 进行中：非 cooked + pending + cooked 编辑/光标/增量 echo + RAW_READ/RAW_WRITE + server 路由 + frame done 已完成；完整换行/滚动与 app 协作未完成；模块 10 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -51,7 +51,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `25/25` tests passed；
+- `26/26` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -466,7 +466,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 25/25；
+- 全量 tests 26/26；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
