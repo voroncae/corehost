@@ -519,3 +519,8 @@ C8-LINE3`；
   - layered opacity
 - 截图 `C:\1\backdrop.png` 窗口内容正常；acrylic 效果未人工确认；
 - A3 仍未标记 `[x]`。
+### 2026-11-29 B9 尾部清理失败
+
+- native 客户端先写 `B9-水水水-TAIL`，再 `\rXY`；
+- 截图 `C:\1\b9_tail2.png` 显示 `XY-水水-TAIL`，旧宽字符尾部没有清除；
+- B9 不通过，未标记 `[x]`；需检查 screen_buffer 覆盖/尾部清理。
