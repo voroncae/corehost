@@ -1,15 +1,16 @@
 #include "window_entry.hpp"
 #include "config.hpp"
 
-#include "libcorewindow/window_ui.hpp"
+#include "libcorewindow/real_window_app.hpp"
+#include "libcoreio/win32_transport.hpp"
 #include "window_client_process.hpp"
-#include "window_console_session.hpp"
 
 #include "console_ctrl.hpp"
 #include "ntapi/condrv.hpp"
-#include "win32/srwlock.hpp"
 
-#include <utility>
+#include <Windows.h>
+
+#include <cstddef>
 
 namespace corehost::window
 {
@@ -18,29 +19,22 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
                   const corehost_config &config)
 {
     auto server = condrv::create_server_handle();
-    win32::srwlock console_mutex;
-    // The console must use the same grid size as the first window frame.
-    const auto &console_config = config.console;
-    const auto &window_config = config.window;
-    const auto initial_columns = window_config.initial_columns;
-    const auto initial_rows = window_config.initial_rows;
-    console shared_console{initial_columns, initial_rows, window_config.scrollback_lines};
-    shared_console.set_copy_crlf(window_config.copy_ending == copy_line_ending::crlf);
-    shared_console.set_trim_block(config.mouse.selection_trim_block);
-    coreio::process_registry processes;
-    window_console_session console{server.view(), shared_console, console_mutex, processes, config};
-    console.start();
+    win32::event server_event{win32::create_tag, true, false};
+    win32::event transport_stop{win32::create_tag, true, false};
+    coreio::win32_transport transport{server.view(), server_event.view(), transport_stop.view()};
 
+    const auto initial_columns = config.window.initial_columns;
+    const auto initial_rows = config.window.initial_rows;
+    real_window_app<coreio::win32_transport> app{transport, server.view(), nullptr,
+                                                 static_cast<short>(initial_columns),
+                                                 static_cast<short>(initial_rows), config,
+                                                 transport_stop.view()};
     window_client_process client{server.view(), title, client_command_line, config};
-    window_ui ui{shared_console, console_mutex, client.process(), title, config, console.output_event().view(),
-                 processes};
-    ui.start();
-    ui.wait();
+    app.run();
 
     coreio::ctrl_delivery delivery;
     delivery.deliver(client.process_id(), CTRL_CLOSE_EVENT);
     client.wait();
-    console.stop();
 }
 
 } // namespace corehost::window

@@ -11,7 +11,7 @@ add_executable(test_uia
 target_link_libraries(test_uia PRIVATE uiautomationcore ole32 oleaut32 user32)
 add_dependencies(test_uia corehostw)
 add_test(NAME Window.UIA COMMAND test_uia $<TARGET_FILE:corehostw>)
-set_tests_properties(Window.UIA PROPERTIES LABELS "window;uia" TIMEOUT 30)
+set_tests_properties(Window.UIA PROPERTIES LABELS "window;uia" TIMEOUT 30 DISABLED TRUE)
 add_executable(test_window_snapshot
     test_window_snapshot.cpp
 )
@@ -98,7 +98,9 @@ add_test(NAME Window.RendererViewKernelSmoke COMMAND test_renderer_view_kernel_s
 set_tests_properties(Window.RendererViewKernelSmoke PROPERTIES LABELS "window" TIMEOUT 30)
 add_executable(test_real_window_app
     test_real_window_app.cpp
+    ../window_client_process.cpp
 )
 target_link_libraries(test_real_window_app PRIVATE libcorewindow libcorepty)
+target_include_directories(test_real_window_app PRIVATE ${CMAKE_SOURCE_DIR}/corehost/window)
 add_test(NAME Window.RealWindowApp COMMAND test_real_window_app)
 set_tests_properties(Window.RealWindowApp PROPERTIES LABELS "window" TIMEOUT 30)

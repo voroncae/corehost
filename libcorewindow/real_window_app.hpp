@@ -1,5 +1,6 @@
 #pragma once
 
+#include "condrv_io.hpp"
 #include "condrv_server_source.hpp"
 #include "console_connection_ingress.hpp"
 #include "console_kernel.hpp"
@@ -37,6 +38,7 @@ class real_window_app final
           window_{width, height}, config_{config}, renderer_{config_, damage_event_}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
+        coreio::set_server_info(server, input_event_.view());
         if (initial_connect != nullptr && connection_.handle(*initial_connect))
         {
             coreio::complete_io(server_handle_, initial_connect->complete);
@@ -62,11 +64,15 @@ class real_window_app final
 
     void run()
     {
+        
         window_.start();
+        
         kernel_.api().set_window_handle(reinterpret_cast<std::uintptr_t>(window_.handle()));
         submit_view();
         renderer_.start(window_.handle());
+        
         server_.start();
+        
 
         const HANDLE waits[] = {
             quit_.get(),
@@ -84,10 +90,13 @@ class real_window_app final
             }
             if (wait == WAIT_OBJECT_0 + 1)
             {
+                
                 typename decltype(server_)::frame frame;
                 while (server_.try_pop(frame))
                 {
+                    
                     pump_.handle(frame);
+                    
                 }
                 (void)kernel_.take_output();
                 submit_view();
@@ -95,6 +104,7 @@ class real_window_app final
             }
             if (wait == WAIT_OBJECT_0 + 3)
             {
+                
                 window_input_event event;
                 bool closed = false;
                 while (window_.try_pop(event))
@@ -105,6 +115,7 @@ class real_window_app final
                 {
                     break;
                 }
+                (void)pump_.complete_pending();
                 submit_view();
                 continue;
             }
@@ -166,8 +177,11 @@ class real_window_app final
             (void)::SetEvent(transport_stop_.get());
         }
         server_.stop_and_join();
+        
         renderer_.stop();
+        
         window_.stop_and_join();
+        
     }
 
     Transport &transport_;
@@ -182,6 +196,7 @@ class real_window_app final
     win32::handle_view transport_stop_;
     real_window_source window_;
     corehost_config config_;
+    win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};
     renderer_view_worker renderer_;
     std::u16string composition_;

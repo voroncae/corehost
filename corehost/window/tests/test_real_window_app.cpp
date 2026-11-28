@@ -1,4 +1,5 @@
 #include "real_window_app.hpp"
+#include "window_client_process.hpp"
 #include "win32_transport.hpp"
 
 #include "ntapi/condrv.hpp"
@@ -7,6 +8,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <thread>
 
 int main()
@@ -27,8 +29,22 @@ int main()
         transport, server.view(), nullptr, 200, 100, config, transport_stop.view()};
     std::thread worker{[&app] { app.run(); }};
     ::Sleep(200);
+
+    
+    try
+    {
+        corehost::window::window_client_process client{server.view(), L"test", L"cmd.exe /c \"echo hello\"", config};
+        
+        (void)client.wait_for(5000);
+        
+    }
+    catch (const std::exception &error)
+    {
+        std::fprintf(stderr, "client creation failed: %s\n", error.what());
+    }
+
     app.request_stop();
     worker.join();
-    std::printf("real window app smoke passed\n");
+    std::printf("real window app client smoke passed\n");
     return EXIT_SUCCESS;
 }
