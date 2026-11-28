@@ -166,7 +166,7 @@ ative_corehost_paste3.png`。
   - 修复：selection update/滚轮/滚动条修改 offset 后未 request_redraw，拖拽只能等光标闪烁超时；
   - 真实鼠标拖拽选中 9 行，滚轮滚动 viewport 正常；
   - 证据：`C:\\1\\wt_drag_real.png`、`C:\\1\\wt_scroll_fixed.png`。
-- [ ] C9a 鼠标左键/右键/中键
+- [x] C9a 鼠标左键/右键/中键
 - [ ] C9b 鼠标滚轮
   - alternate screen 中 WM_MOUSEWHEEL 收到 flags=0x4。
   - `ReadConsoleInputW` 收到左键 down/up、右键、中键；
@@ -443,3 +443,12 @@ C8-LINE3`；
   `MOUSE X=10 Y=5 BUTTON=00000002`
   `MOUSE X=2 Y=1 BUTTON=00000000 FLAGS=00000001`
 - 左鍵/中鍵同批事件未全部出现在 probe 文件，C9a 仍未标记 `[x]`。
+### 2026-11-29 C9a 通过
+
+- 鼠标转发实现 `fadfce9`；
+- 截图 `C:\1\c9a_mouse.png`：
+  - left  `BUTTON=00000001`
+  - right `BUTTON=00000002`
+  - middle `BUTTON=00000004`
+  - 对应 up `BUTTON=00000000`
+- C9a 标记 `[x]`。
