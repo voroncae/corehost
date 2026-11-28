@@ -153,15 +153,11 @@ class real_window_source final
             return;
         }
 
-        bool com_initialized = false;
-        if (enable_tsf_)
+        const auto com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        const bool com_initialized = SUCCEEDED(com);
+        if (com_initialized && enable_tsf_)
         {
-            const auto com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-            com_initialized = SUCCEEDED(com);
-            if (com_initialized)
-            {
-                tsf_ = std::make_unique<window_tsf_input>(hwnd_);
-            }
+            tsf_ = std::make_unique<window_tsf_input>(hwnd_);
         }
 
         MSG message{};

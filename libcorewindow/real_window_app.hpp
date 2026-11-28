@@ -103,6 +103,8 @@ class real_window_app final
     {
 
 
+        const auto com_result = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        com_initialized_ = SUCCEEDED(com_result);
         window_.start();
         if (config_.accessibility.uia_enable)
         {
@@ -360,6 +362,11 @@ class real_window_app final
         renderer_.stop();
         
         window_.stop_and_join();
+        if (com_initialized_)
+        {
+            ::CoUninitialize();
+            com_initialized_ = false;
+        }
         
     }
 
@@ -390,6 +397,7 @@ class real_window_app final
     std::u16string composition_;
     win32::event quit_{win32::create_tag, true, false};
     bool stopped_{};
+    bool com_initialized_{};
 };
 
 } // namespace corehost::window
