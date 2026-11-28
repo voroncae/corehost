@@ -324,6 +324,10 @@ class real_window_source final
             return 0;
         }
         case WM_CHAR: {
+            if (wparam >= 1 && wparam <= 26)
+            {
+                return 0;
+            }
             window_input_event event;
             event.type = window_input_event::kind::text;
             event.character = static_cast<char16_t>(wparam);

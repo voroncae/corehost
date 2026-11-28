@@ -231,6 +231,7 @@ class real_window_app final
     {
         LOG2("app input type=%u char=%04x", static_cast<unsigned>(event.type),
              static_cast<unsigned>(event.character));
+        consoleinput::key_event key{};
         switch (event.type)
         {
         case window_input_event::kind::text:
@@ -260,14 +261,19 @@ class real_window_app final
                 paste_clipboard();
                 return false;
             }
+            key = consoleinput::key_event{
+                .key = static_cast<consoleinput::virtual_key>(event.character),
+                .control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
+                                                             (event.shift ? 0x0010U : 0U) |
+                                                             (event.alt ? 0x0002U : 0U)),
+            };
+            if (event.control && event.character >= u'A' && event.character <= u'Z')
+            {
+                key.character = static_cast<char16_t>(event.character - u'A' + 1);
+            }
             kernel_.input().push(consoleinput::input_event{
                 .type = consoleinput::input_event_type::key,
-                .key = consoleinput::key_event{
-                    .key = static_cast<consoleinput::virtual_key>(event.character),
-                    .control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
-                                                                 (event.shift ? 0x0010U : 0U) |
-                                                                 (event.alt ? 0x0002U : 0U)),
-                },
+                .key = key,
             });
             input_event_.set();
             return false;
