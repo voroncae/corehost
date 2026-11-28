@@ -13,7 +13,7 @@
 #include "libcorepty/conpty.hpp"
 #ifdef COREHOST_WINDOW
 #include "window/window_entry.hpp"
-#include "window/registry_config.hpp"
+#include "registry_config.hpp"
 #else
 #include "client/client.hpp"
 #endif
