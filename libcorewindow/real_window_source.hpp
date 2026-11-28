@@ -1,6 +1,7 @@
 #pragma once
 
 #include "source_mailbox.hpp"
+#include "window_tsf_input.hpp"
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
@@ -9,6 +10,8 @@
 #include <Windows.h>
 
 #include <cstdint>
+#include <memory>
+#include <string>
 #include <utility>
 
 namespace corehost::window
@@ -20,6 +23,8 @@ struct window_input_event
     {
         text,
         key,
+        composition,
+        commit,
         resize,
         focus,
         close,
@@ -27,6 +32,7 @@ struct window_input_event
 
     kind type{};
     char16_t character{};
+    std::u16string text;
     std::int16_t width{};
     std::int16_t height{};
     bool focused{};
@@ -37,7 +43,7 @@ struct window_input_event
 class real_window_source final
 {
   public:
-    real_window_source(short width, short height) noexcept : width_{width}, height_{height}
+    real_window_source(short width, short height, bool enable_tsf = false) noexcept : width_{width}, height_{height}, enable_tsf_{enable_tsf}
     {
     }
 
@@ -116,6 +122,17 @@ class real_window_source final
             return;
         }
 
+        bool com_initialized = false;
+        if (enable_tsf_)
+        {
+            const auto com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            com_initialized = SUCCEEDED(com);
+            if (com_initialized)
+            {
+                tsf_ = std::make_unique<window_tsf_input>(hwnd_);
+            }
+        }
+
         MSG message{};
         for (;;)
         {
@@ -186,6 +203,32 @@ class real_window_source final
             }
             ::TranslateMessage(&message);
             ::DispatchMessageW(&message);
+            drain_tsf();
+        }
+
+        tsf_.reset();
+        if (com_initialized)
+        {
+            ::CoUninitialize();
+        }
+    }
+
+    void drain_tsf()
+    {
+        if (!tsf_)
+        {
+            return;
+        }
+
+        window_tsf_input::event tsf_event;
+        while (tsf_->try_pop(tsf_event))
+        {
+            window_input_event event;
+            event.type = tsf_event.type == window_tsf_input::event::kind::commit
+                             ? window_input_event::kind::commit
+                             : window_input_event::kind::composition;
+            event.text = std::move(tsf_event.text);
+            (void)mailbox_.try_push(std::move(event));
         }
     }
 
@@ -271,7 +314,9 @@ class real_window_source final
 
     short width_{};
     short height_{};
+    bool enable_tsf_{};
     HWND hwnd_{};
+    std::unique_ptr<window_tsf_input> tsf_;
     win32::event ready_{win32::create_tag, true, false};
     coreio::source_mailbox<window_input_event> mailbox_;
     win32::basic_thread thread_;
