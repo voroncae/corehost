@@ -31,7 +31,8 @@ class conpty_app final
 {
   public:
     conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out,
-               win32::handle_view signal, win32::handle_view server, short width, short height)
+               win32::handle_view signal, win32::handle_view server, short width, short height,
+               unsigned long attached_process_id = 0)
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_},
           connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
@@ -40,6 +41,13 @@ class conpty_app final
           window_{server}, input_{vt_in}, signal_{signal}, writer_{vt_out}, sink_{writer_},
           server_{transport_}, pump_{server_ingress_}, stop_{win32::create_tag, true, false}
     {
+        kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
+        kernel_.state().measurement = screen::text_measurement::graphemes;
+        kernel_.state().ambiguous_is_wide = true;
+        if (attached_process_id != 0)
+        {
+            kernel_.processes().add(attached_process_id);
+        }
     }
 
     conpty_app(const conpty_app &) = delete;
@@ -60,6 +68,7 @@ class conpty_app final
         input_.start();
         signal_.start();
         window_.start();
+        kernel_.api().set_window_handle(reinterpret_cast<std::uintptr_t>(window_.handle()));
         server_.start();
 
         const HANDLE waits[] = {
