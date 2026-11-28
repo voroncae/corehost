@@ -111,12 +111,13 @@ private:
 | mailbox | 内容 | 容量 |
 |---|---|---:|
 | `input_slot` | key/text batch | 1 |
-| `control_slot` | resize/focus/visibility/close | 1 |
+| `control_slot` | resize/focus/visibility/clear | 1 |
+| `close_slot` | close（不能被 resize 覆盖） | 1 |
 | `mouse_move_slot` | 最新 mouse move（可覆盖） | 1 |
 | `api_queue` | 每连接一个 api frame | 连接数 |
 | `signal_slot` | pty signal（最大 10B） | 1 |
 
-- close 单独走 `control_slot`，不会被输入堵住；
+- close 单独走 `close_slot`，不会被 resize/输入覆盖；
 - resize/visibility 可以覆盖，保留 latest；
 - 鼠标 move 只保留 latest；
 - 鼠标按键不覆盖，走 input slot。
@@ -383,3 +384,40 @@ defterm_app
 新模型只有在真实输入、输出、blink 或有限动画存在时才唤醒线程；其余时间
 所有线程都睡在 event 上。光标闪烁是唯一可配置的周期功能，关闭后不保留
 任何周期唤醒。
+## 13. 需求对照
+
+| 需求 | 模型保证 |
+|---|---|
+| 每个输入源独立线程 | real/pseudo window、pty input、pty signal、server 各自 `win32::basic_thread` |
+| 不用无界队列 | 单槽 mailbox；OS 消息队列/pipe/ConDrv 作为真实缓冲 |
+| 不使用不稳定原子争抢 | `bizwen::deque` + 短锁 + `win32::event`；原子只用于 stop/计数 |
+| 控制台/UI 输入同步 | source 单槽 push + event，kernel 优先 drain input |
+| 窗口消息及时 | window source 独立消息循环；slot 满只暂停输入，控制消息继续 |
+| CPU 饥饿仍响应 | 所有线程 event 阻塞；kernel 输入优先；无 polling |
+| 允许丢 GUI 中间帧 | snapshot 队列容量 1，覆盖旧帧 |
+| 不丢键盘 | input slot 满时停止取输入，消息留在 OS 队列 |
+| 无输入时静止 | 所有线程默认 `INFINITE` 等待 |
+| 光标闪烁可关闭 | 仅 blink 开启时有限 timeout；关闭后 `INFINITE` |
+| 动画结束后取消 | `animation_active` 清除后恢复 `INFINITE` |
+| conpty 隔离 | 只有 `conpty_app` 持有 vt 句柄/pty source |
+| defterm 隔离 | pseudo window + server + null sink，无 vt 类型 |
+| real 隔离 | real window + server + snapshot sink，无 vt 类型 |
+| 无占位句柄 | 三个 composition 的成员按模式裁剪，不存在空 vt 字段 |
+| 输出不污染 kernel | kernel 只产生中立 console_delta；VT 序列化在 terminal sink |
+| pseudo/real 一致 | 共用 window message loop/source_event/control |
+| 服务端取消 | close 事件由 app 停止 server source，kernel 不持有 HANDLE |
+| 无 64 项拍数字 | pty signal 精确 10B 单槽；输入单槽；server 每连接 1 帧 |
+
+## 14. 结论
+
+修正后的模型满足约束：
+
+- 每个输入源独立 `win32::basic_thread`；
+- 线程之间只用 `win32::event` + `WaitForMultipleObjects`；
+- 队列全部是单槽或由连接数/协议长度决定；
+- 输入槽满时用 OS 队列/pipe/ConDrv 反压，不在应用层堆积；
+- kernel 模式无关，real/conpty/defterm 在 composition 层隔离；
+- 空闲时所有线程 `INFINITE` 等待，只有 blink/有限动画允许功能性的有限 timeout；
+- 输出 sink/control sink 让 ConPTY 序列化、pseudo window 控制不进入 kernel。
+
+设计文档：`0024-io-model-review-refined.md`。
