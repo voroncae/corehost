@@ -2,6 +2,7 @@
 #include <combaseapi.h>
 #include <UIAutomationClient.h>
 #include <UIAutomationCore.h>
+#include <UIAutomationCoreApi.h>
 
 #include <cstdio>
 #include <cwchar>
@@ -80,6 +81,8 @@ int main(int argc, char **argv)
         ::CloseHandle(process.hProcess);
         return EXIT_FAILURE;
     }
+
+    (void)::SendMessageW(state.window, WM_GETOBJECT, 0, static_cast<LPARAM>(UiaRootObjectId));
 
     if (FAILED(::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)))
     {
