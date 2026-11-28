@@ -86,7 +86,6 @@ inline constexpr hyperlink_modifier default_hyperlink_modifier = hyperlink_modif
 inline constexpr bell_mode default_bell_mode = bell_mode::visual;
 inline constexpr backdrop_mode default_backdrop_mode = backdrop_mode::acrylic;
 inline constexpr std::uint8_t default_opacity = 255;
-inline constexpr bool default_dark_mode = true;
 inline constexpr client_exit_policy default_exit_policy = client_exit_policy::always_exit;
 ```
 
@@ -111,7 +110,6 @@ struct window_config final
     right_click_action right_click{default_right_click_action};
     backdrop_mode backdrop{default_backdrop_mode};
     std::uint8_t opacity{default_opacity};
-    bool dark_mode{default_dark_mode};
     client_exit_policy exit_policy{default_exit_policy};
     std::int32_t candidate_offset_cells{default_candidate_offset_cells};
     std::size_t initial_columns{default_initial_columns};
