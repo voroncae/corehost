@@ -24,3 +24,9 @@ add_executable(test_pty_input_source
 target_link_libraries(test_pty_input_source PRIVATE libcorepty)
 add_test(NAME PtyInputSource.Reference COMMAND test_pty_input_source)
 set_tests_properties(PtyInputSource.Reference PROPERTIES LABELS "ptyinput" TIMEOUT 30)
+add_executable(test_pty_signal_source
+    test_pty_signal_source.cpp
+)
+target_link_libraries(test_pty_signal_source PRIVATE libcorepty)
+add_test(NAME PtySignalSource.Reference COMMAND test_pty_signal_source)
+set_tests_properties(PtySignalSource.Reference PROPERTIES LABELS "ptysignal" TIMEOUT 30)
