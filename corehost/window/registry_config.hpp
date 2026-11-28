@@ -356,8 +356,8 @@ inline corehost_config load_config_from_registry() noexcept
 
     source.boolean(L"mouse.hide_while_typing", config.mouse.hide_while_typing);
     source.enumeration(L"mouse.shift_capture",
-                       std::array{std::pair{L"never"sv, mouse_shift_capture::never},
-                                  std::pair{L"always"sv, mouse_shift_capture::always},
+                       std::array{std::pair{L"never"sv, mouse_shift_capture::never}, std::pair{L"false"sv, mouse_shift_capture::never},
+                                  std::pair{L"always"sv, mouse_shift_capture::always}, std::pair{L"true"sv, mouse_shift_capture::always},
                                   std::pair{L"shift"sv, mouse_shift_capture::shift}},
                        config.mouse.shift_capture);
     source.i32(L"mouse.scroll_multiplier", config.mouse.scroll_multiplier);
@@ -417,7 +417,7 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"title.force_corehost", config.title.force_corehost);
     source.boolean(L"window.shadow", config.window_behavior.shadow);
     source.enumeration(L"window.launch_mode",
-                       std::array{std::pair{L"automatic"sv, launch_mode::automatic},
+                       std::array{std::pair{L"automatic"sv, launch_mode::automatic}, std::pair{L"default"sv, launch_mode::automatic},
                                   std::pair{L"maximized"sv, launch_mode::maximized},
                                   std::pair{L"fullscreen"sv, launch_mode::fullscreen}},
                        config.window_behavior.launch);
