@@ -2,7 +2,7 @@
 #include "terminal_reader.hpp"
 #include "vt_input_thread.hpp"
 #include "signal_thread.hpp"
-#include "pseudo_window.hpp"
+#include "pseudo_window_source.hpp"
 #include "terminal_writer.hpp"
 
 #include <windows.h>
@@ -226,7 +226,7 @@ int main()
 
     corehost::screen::screen_buffer signal_buffer{8, 2};
     corehost::screen::console_state signal_state{8, 2};
-    corehost::conptyio::pseudo_window signal_window;
+    corehost::conptyio::pseudo_window_source signal_window;
     std::uint32_t resize = (3u << 16) | 10u;
     corehost::conptyio::apply_signal(
         8, std::span<const std::byte>{reinterpret_cast<const std::byte *>(&resize), sizeof(resize)}, signal_buffer,

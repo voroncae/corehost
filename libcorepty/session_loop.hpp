@@ -232,7 +232,7 @@ class session_input_sink final
 class session_signal_sink final
 {
   public:
-    session_signal_sink(session &state, conptyio::terminal_writer &writer, conptyio::pseudo_window &window,
+    session_signal_sink(session &state, conptyio::terminal_writer &writer, conptyio::pseudo_window_source &window,
                         win32::srwlock &mutex, server_session &console)
         : state_{state}, writer_{writer}, window_{window}, mutex_{mutex}, console_{console}
     {
@@ -284,7 +284,7 @@ class session_signal_sink final
   private:
     session &state_;
     conptyio::terminal_writer &writer_;
-    conptyio::pseudo_window &window_;
+    conptyio::pseudo_window_source &window_;
     win32::srwlock &mutex_;
     server_session &console_;
 };
@@ -310,7 +310,7 @@ inline void run_conpty_session(win32::handle_view server, win32::handle_view eve
     session state{width, height, config.text_measurement, config.ambiguous_is_wide};
     state.state().output_mode = 0x0001 | 0x0002 | 0x0004;
     conptyio::terminal_writer writer{vt_out};
-    conptyio::pseudo_window window{server};
+    conptyio::pseudo_window_source window{server};
     window.start();
     vtserializer::append_clear_screen(writer.buffer());
     vtserializer::append_cup(writer.buffer(), 0, 0);

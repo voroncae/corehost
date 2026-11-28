@@ -1,7 +1,7 @@
 #pragma once
 
 #include "console_state.hpp"
-#include "pseudo_window.hpp"
+#include "pseudo_window_source.hpp"
 #include "screen_buffer.hpp"
 
 #include <cassert>
@@ -40,7 +40,7 @@ enum class pty_signal : std::uint16_t
 // Applies one complete PtySignal payload. No globals, no Windows handles; the
 // session pump owns reading and synchronization.
 inline void apply_signal(std::uint16_t id, std::span<const std::byte> payload, screen::screen_buffer &buffer,
-                         screen::console_state &state, pseudo_window &window)
+                         screen::console_state &state, pseudo_window_source &window)
 {
     assert(payload.size() == payload_size_for(id));
 

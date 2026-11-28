@@ -4,7 +4,7 @@
 #include "console_state.hpp"
 #include "input.hpp"
 #include "io_state.hpp"
-#include "pseudo_window.hpp"
+#include "pseudo_window_source.hpp"
 #include "process_registry.hpp"
 #include "vt_parser.hpp"
 #include "vtstate.hpp"
@@ -253,7 +253,7 @@ class console_session final
     screen::screen_buffer screen_;
     screen::console_state state_;
     consoleinput::input_queue input_;
-    conptyio::pseudo_window window_;
+    conptyio::pseudo_window_source window_;
     coreio::process_registry processes_;
     coreio::input_payload_reader payload_;
     coreio::io_state io_state_;

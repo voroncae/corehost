@@ -16,19 +16,19 @@ namespace corehost::conptyio
 // Message-only pseudo window used by GetConsoleWindow. The window runs on its
 // own thread and never touches console state directly: visibility and close
 // requests are published through events, and the session loop consumes them.
-class pseudo_window final
+class pseudo_window_source final
 {
   public:
-    explicit pseudo_window(win32::handle_view server = {})
+    explicit pseudo_window_source(win32::handle_view server = {})
         : server_{server}, ready_{win32::create_tag, true, false}, close_requested_{win32::create_tag, true, false},
           show_event_{win32::create_tag, false, false}, hide_event_{win32::create_tag, false, false}
     {
     }
 
-    pseudo_window(const pseudo_window &) = delete;
-    pseudo_window &operator=(const pseudo_window &) = delete;
+    pseudo_window_source(const pseudo_window_source &) = delete;
+    pseudo_window_source &operator=(const pseudo_window_source &) = delete;
 
-    ~pseudo_window()
+    ~pseudo_window_source()
     {
         assert(thread_.valid());
         stop_and_join();
@@ -37,7 +37,7 @@ class pseudo_window final
     void start()
     {
         assert(!thread_.valid());
-        thread_ = win32::basic_thread{&pseudo_window::thread_entry, this, {.name = L"corehost-window"}};
+        thread_ = win32::basic_thread{&pseudo_window_source::thread_entry, this, {.name = L"corehost-window"}};
         ready_.wait();
     }
 
@@ -92,7 +92,10 @@ class pseudo_window final
         {
             return;
         }
-        ::SendMessageW(hwnd_, wm_set_visibility, visible ? TRUE : FALSE, 0);
+        if (::PostMessageW(hwnd_, wm_set_visibility, visible ? TRUE : FALSE, 0) == FALSE)
+        {
+            win32::throw_last_error();
+        }
     }
 
     void set_parent(HWND parent)
@@ -107,13 +110,16 @@ class pseudo_window final
         {
             return;
         }
-        ::SendMessageW(hwnd_, wm_set_owner, reinterpret_cast<WPARAM>(owner), 0);
+        if (::PostMessageW(hwnd_, wm_set_owner, reinterpret_cast<WPARAM>(owner), 0) == FALSE)
+        {
+            win32::throw_last_error();
+        }
     }
 
   private:
     static DWORD WINAPI thread_entry(LPVOID self)
     {
-        static_cast<pseudo_window *>(self)->run();
+        static_cast<pseudo_window_source *>(self)->run();
         return 0;
     }
 
@@ -121,7 +127,7 @@ class pseudo_window final
     {
         WNDCLASSEXW window_class{};
         window_class.cbSize = sizeof(window_class);
-        window_class.lpfnWndProc = &pseudo_window::window_proc;
+        window_class.lpfnWndProc = &pseudo_window_source::window_proc;
         window_class.hInstance = nullptr;
         window_class.lpszClassName = class_name_;
         window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
@@ -169,7 +175,7 @@ class pseudo_window final
             return 0;
         }
 
-        auto *self = reinterpret_cast<pseudo_window *>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        auto *self = reinterpret_cast<pseudo_window_source *>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (self == nullptr)
         {
             return ::DefWindowProcW(hwnd, message, wparam, lparam);

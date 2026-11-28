@@ -18,7 +18,7 @@ namespace corehost::window
 {
 
 // Owns the visible window and its message loop on a dedicated UI thread.
-// This is the window-mode analogue of conptyio::pseudo_window: the caller
+// This is the window-mode analogue of conptyio::pseudo_window_source: the caller
 // keeps the console/client lifetime and only starts/joins the UI.
 class window_ui final
 {

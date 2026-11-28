@@ -12,3 +12,9 @@ add_executable(test_conptyio
 target_link_libraries(test_conptyio PRIVATE libcorepty)
 add_test(NAME ConptyIO.Reference COMMAND test_conptyio)
 set_tests_properties(ConptyIO.Reference PROPERTIES LABELS "conptyio" TIMEOUT 30)
+add_executable(test_pseudo_window_source
+    test_pseudo_window_source.cpp
+)
+target_link_libraries(test_pseudo_window_source PRIVATE libcorepty)
+add_test(NAME PseudoWindow.Reference COMMAND test_pseudo_window_source)
+set_tests_properties(PseudoWindow.Reference PROPERTIES LABELS "pseudowindow" TIMEOUT 30)
