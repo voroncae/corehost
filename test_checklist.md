@@ -110,7 +110,7 @@ review 目标：修复根因，不降低性能。
   - `SAVE-...RESTORED` 截图通过。
 - [ ] B14 EL/ED 各模式
   - EL0/EL1/EL2/ED0 可视化通过；ED1/ED2 清屏后仅保留光标行，验证通过。
-- [ ] B15 scroll region、LF/IND/RI
+- [x] B15 scroll region、LF/IND/RI
 - [x] B16 alternate screen 1049 进入/退出
   - MAIN-BEFORE/MAIN-AFTER 恢复，ALT 内容未残留。
 - [x] B17 OSC 0/2 窗口标题
@@ -586,3 +586,11 @@ C8-LINE3`；
   - VPA row17 col20；
 - B13 ESC7/ESC8 后 `B13-RESTORED` 回到 SAVE 所在行；
 - B12、B13 标记 `[x]`。
+### 2026-11-29 B15 通过
+
+- native 客户端设置 scroll region 5..10，写 12 行；
+- 截图 `C:\1\b15_scroll.png`：
+  - `B15-OUTSIDE-TOP` 保留；
+  - region 内显示 B15-REGION-8..12，已滚动；
+  - `B15-OUTSIDE-BOTTOM` 保留；
+- B15 标记 `[x]`。
