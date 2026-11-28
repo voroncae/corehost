@@ -102,6 +102,7 @@ private:
 - `try_pop` 成功后 `SetEvent(space_)`；
 - source 等 `space_` 后再继续；
 - 不使用 `std::atomic` CAS 队列；不使用 `std::mutex`；
+- 不使用虚函数、`std::function` 或运行期类型擦除；source/sink/control 都是模板或具体类型。
 - 锁只覆盖 `bizwen::deque` 的 push/pop，不覆盖 console 处理。
 
 ### 3.2 每类事件一个槽
@@ -210,14 +211,22 @@ struct console_delta {
 };
 ```
 
-### 5.2 sink
+### 5.2 sink：模板，不是虚接口
 
 ```cpp
-class output_sink {
+template <typename Sink>
+concept output_sink = requires(Sink& sink, console_delta delta) {
+    sink.publish(std::move(delta));
+    sink.wait_for_space();
+};
+
+template <output_sink Sink>
+class console_kernel {
 public:
-    virtual ~output_sink() = default;
-    virtual void publish(console_delta&&) = 0;
-    virtual void wait_for_space() = 0;
+    explicit console_kernel(Sink& sink) noexcept : sink_{sink} {}
+    // ...
+private:
+    Sink& sink_;
 };
 ```
 
@@ -225,8 +234,8 @@ public:
 - conpty：`terminal_sink`，把 delta 序列化为 VT 并写 `vt_out`；
 - defterm：`null_sink`，Console API 客户端直接读 kernel 状态。
 
-`console_kernel` 只依赖 `output_sink`，不 include `libcorepty` /
-`terminal_writer` / `render_state`。
+`console_kernel` 只依赖模板参数，不 include `libcorepty` /
+`terminal_writer` / `render_state`，也没有虚函数/`std::function`/类型擦除。
 
 ### 5.3 raw write
 
@@ -252,10 +261,13 @@ struct window_control {
     HWND parent;
 };
 
-class window_control_sink {
-public:
-    virtual void post(window_control) = 0;
+template <typename Control>
+concept window_control_sink = requires(Control& control, window_control value) {
+    control.post(value);
 };
+
+// 具体类型：real_window_control / pseudo_window_control
+// app 在编译期选择，不通过基类指针。
 ```
 
 - pty signal source 解析 show/hide/set_parent；
