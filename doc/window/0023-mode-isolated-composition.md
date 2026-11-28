@@ -184,6 +184,7 @@ class window_source_base : public input_source {
 - 两者共用 `WndProc` 到 `source_event` 的转换；
 - real 额外接 TSF/IME/UIA；
 - pseudo 只发 resize/visibility/close；
+- 低频控制事件用单槽 rendezvous，不用 64 项队列；
 - 关闭语义相同。
 
 ### 4.3 conpty 输入源
@@ -260,7 +261,7 @@ WaitForMultipleObjects(4, waits, FALSE, INFINITE);
 | source | 容量 | 满时 |
 |---|---:|---|
 | real window input | 4096 | 暂停取输入消息，控制消息继续 |
-| pseudo window events | 64 | latest/等待 |
+| pseudo window events | 1（低频控制事件） | 不读下一条，等待 space |
 | pty input | 4096 | 停止读 pipe |
 | pty signal | 1（精确 10B 消息） | 不读下一条，等待 space |
 | server requests | 连接数 | 停止读 ConDrv |
