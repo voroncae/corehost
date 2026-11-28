@@ -99,7 +99,7 @@ review 目标：修复根因，不降低性能。
   - 根因：所有 cluster 都走 color atlas；monochrome cluster 被 color atlas 错位。
   - 修复：color atlas 只保留包含 color glyph 的文本；monochrome cluster 不再分配/绘制 color atlas，回退普通 glyph atlas。
   - 证据：`C:\1\wt_combining_fixed.png`。
-- [ ] B9 宽字符覆盖与尾部清理
+- [x] B9 宽字符覆盖与尾部清理
 - [x] B10 DEC line drawing / charset
   - `ESC(0 lqk ESC(B` 显示为线框并恢复。
 - [x] B11 tab、backspace、CR/LF
@@ -524,3 +524,8 @@ C8-LINE3`；
 - 先写 `B9-水水水-TAIL`，再 `\rXY`，截图 `C:\1\b9_tail2.png` 为 `XY-水水水-TAIL`；
 - 这是覆盖前两个 cell，剩余字符保留属于正确行为，不是尾部清理失败；
 - B9 仍需专门测试宽字符被窄字符覆盖后的 orphan 清理，暂不标记 `[x]`。
+### 2026-11-29 B9 通过
+
+- 先写 `水水水`，再 `\rX` 覆盖第一个宽字符；
+- 截图 `C:\1\b9_orphan.png` 显示 `X 水水`，第一个宽字符的尾部被清空，剩余两个 expected；
+- B9 标记 `[x]`。
