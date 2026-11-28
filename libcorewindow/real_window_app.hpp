@@ -483,6 +483,10 @@ class real_window_app final
             }
             return false;
         }
+        if (event.wheel_delta != 0)
+        {
+            return false;
+        }
 
         const auto scale = static_cast<float>(::GetDpiForWindow(window_.handle())) / 96.0f;
         const auto width = static_cast<float>(client.right - client.left);
