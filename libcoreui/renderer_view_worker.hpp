@@ -3,6 +3,7 @@
 #include "cell_atlas.hpp"
 #include "utility/log.hpp"
 #include "color_cell_atlas.hpp"
+#include "config.hpp"
 #include "renderer_view.hpp"
 #include "renderer_view_source.hpp"
 #include "console_config.hpp"
