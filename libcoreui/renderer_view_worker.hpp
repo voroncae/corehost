@@ -1091,8 +1091,7 @@ class renderer_view_worker final
             if (view_provider_ != nullptr && view_provider_(view_provider_context_, next))
             {
                 view_ = std::move(next);
-                columns = 0;
-                rows = 0;
+                view_rows_dirty_ = true;
                 history_size_ = view_.history_size();
                 cursor_dirty = true;
                 first_frame = true;
@@ -1101,8 +1100,7 @@ class renderer_view_worker final
             if (source_.try_pop(next))
             {
                 view_ = std::move(next);
-                columns = 0;
-                rows = 0;
+                view_rows_dirty_ = true;
                 history_size_ = view_.history_size();
                 cursor_dirty = true;
                 first_frame = true;
@@ -1296,7 +1294,7 @@ class renderer_view_worker final
                         scroll_at_bottom_ = pixels <= 0.5;
                     }
                 }
-                scroll_changed = resized || std::abs(pixels - scroll_pixels_) > 0.01 ||
+                scroll_changed = resized || view_rows_dirty_ || std::abs(pixels - scroll_pixels_) > 0.01 ||
                                  history != history_size_;
                 if (scroll_changed)
                 {
@@ -1308,6 +1306,7 @@ class renderer_view_worker final
                     scroll_pixels_ = pixels;
                     current_scroll_row_.store(whole, std::memory_order_relaxed);
                     scroll_fraction_ = extra ? 1.0 - fraction_pixels / row_height_px : 0.0;
+                    view_rows_dirty_ = false;
                     history_size_ = history;
                     display_rows_ = scroll_rows_.size();
                     changed = true;
@@ -1633,6 +1632,7 @@ class renderer_view_worker final
     std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
     double view_scroll_pixels_{};
     std::atomic<std::size_t> current_scroll_row_{};
+    bool view_rows_dirty_{};
     bool scroll_at_top_{};
     bool scroll_at_bottom_{true};
 };

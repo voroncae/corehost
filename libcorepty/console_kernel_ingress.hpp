@@ -25,7 +25,7 @@ class console_kernel_ingress final
     explicit console_kernel_ingress(console_kernel &kernel) noexcept : kernel_{kernel}, parser_{raw_}
     {
         kernel_.state().measurement = screen::text_measurement::graphemes;
-        kernel_.state().ambiguous_is_wide = true;
+        kernel_.state().ambiguous_is_wide = false;
         kernel_.api().set_text_writer(&console_kernel_ingress::write_text_callback, this);
     }
 

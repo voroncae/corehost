@@ -422,10 +422,106 @@ class real_window_app final
         return false;
     }
 
+    [[nodiscard]] bool vt_mouse_active() const noexcept
+    {
+        return (kernel_.state().input_mode & 0x0200) != 0 && kernel_.state().mouse_tracking() &&
+               kernel_.state().private_modes.test(1006);
+    }
+
+    void push_vt_mouse(int x, int y, std::uint32_t buttons, bool moved, bool wheel_event, int wheel_delta)
+    {
+        int code = 3;
+        bool release = false;
+        if (wheel_event)
+        {
+            code = wheel_delta > 0 ? 64 : 65;
+        }
+        else if (moved)
+        {
+            code = 32;
+            if ((buttons & 0x0001u) != 0)
+                code += 0;
+            else if ((buttons & 0x0004u) != 0)
+                code += 1;
+            else if ((buttons & 0x0002u) != 0)
+                code += 2;
+            else
+                code += 3;
+        }
+        else if ((buttons & 0x0001u) != 0)
+        {
+            code = 0;
+        }
+        else if ((buttons & 0x0004u) != 0)
+        {
+            code = 1;
+        }
+        else if ((buttons & 0x0002u) != 0)
+        {
+            code = 2;
+        }
+        else
+        {
+            release = true;
+        }
+        if ((::GetKeyState(VK_SHIFT) & 0x8000) != 0)
+            code += 4;
+        if ((::GetKeyState(VK_MENU) & 0x8000) != 0)
+            code += 8;
+        if ((::GetKeyState(VK_CONTROL) & 0x8000) != 0)
+            code += 16;
+
+        std::u16string sequence;
+        sequence.push_back(u'\x1b');
+        sequence.push_back(u'[');
+        sequence.push_back(u'<');
+        for (const auto ch : std::to_string(code))
+            sequence.push_back(static_cast<char16_t>(ch));
+        sequence.push_back(u';');
+        for (const auto ch : std::to_string(x + 1))
+            sequence.push_back(static_cast<char16_t>(ch));
+        sequence.push_back(u';');
+        for (const auto ch : std::to_string(y + 1))
+            sequence.push_back(static_cast<char16_t>(ch));
+        sequence.push_back(release ? u'm' : u'M');
+        kernel_.input().push(consoleinput::input_event{
+            .type = consoleinput::input_event_type::text,
+            .text = [&sequence] {
+                vtparser::raw_u16string text;
+                text.assign(sequence.begin(), sequence.end());
+                return text;
+            }(),
+        });
+        input_event_.set();
+    }
+
     void forward_mouse(const window_input_event &event)
     {
+        if (!event.moved)
+        {
+            LOG2("mouse button=%d down=%d x=%d y=%d mode=%x tracking=%d alt=%d",
+                 static_cast<int>(event.button), event.button_down ? 1 : 0, event.mouse_x, event.mouse_y,
+                 kernel_.state().input_mode, kernel_.state().mouse_tracking() ? 1 : 0,
+                 kernel_.screen().alternate_active() ? 1 : 0);
+        }
         if (event.wheel_delta != 0)
         {
+            if (kernel_.screen().alternate_active() && vt_mouse_active())
+            {
+                RECT client{};
+                if (::GetClientRect(window_.handle(), &client) == TRUE && client.right > 0 && client.bottom > 0)
+                {
+                    const auto columns = kernel_.screen().width();
+                    const auto rows = kernel_.screen().height();
+                    const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns /
+                                                                    static_cast<std::size_t>(client.right));
+                    const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows /
+                                                                static_cast<std::size_t>(client.bottom));
+                    push_vt_mouse(static_cast<int>(cell_x), static_cast<int>(cell_y), 0, false, true,
+                                  event.wheel_delta);
+                    return;
+                }
+            }
             LOG2("wheel delta=%d alternate=%d", event.wheel_delta, kernel_.screen().alternate_active() ? 1 : 0);
             if (!kernel_.screen().alternate_active())
             {
@@ -444,7 +540,8 @@ class real_window_app final
             input_event_.set();
             return;
         }
-        if ((kernel_.state().input_mode & 0x0010) == 0)
+        if ((kernel_.state().input_mode & 0x0010) == 0 &&
+            !kernel_.state().mouse_tracking())
         {
             return;
         }
@@ -481,6 +578,12 @@ class real_window_app final
                 buttons = 0x0004;
                 break;
             }
+        }
+
+        if (vt_mouse_active())
+        {
+            push_vt_mouse(static_cast<int>(cell_x), static_cast<int>(cell_y), buttons, event.moved, false, 0);
+            return;
         }
 
         kernel_.input().push(consoleinput::input_event{
