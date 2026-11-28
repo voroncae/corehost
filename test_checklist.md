@@ -135,7 +135,7 @@ review 目标：修复根因，不降低性能。
   - 默认 clipboard read/write 已改为 allow。
 - [x] C2 方向键/Home/End/Insert/Delete/PgUp/PgDn
   - 通过 `ReadConsoleInputW` 收到 VK 0x25-0x28、0x24、0x23、0x2D、0x2E、0x21、0x22。
-- [ ] C3 Ctrl/Alt/Shift 组合
+- [x] C3 Ctrl/Alt/Shift 组合
   - Shift+Tab control state=0x10；Ctrl+Z control=0x8。
 - [x] C4 F1–F12（测试 F1）
   - F1 VK=0x70 收到。
@@ -393,3 +393,13 @@ C8-LINE3`；
   - Ctrl+Z 的 Z 记录 STATE=0x08
 - C2、C4、C5 标记 `[x]`；
 - C3 Ctrl/Shift 已验证；Alt 组合仍未验证，保持 `[ ]`。
+### 2026-11-29 C3 通过
+
+- 修复源窗口只处理 `WM_KEYDOWN`，Alt 组合走 `WM_SYSKEYDOWN` 被丢弃；
+- 现在 `WM_SYSKEYDOWN` 与 `WM_KEYDOWN` 共用路径；
+- native probe 记录：
+  - `VK=12 STATE=00000002`（Alt）
+  - `VK=41 STATE=00000002`（Alt+A）
+  - Ctrl+Z：`VK=5a STATE=00000008`
+  - Shift+Tab：`VK=09 STATE=00000010`
+- C3 标记 `[x]`。

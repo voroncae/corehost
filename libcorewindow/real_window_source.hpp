@@ -330,7 +330,8 @@ class real_window_source final
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
-        case WM_KEYDOWN: {
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN: {
             window_input_event event;
             event.type = window_input_event::kind::key;
             event.character = static_cast<char16_t>(wparam);
