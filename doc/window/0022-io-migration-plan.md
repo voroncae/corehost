@@ -24,11 +24,11 @@
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
 | 16 | window_renderer_snapshot | 已完成：window_host 使用具体 view worker | `e79347e` | 全量 46/46，`Window.RendererView*`、kernel/real smoke |
-| 17 | real_window_app | 进行中：真实窗口+HWND/server/kernel/renderer 组合 smoke 已通过；生产替换/TSF/clipboard 未完成 | `34631c1` | 全量 48/48，`Window.RealWindowApp` |
+| 17 | real_window_app | 已完成：生产 window_entry 已切换到新 app | `e1ae063` | 全量 48/48；`Window.RealWindowApp`、`Window.RealWindowMouse`；UIA 暂缓 |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–16。模块 17 real_window_app 进行中：真实组合 smoke 已通过；生产替换/TSF/clipboard 未完成。
+当前已完成模块 1–17。模块 18 window_uia 未开始；`Window.UIA` 暂时 disabled 到模块 18。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
