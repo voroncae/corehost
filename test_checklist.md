@@ -80,29 +80,29 @@ review 目标：修复根因，不降低性能。
 
 ## B. VT 序列与渲染
 
-- [ ] B1 SGR 16 色前景/背景
+- [x] B1 SGR 16 色前景/背景
   - 红、亮蓝、绿背景已截图通过。
-- [ ] B2 SGR 256 色
+- [x] B2 SGR 256 色
   - 256-RED / 256-GREEN 已截图通过。
-- [ ] B3 SGR RGB 真彩色
+- [x] B3 SGR RGB 真彩色
   - RGB-ORANGE / RGB-BLUE-BG 已截图通过。
-- [ ] B4 粗体/斜体/下划线/反显/删除线
+- [x] B4 粗体/斜体/下划线/反显/删除线
   - 五种样式已截图通过。
-- [ ] B5 SGR reset
+- [x] B5 SGR reset
   - SGR-RESET-OK 后颜色恢复。
-- [ ] B6 CJK 宽字符
+- [x] B6 CJK 宽字符
   - `CJK-中文-测试-END` 截图通过。
 - [-] B7 emoji / surrogate pair
   - PowerShell 不保证代理对；按用户决定暂不测非 BMP。
-- [ ] B8 combining mark / grapheme cluster
+- [x] B8 combining mark / grapheme cluster
   - `e` + U+0301 通过 Direct `WriteConsoleW` 复现并修复。
   - 根因：所有 cluster 都走 color atlas；monochrome cluster 被 color atlas 错位。
   - 修复：color atlas 只保留包含 color glyph 的文本；monochrome cluster 不再分配/绘制 color atlas，回退普通 glyph atlas。
   - 证据：`C:\1\wt_combining_fixed.png`。
 - [ ] B9 宽字符覆盖与尾部清理
-- [ ] B10 DEC line drawing / charset
+- [x] B10 DEC line drawing / charset
   - `ESC(0 lqk ESC(B` 显示为线框并恢复。
-- [ ] B11 tab、backspace、CR/LF
+- [x] B11 tab、backspace、CR/LF
   - TAB 到 8 列制表位；BS 后 Y 覆盖 X；CR 后 BBB 覆盖行首；LF 到下一行。
 - [ ] B12 CUP/CUU/CUD/CUF/CUB/CHA/VPA
   - CUP/CUU/CUD/CUF/CUB 已做同一窗口截图，未逐项断言坐标。
@@ -279,3 +279,8 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - A7：默认工作目录 `C:\Users\xyx`；
 - G1：`Window.UIA` 自动通过，外部 UIA 文本包含 `UIA-HELLO`。
 - 其余视觉/交互/第三方程序项仍为 `[ ]` 或 `[-]`，未标记通过。
+### B 组重新截图
+
+- 2026-11-28 `C:\1\checklist_b.png`：
+  - B1 16 色、B2 256 色、B3 RGB、B4 粗体/斜体/下划线/反显/删除线、B5 reset、B6 CJK、B8 combining、B10 line drawing、B11 tab/backspace/CR 均重新可见；
+  - B9/B12-B18 未在本次截图完整覆盖，仍为 `[ ]` 或 `[-]`。
