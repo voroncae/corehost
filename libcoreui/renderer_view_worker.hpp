@@ -74,14 +74,12 @@ class renderer_view_worker final
 
     void scroll_by_rows(double rows) noexcept
     {
-        LOG2("scroll_by_rows pending=%.2f", rows);
         pending_scroll_rows_.fetch_add(rows, std::memory_order_relaxed);
         (void)::SetEvent(wake_event_.get());
     }
 
     void set_scroll_row(std::size_t history_row) noexcept
     {
-        LOG2("set_scroll_row row=%zu", history_row);
         pending_scroll_row_.store(history_row, std::memory_order_relaxed);
         (void)::SetEvent(wake_event_.get());
     }
@@ -119,6 +117,11 @@ class renderer_view_worker final
     [[nodiscard]] win32::handle_view grid_event() const noexcept
     {
         return grid_event_.view();
+    }
+
+    [[nodiscard]] std::size_t scroll_row() const noexcept
+    {
+        return current_scroll_row_.load(std::memory_order_relaxed);
     }
 
     void submit(renderer_view &&view)
@@ -1226,6 +1229,7 @@ class renderer_view_worker final
                     const bool extra = fraction_pixels > 0.01;
                     view_.copy_scrolled_rows(whole + (extra ? 1U : 0U), scroll_rows_, styles_, extra ? 1U : 0U);
                     scroll_pixels_ = pixels;
+                    current_scroll_row_.store(whole, std::memory_order_relaxed);
                     scroll_fraction_ = extra ? 1.0 - fraction_pixels / row_height_px : 0.0;
                     history_size_ = history;
                     display_rows_ = scroll_rows_.size();
@@ -1388,7 +1392,7 @@ class renderer_view_worker final
                 if (changed || cursor_changed || selection_changed || hover_changed || scrollbar_animating ||
                     focus_changed || blink_changed || text_blink_changed || redraw_requested || dpi_changed)
                 {
-                    if (scroll_changed)
+                    if (scroll_changed || scroll_pixels_ > 0.0)
                     {
                         apply_scrolled_rows();
                     }
@@ -1548,6 +1552,7 @@ class renderer_view_worker final
     std::atomic<double> pending_scroll_rows_{};
     std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
     double view_scroll_pixels_{};
+    std::atomic<std::size_t> current_scroll_row_{};
     bool scroll_at_top_{};
     bool scroll_at_bottom_{true};
 };

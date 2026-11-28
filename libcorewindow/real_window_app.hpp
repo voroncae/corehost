@@ -467,6 +467,8 @@ class real_window_app final
         if (!dragging_scrollbar_ && !event.moved && event.button_down && over)
         {
             dragging_scrollbar_ = true;
+            drag_start_y_ = event.mouse_y;
+            drag_start_row_ = renderer_.scroll_row();
         }
         else if (dragging_scrollbar_ && !event.button_down && !event.moved)
         {
@@ -477,10 +479,15 @@ class real_window_app final
         {
             return false;
         }
-        const auto y = std::clamp<int>(event.mouse_y, 0, client.bottom - 1);
-        const auto fraction = client.bottom > 1 ? static_cast<double>(y) / static_cast<double>(client.bottom - 1) : 0.0;
+        if (!event.moved)
+        {
+            return true;
+        }
         const auto history = kernel_.screen().history_size();
-        const auto row = static_cast<std::size_t>(std::llround((1.0 - fraction) * static_cast<double>(history)));
+        const auto travel = std::max<int>(1, client.bottom - 48);
+        const auto delta_rows = static_cast<double>(drag_start_y_ - event.mouse_y) *
+                                static_cast<double>(history) / static_cast<double>(travel);
+        const auto row = static_cast<std::size_t>(std::llround(static_cast<double>(drag_start_row_) + delta_rows));
         renderer_.set_scroll_row(std::min(row, history));
         return true;
     }
@@ -700,6 +707,8 @@ class real_window_app final
     bool focused_{true};
     bool scrollbar_hovered_{};
     bool dragging_scrollbar_{};
+    int drag_start_y_{};
+    std::size_t drag_start_row_{};
     win32::event input_space_{win32::create_tag, true, false};
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};

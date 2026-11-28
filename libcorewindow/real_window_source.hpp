@@ -122,7 +122,9 @@ class real_window_source final
     {
         if (hwnd_ != nullptr)
         {
-            (void)::ShowWindow(hwnd_, SW_SHOW);
+            (void)::ShowWindow(hwnd_, SW_SHOWNORMAL);
+            (void)::SetForegroundWindow(hwnd_);
+            (void)::SetFocus(hwnd_);
         }
     }
 
