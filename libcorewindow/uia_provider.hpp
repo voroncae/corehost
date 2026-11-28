@@ -3,7 +3,7 @@
 #include <Windows.h>
 #include <combaseapi.h>
 
-#include "console.hpp"
+#include "renderer_view.hpp"
 #include "utility/log.hpp"
 #include "win32/srwlock.hpp"
 
@@ -96,8 +96,8 @@ class uia_provider : public winrt::implements<uia_provider,
                                                     IUiaEvents>
 {
   public:
-    uia_provider(HWND window, console &console, win32::srwlock &console_mutex) noexcept
-        : window_{window}, console_{console}, console_mutex_{console_mutex}
+    uia_provider(HWND window, renderer_view &document, win32::srwlock &document_mutex) noexcept
+        : window_{window}, document_{document}, document_mutex_{document_mutex}
     {
     }
 
@@ -159,8 +159,8 @@ class uia_provider : public winrt::implements<uia_provider,
 
   private:
     HWND window_{};
-    console &console_;
-    win32::srwlock &console_mutex_;
+    renderer_view &document_;
+    win32::srwlock &document_mutex_;
 };
 
 inline HRESULT uia_text_range::Clone(ITextRangeProvider **result)
@@ -729,21 +729,21 @@ inline HRESULT uia_provider::Scroll(ScrollAmount horizontal, ScrollAmount vertic
     {
         return S_FALSE;
     }
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    const auto page = static_cast<double>(console_.buffer().height());
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    const auto page = static_cast<double>(document_.buffer().height());
     switch (vertical)
     {
     case ScrollAmount_LargeDecrement:
-        console_.scroll_by(page);
+        document_.scroll_by(page);
         break;
     case ScrollAmount_SmallDecrement:
-        console_.scroll_by(1.0);
+        document_.scroll_by(1.0);
         break;
     case ScrollAmount_LargeIncrement:
-        console_.scroll_by(-page);
+        document_.scroll_by(-page);
         break;
     case ScrollAmount_SmallIncrement:
-        console_.scroll_by(-1.0);
+        document_.scroll_by(-1.0);
         break;
     default:
         break;
@@ -757,16 +757,16 @@ inline HRESULT uia_provider::SetScrollPercent(double horizontal_percent, double 
     {
         return S_FALSE;
     }
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    const auto history = console_.history_size();
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    const auto history = document_.history_size();
     if (history == 0)
     {
         return S_OK;
     }
     const auto percent = std::clamp(vertical_percent, 0.0, 100.0);
-    const auto max_pixels = static_cast<double>(history) * static_cast<double>(console_.cell_height());
+    const auto max_pixels = static_cast<double>(history) * static_cast<double>(document_.cell_height());
     const auto target = max_pixels * (1.0 - percent / 100.0);
-    console_.scroll_by_pixels(target - console_.scroll_pixels());
+    document_.scroll_by_pixels(target - document_.scroll_pixels());
     return S_OK;
 }
 
@@ -786,10 +786,10 @@ inline HRESULT uia_provider::get_VerticalScrollPercent(double *percent)
     {
         return E_POINTER;
     }
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    const auto history = console_.history_size();
-    const auto max_pixels = static_cast<double>(history) * static_cast<double>(console_.cell_height());
-    *percent = max_pixels <= 0.0 ? 100.0 : 100.0 * (1.0 - console_.scroll_pixels() / max_pixels);
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    const auto history = document_.history_size();
+    const auto max_pixels = static_cast<double>(history) * static_cast<double>(document_.cell_height());
+    *percent = max_pixels <= 0.0 ? 100.0 : 100.0 * (1.0 - document_.scroll_pixels() / max_pixels);
     return S_OK;
 }
 
@@ -809,9 +809,9 @@ inline HRESULT uia_provider::get_VerticalViewSize(double *size)
     {
         return E_POINTER;
     }
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    const auto total = console_.history_size() + console_.buffer().height();
-    *size = total == 0 ? 100.0 : 100.0 * static_cast<double>(console_.buffer().height()) /
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    const auto total = document_.history_size() + document_.buffer().height();
+    *size = total == 0 ? 100.0 : 100.0 * static_cast<double>(document_.buffer().height()) /
                                        static_cast<double>(total);
     return S_OK;
 }
@@ -832,8 +832,8 @@ inline HRESULT uia_provider::get_VerticallyScrollable(BOOL *scrollable)
     {
         return E_POINTER;
     }
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    *scrollable = console_.history_size() != 0 ? TRUE : FALSE;
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    *scrollable = document_.history_size() != 0 ? TRUE : FALSE;
     return S_OK;
 }
 
@@ -866,10 +866,10 @@ inline void uia_provider::notify_selection_changed()
 }
 inline uia_provider::text_snapshot uia_provider::snapshot()
 {
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
     text_snapshot result;
-    const auto rows = console_.history_size() + console_.buffer().height();
-    const auto width = console_.buffer().width();
+    const auto rows = document_.history_size() + document_.buffer().height();
+    const auto width = document_.buffer().width();
     result.row_offsets.reserve(rows);
     result.row_lengths.reserve(rows);
     for (std::size_t y = 0; y < rows; ++y)
@@ -878,7 +878,7 @@ inline uia_provider::text_snapshot uia_provider::snapshot()
         std::u16string line;
         for (std::size_t x = 0; x < width; ++x)
         {
-            const auto cell = console_.cell_at_virtual(y, x);
+            const auto cell = document_.cell_at_virtual(y, x);
             if (cell.is_continuation())
             {
                 continue;
@@ -888,7 +888,7 @@ inline uia_provider::text_snapshot uia_provider::snapshot()
                 line.push_back(u' ');
                 continue;
             }
-            const auto cluster = console_.cluster_at_virtual(y, cell);
+            const auto cluster = document_.cluster_at_virtual(y, cell);
             if (cluster.empty())
             {
                 line.push_back(cell.primary());
@@ -909,8 +909,8 @@ inline uia_provider::text_snapshot uia_provider::snapshot()
             result.text.append(u"\r\n");
         }
     }
-    LOG2("uia snapshot history=%zu height=%zu width=%zu text=%zu sample=%04x", console_.history_size(),
-         console_.buffer().height(), width, result.text.size(), console_.buffer().at(0, 0).primary());
+    LOG2("uia snapshot history=%zu height=%zu width=%zu text=%zu sample=%04x", document_.history_size(),
+         document_.buffer().height(), width, result.text.size(), document_.buffer().at(0, 0).primary());
     while (result.row_offsets.size() > 1 && result.row_lengths.back() == 0)
     {
         result.row_offsets.pop_back();
@@ -936,8 +936,8 @@ inline std::size_t uia_provider::character_offset(std::size_t row, std::size_t c
 
 inline std::pair<std::size_t, std::size_t> uia_provider::selection_offsets(text_snapshot &snapshot)
 {
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    const auto selection = console_.selection();
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    const auto selection = document_.selection();
     if (selection.active)
     {
         auto start = character_offset(selection.anchor_y, selection.anchor_x, snapshot);
@@ -948,8 +948,8 @@ inline std::pair<std::size_t, std::size_t> uia_provider::selection_offsets(text_
         }
         return {start, end};
     }
-    const auto cursor = console_.state().cursor();
-    const auto offset = character_offset(console_.history_size() + cursor.y, cursor.x, snapshot);
+    const auto cursor = document_.state().cursor();
+    const auto offset = character_offset(document_.history_size() + cursor.y, cursor.x, snapshot);
     return {offset, offset};
 }
 
@@ -973,8 +973,8 @@ inline void uia_provider::select_offsets(std::size_t start, std::size_t end)
     };
     const auto [anchor_y, anchor_x] = locate(start);
     const auto [caret_y, caret_x] = locate(end);
-    std::unique_lock<win32::srwlock> lock{console_mutex_};
-    console_.set_selection(anchor_x, anchor_y, caret_x, caret_y);
+    std::unique_lock<win32::srwlock> lock{document_mutex_};
+    document_.set_selection(anchor_x, anchor_y, caret_x, caret_y);
 }
 
 } // namespace corehost::window

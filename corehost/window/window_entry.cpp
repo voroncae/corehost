@@ -29,8 +29,9 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
                                                  static_cast<short>(initial_columns),
                                                  static_cast<short>(initial_rows), config,
                                                  transport_stop.view()};
+    app.start();
     window_client_process client{server.view(), title, client_command_line, config};
-    app.run();
+    app.wait();
 
     coreio::ctrl_delivery delivery;
     delivery.deliver(client.process_id(), CTRL_CLOSE_EVENT);

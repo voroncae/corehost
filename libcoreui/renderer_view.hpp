@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
+#include <span>\n#include <string>
 #include <utility>
 #include <vector>
 
@@ -137,6 +137,34 @@ class renderer_view final
         cell_height_ = height;
     }
 
+    void scroll_by(double lines) noexcept
+    {
+        scroll_by_pixels(lines * static_cast<double>(cell_height_));
+    }
+
+    void set_selection(std::size_t anchor_x, std::size_t anchor_y, std::size_t caret_x, std::size_t caret_y)
+    {
+        state_.set_selection(anchor_x, anchor_y, caret_x, caret_y);
+    }
+
+    [[nodiscard]] screen::cell cell_at_virtual(std::size_t y, std::size_t x) const
+    {
+        if (y < screen_->history_size())
+        {
+            const auto line = screen_->history_line(y);
+            return x < line.size() ? line[x] : screen::cell::blank(screen::default_cell_style);
+        }
+        return screen_->at(x, y - screen_->history_size());
+    }
+
+    [[nodiscard]] std::span<const char16_t> cluster_at_virtual(std::size_t y, const screen::cell &value) const
+    {
+        if (y < screen_->history_size())
+        {
+            return screen_->history_cluster_of(y, value);
+        }
+        return screen_->cluster_of(y - screen_->history_size(), value);
+    }
     void scroll_by_pixels(double pixels) noexcept
     {
         const auto max = static_cast<double>(history_size()) * scroll_row_height_;
@@ -217,6 +245,12 @@ class renderer_view final
                 (void)view.buffer().write_cluster(x, y, cluster, value.style(), static_cast<screen::cell_width>(value.width()),
                                                   value.hyperlink(), value.flags());
             }
+            else if (!value.is_blank())
+            {
+                (void)view.buffer().write_scalar(x, y, value.primary(), value.style(),
+                                                 static_cast<screen::cell_width>(value.width()), value.hyperlink(),
+                                                 value.flags());
+            }
         }
     }
 
@@ -272,6 +306,12 @@ class renderer_view final
                 (void)view.buffer().write_cluster(x, y, cluster, value.style(),
                                                   static_cast<screen::cell_width>(value.width()), value.hyperlink(),
                                                   value.flags());
+            }
+            else if (!value.is_blank())
+            {
+                (void)view.buffer().write_scalar(x, y, value.primary(), value.style(),
+                                                 static_cast<screen::cell_width>(value.width()), value.hyperlink(),
+                                                 value.flags());
             }
         }
     }

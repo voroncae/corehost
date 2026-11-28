@@ -9,6 +9,8 @@
 #include "win32/thread.hpp"
 
 #include <Windows.h>
+#include <UIAutomationCore.h>
+#include <UIAutomationCoreApi.h>
 
 #include <cstdint>
 #include <memory>
@@ -93,6 +95,19 @@ class real_window_source final
     [[nodiscard]] bool try_pop(window_input_event &event)
     {
         return mailbox_.try_pop(event);
+    }
+
+    void show() noexcept
+    {
+        if (hwnd_ != nullptr)
+        {
+            (void)::ShowWindow(hwnd_, SW_SHOW);
+        }
+    }
+
+    void set_uia_root(IRawElementProviderSimple *root) noexcept
+    {
+        uia_root_ = root;
     }
 
     void set_caret_rect(RECT caret) noexcept
@@ -342,6 +357,12 @@ class real_window_source final
             ::DestroyWindow(hwnd);
             return 0;
         }
+        case WM_GETOBJECT:
+            if (self->uia_root_ != nullptr && static_cast<LONG>(lparam) == UiaRootObjectId)
+            {
+                return ::UiaReturnRawElementProvider(hwnd, wparam, lparam, self->uia_root_);
+            }
+            break;
         case WM_DESTROY:
             ::PostQuitMessage(0);
             return 0;
@@ -352,6 +373,7 @@ class real_window_source final
 
     static constexpr const wchar_t *class_name_ = L"CorehostRealWindowSource";
 
+    IRawElementProviderSimple *uia_root_{};
     short width_{};
     short height_{};
     bool enable_tsf_{};

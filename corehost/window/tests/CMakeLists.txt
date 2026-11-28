@@ -110,3 +110,15 @@ add_executable(test_real_window_mouse
 target_link_libraries(test_real_window_mouse PRIVATE libcorewindow)
 add_test(NAME Window.RealWindowMouse COMMAND test_real_window_mouse)
 set_tests_properties(Window.RealWindowMouse PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_uia_provider_compile
+    test_uia_provider_compile.cpp
+)
+target_link_libraries(test_uia_provider_compile PRIVATE libcorewindow libcoreui)
+add_test(NAME Window.UIAProviderCompile COMMAND test_uia_provider_compile)
+set_tests_properties(Window.UIAProviderCompile PROPERTIES LABELS "window;uia" TIMEOUT 30)
+add_executable(test_uia_provider_text
+    test_uia_provider_text.cpp
+)
+target_link_libraries(test_uia_provider_text PRIVATE libcorewindow libcoreui)
+add_test(NAME Window.UIAProviderText COMMAND test_uia_provider_text)
+set_tests_properties(Window.UIAProviderText PROPERTIES LABELS "window;uia" TIMEOUT 30)

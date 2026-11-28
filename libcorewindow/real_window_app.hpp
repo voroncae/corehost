@@ -11,6 +11,7 @@
 #include "real_window_source.hpp"
 #include "renderer_view_worker.hpp"
 #include "window_clipboard.hpp"
+#include "uia_provider.hpp"
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
@@ -79,19 +80,27 @@ class real_window_app final
         }
     }
 
-    void run()
+    void start()
     {
-        
+
         window_.start();
-        
+        if (config_.accessibility.uia_enable)
+        {
+            auto provider = winrt::make<uia_provider>(window_.handle(), uia_view_, uia_mutex_);
+            uia_provider_ = provider.as<IRawElementProviderSimple>();
+            uia_events_ = provider.as<IUiaEvents>();
+            window_.set_uia_root(uia_provider_.get());
+        }
+
+        window_.show();
         kernel_.api().set_window_handle(reinterpret_cast<std::uintptr_t>(window_.handle()));
         submit_view();
         renderer_.start(window_.handle());
-        
         server_.start();
-        
+    }
 
-        const HANDLE waits[] = {
+    void wait()
+    {        const HANDLE waits[] = {
             quit_.get(),
             server_.ready_event().get(),
             server_.stopped_event().get(),
@@ -140,6 +149,12 @@ class real_window_app final
         }
 
         stop_components();
+    }
+
+    void run()
+    {
+        start();
+        wait();
     }
 
   private:
@@ -270,6 +285,17 @@ class real_window_app final
     {
         renderer_.submit(capture_renderer_view(kernel_, composition_, focused_));
 
+        if (uia_provider_)
+        {
+            auto document = capture_renderer_view(kernel_, composition_, focused_);
+            std::unique_lock<win32::srwlock> lock{uia_mutex_};
+            uia_view_ = std::move(document);
+            if (uia_events_)
+            {
+                (void)uia_events_->NotifyTextChanged();
+            }
+        }
+
         RECT client{};
         if (::GetClientRect(window_.handle(), &client) == TRUE && kernel_.screen().width() > 0 &&
             kernel_.screen().height() > 0)
@@ -316,6 +342,10 @@ class real_window_app final
     win32::handle_view transport_stop_;
     real_window_source window_;
     corehost_config config_;
+    renderer_view uia_view_{1, 1};
+    win32::srwlock uia_mutex_;
+    winrt::com_ptr<IRawElementProviderSimple> uia_provider_;
+    winrt::com_ptr<IUiaEvents> uia_events_;
     window_clipboard clipboard_;
     std::size_t selection_anchor_x_{};
     std::size_t selection_anchor_y_{};
