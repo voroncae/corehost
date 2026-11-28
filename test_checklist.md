@@ -369,3 +369,10 @@ C8-LINE3`；
 - Ctrl+V 后截图 `C:\1\c8_multiline_paste.png`；
 - 三行均进入 cmd：LINE1 被当作命令执行，LINE2/LINE3 随后出现在下一提示；
 - 说明多行粘贴、CR/LF 处理正常。
+### 2026-11-29 B16-B18 原生 VT 测试
+
+- 客户端 `C:\1\vtclient2.exe`，截图 `C:\1\b16_18.png`；
+- B16：`B16-MAIN-BEFORE`、`B16-ALT-CONTENT`、`B16-MAIN-AFTER` 同时出现在主屏，alternate screen 未按预期隔离；
+- B17：窗口标题仍为 `corehost`，OSC 0 未生效；
+- B18：hyperlink 文本可见，但未验证点击；
+- B16/B17/B18 均未标记 `[x]`，下一步对照 `92527dd` 旧实现的 alternate/title 处理。
