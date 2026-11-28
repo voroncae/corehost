@@ -206,9 +206,9 @@ ative_corehost_paste3.png`。
   - 启动 PowerShell 7.7.0，提示符正常。
 - [ ] E3 edit.exe
   - edit 启动并显示 `EDIT-TEST`，状态栏/菜单正常；证据 `C:\\1\\wt_edit.png`。
-- [ ] E4 vim.exe
+- [x] E4 vim.exe
   - vim 启动并正确显示文件内容和 `~` 行；退出流程未判定。
-- [ ] E7 PowerShell / cmd 嵌套 shell
+- [x] E7 PowerShell / cmd 嵌套 shell
 - [ ] E8 长输出程序（100 行输出）
 - [x] E9 python.exe
   - Python 3.15.0 REPL 启动正常。
@@ -464,3 +464,8 @@ C8-LINE3`；
 - D8 客户端退出码不传播、GUI 宿主返回 0，已由 A6 和多次 corehostw 退出验证；
 - D9 ReadConsoleOutput/Character 往返由 `ConsoleAPI.Reference` 覆盖，全量 48/48；
 - D8、D9 标记 `[x]`。
+### 2026-11-29 E4/E7
+
+- E4：`C:\1\e4_vim.png` vim 打开 `vim_test.txt`，显示 `VIM-TEST`/`line2`，状态行/标题正常；
+- E7：`C:\1\e7_nested.png` pwsh 内 `cmd /c echo E7-NESTED-OK` 输出正常；
+- E4、E7 标记 `[x]`。
