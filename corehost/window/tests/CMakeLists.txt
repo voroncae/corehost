@@ -42,3 +42,9 @@ add_executable(test_window_tsf_bridge
 target_link_libraries(test_window_tsf_bridge PRIVATE libcorewindow)
 add_test(NAME Window.TsfBridge COMMAND test_window_tsf_bridge)
 set_tests_properties(Window.TsfBridge PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_window_clipboard
+    test_window_clipboard.cpp
+)
+target_link_libraries(test_window_clipboard PRIVATE libcorewindow)
+add_test(NAME Window.Clipboard COMMAND test_window_clipboard)
+set_tests_properties(Window.Clipboard PROPERTIES LABELS "window" TIMEOUT 30)
