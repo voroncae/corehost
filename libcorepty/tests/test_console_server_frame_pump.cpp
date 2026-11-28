@@ -106,6 +106,30 @@ int main()
         return EXIT_FAILURE;
     }
 
+    win32::event done3{win32::create_tag, false, false};
+    corehost::coreio::io_msg cancel_message{};
+    cancel_message.descriptor.Function = CONSOLE_IO_USER_DEFINED;
+    cancel_message.descriptor.InputSize = sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_READCONSOLE_MSG);
+    cancel_message.descriptor.OutputSize =
+        sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_READCONSOLE_MSG) + sizeof(char16_t);
+    auto *cancel_header = reinterpret_cast<CONSOLE_MSG_HEADER *>(cancel_message.body);
+    cancel_header->ApiNumber = ConsolepReadConsole;
+    auto *cancel_request = reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(cancel_message.body + sizeof(CONSOLE_MSG_HEADER));
+    cancel_request->Unicode = TRUE;
+    frame cancel_pending{&cancel_message, done3.view()};
+    pump.handle(cancel_pending);
+    if (!pump.cancel_pending_api() ||
+        cancel_message.complete.IoStatus.Status != corehost::coreio::error::status_alerted)
+    {
+        std::fprintf(stderr, "console pending cancel failed\n");
+        return EXIT_FAILURE;
+    }
+    if (::WaitForSingleObject(done3.get(), 0) != WAIT_OBJECT_0)
+    {
+        std::fprintf(stderr, "cancel frame done was not signaled\n");
+        return EXIT_FAILURE;
+    }
+
     std::printf("console server frame pump test passed\n");
     return EXIT_SUCCESS;
 }

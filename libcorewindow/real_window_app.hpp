@@ -2,6 +2,8 @@
 
 #include "condrv_io.hpp"
 #include "condrv_server_source.hpp"
+#include "console_ctrl.hpp"
+#include "process_registry.hpp"
 #include "console_connection_ingress.hpp"
 #include "console_kernel.hpp"
 #include "console_kernel_ingress.hpp"
@@ -241,7 +243,16 @@ class real_window_app final
         case window_input_event::kind::key:
             if (event.control && (event.character == u'C' || event.character == u'c'))
             {
-                copy_selection();
+                const auto &selection = kernel_.state().selection();
+                if (selection.active &&
+                    (selection.anchor_x != selection.caret_x || selection.anchor_y != selection.caret_y))
+                {
+                    copy_selection();
+                }
+                else
+                {
+                    deliver_ctrl_event(CTRL_C_EVENT);
+                }
                 return false;
             }
             if (event.control && (event.character == u'V' || event.character == u'v'))
@@ -314,6 +325,16 @@ class real_window_app final
         if (selecting_)
         {
             kernel_.state().set_selection(selection_anchor_x_, selection_anchor_y_, cell_x, cell_y);
+        }
+    }
+
+    void deliver_ctrl_event(DWORD event) noexcept
+    {
+        (void)pump_.cancel_pending_api();
+        coreio::ctrl_delivery delivery;
+        for (const auto process : kernel_.processes().processes())
+        {
+            delivery.deliver(static_cast<DWORD>(static_cast<std::uint32_t>(process)), event, window_.handle());
         }
     }
 

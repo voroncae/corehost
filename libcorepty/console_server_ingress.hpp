@@ -60,6 +60,11 @@ class console_server_ingress final
         return kernel_.pending_api();
     }
 
+    [[nodiscard]] bool cancel_api(coreio::io_msg &message) noexcept
+    {
+        return kernel_.cancel_api(message);
+    }
+
   private:
     console_connection_ingress &connection_;
     console::console_kernel_ingress &kernel_;

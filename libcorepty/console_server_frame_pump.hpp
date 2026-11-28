@@ -66,6 +66,23 @@ class console_server_frame_pump final
         return pending_done_.valid();
     }
 
+    [[nodiscard]] bool cancel_pending_api()
+    {
+        if (!pending_done_.valid() || !pending_api_)
+        {
+            return false;
+        }
+        if (!ingress_.cancel_api(*pending_message_))
+        {
+            return false;
+        }
+        (void)::SetEvent(pending_done_.get());
+        pending_done_ = {};
+        pending_message_ = nullptr;
+        pending_api_ = false;
+        return true;
+    }
+
   private:
     console_server_ingress &ingress_;
     win32::handle_view pending_done_;
