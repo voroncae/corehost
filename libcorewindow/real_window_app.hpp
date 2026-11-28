@@ -474,6 +474,10 @@ class real_window_app final
             return false;
         }
         const auto history = kernel_.screen().history_size();
+        if (event.button == window_input_event::mouse_button::left && !event.moved && !event.button_down)
+        {
+            renderer_.set_scrollbar_arrow_pressed(-1);
+        }
         if (history == 0)
         {
             dragging_scrollbar_ = false;
@@ -520,11 +524,13 @@ class real_window_app final
             }
             if (hit == scrollbar::hit_target::arrow_up)
             {
+                renderer_.set_scrollbar_arrow_pressed(0);
                 renderer_.scroll_by_rows(1.0);
                 return true;
             }
             if (hit == scrollbar::hit_target::arrow_down)
             {
+                renderer_.set_scrollbar_arrow_pressed(1);
                 renderer_.scroll_by_rows(-1.0);
                 return true;
             }
@@ -580,6 +586,12 @@ class real_window_app final
         const auto rows = static_cast<double>(std::max<std::size_t>(renderer_.grid_rows(), 1));
         switch (event.character)
         {
+        case VK_UP:
+            renderer_.scroll_by_rows(1.0);
+            return true;
+        case VK_DOWN:
+            renderer_.scroll_by_rows(-1.0);
+            return true;
         case VK_PRIOR:
             renderer_.scroll_by_rows(rows);
             return true;

@@ -72,6 +72,12 @@ class renderer_view_worker final
         transparent_background_.store(transparent, std::memory_order_relaxed);
     }
 
+    void set_scrollbar_arrow_pressed(int arrow) noexcept
+    {
+        scrollbar_arrow_pressed_.store(arrow, std::memory_order_relaxed);
+        request_redraw();
+    }
+
     void scroll_by_wheel(int delta) noexcept
     {
         pending_wheel_delta_.fetch_add(delta, std::memory_order_relaxed);
@@ -917,14 +923,23 @@ class renderer_view_worker final
                         {
                             continue;
                         }
+                        const bool pressed = scrollbar_arrow_pressed_.load(std::memory_order_relaxed) == i;
+                        const auto pressed_scale = pressed ? 0.8f : 1.0f;
+                        const auto draw_width = arrow_width * pressed_scale;
+                        const auto draw_height = arrow_height * pressed_scale;
                         const auto u0 = static_cast<float>(region->x) * atlas_scale;
                         const auto v0 = static_cast<float>(region->y) * atlas_scale;
-                        const auto arrow_y = i == 0 ? arrow_margin
+                        const auto base_y = i == 0 ? arrow_margin
                                                    : client_height - arrow_margin - arrow_height;
-                        add_mask_quad(quads_, std::round(arrow_center - arrow_width * 0.5f),
-                                      std::round(arrow_y), arrow_width, arrow_height, u0, v0,
+                        const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
+                        const auto color = pressed
+                                               ? blend_color(palette().default_foreground,
+                                                             palette().default_background, 0.5f)
+                                               : thumb_color;
+                        add_mask_quad(quads_, std::round(arrow_center - draw_width * 0.5f),
+                                      std::round(draw_y), draw_width, draw_height, u0, v0,
                                       static_cast<float>(region->x + scrollbar::mask_size) * atlas_scale,
-                                      static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, thumb_color,
+                                      static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, color,
                                       scrollbar::thumb_alpha * expand);
                     }
                 }
@@ -1609,6 +1624,7 @@ class renderer_view_worker final
     std::atomic<double> pending_scroll_rows_{};
     std::atomic<int> pending_wheel_delta_{};
     std::atomic<int> pending_drag_pixels_{};
+    std::atomic<int> scrollbar_arrow_pressed_{-1};
     std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
     double view_scroll_pixels_{};
     std::atomic<std::size_t> current_scroll_row_{};

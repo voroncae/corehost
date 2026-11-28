@@ -163,6 +163,12 @@ class real_window_source final
         window_class.hInstance = ::GetModuleHandleW(nullptr);
         window_class.lpszClassName = class_name.c_str();
         window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+        window_class.hIcon = static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                                             ::GetSystemMetrics(SM_CXICON),
+                                                             ::GetSystemMetrics(SM_CYICON), LR_SHARED));
+        window_class.hIconSm = static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                                               ::GetSystemMetrics(SM_CXSMICON),
+                                                               ::GetSystemMetrics(SM_CYSMICON), LR_SHARED));
         if (::RegisterClassExW(&window_class) == 0 && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         {
             ready_.set();
