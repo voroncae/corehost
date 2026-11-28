@@ -22,12 +22,12 @@
 | 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
-| 15 | window_uia | 未开始 | - | - |
-| 16 | window_clipboard | 未开始 | - | - |
-| 17 | real_window_app | 未开始 | - | - |
+| 15 | window_clipboard | 未开始 | - | - |
+| 16 | real_window_app | 未开始 | - | - |
+| 17 | window_uia | 未开始 | - | - |
 | 18 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–13。模块 14 进行中：adapter + 窗口线程 TSF + paused drain/caret 已完成；kernel composition 未完成；模块 15 尚未创建。
+当前已完成模块 1–14。模块 15 window_clipboard 尚未创建；UIA 延后到 real_window_app 之后。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -80,9 +80,9 @@ ctest --test-dir build-check -C Release --output-on-failure
 | 12 | window_snapshot_sink | real window 的 delta→snapshot | 1 |
 | 13 | real_window_source | 真窗口 HWND/消息/输入背压 | 1,2,3 |
 | 14 | window_tsf_input | TSF/IME input and composition | 1–13 |
-| 15 | window_uia | UIA provider over snapshots/commands | 1–14 |
-| 16 | window_clipboard | clipboard copy/paste policy | 1–15 |
-| 17 | real_window_app | 组合并替换 window_entry | 1–16 |
+| 15 | window_clipboard | clipboard copy/paste policy | 1–14 |
+| 16 | real_window_app | 组合并替换 window_entry | 1–15 |
+| 17 | window_uia | on-demand uia_document + COM provider | 1–16 |
 | 18 | cleanup | 删除旧 session/锁/无界输入路径 | 1–17 |
 
 ## 3. 模块 1：console_kernel
@@ -449,26 +449,7 @@ TSF/IME 输入独立模块：
 - candidate 定位使用 snapshot，不读 console；
 - 不创建 UIA/clipboard。
 
-## 17. 模块 15：window_uia
-
-### 目标
-
-UIA provider 独立模块：
-
-- provider 绑定 HWND；
-- 读取 `window_snapshot`；
-- 文本/selection/cursor 查询；
-- 操作通过 source command；
-- 不直接引用 console。
-
-### 验收
-
-- `Window.UIA` 迁移通过；
-- provider 不持有 console；
-- 快照查询稳定；
-- 不创建 clipboard。
-
-## 18. 模块 16：window_clipboard
+## 17. 模块 15：window_clipboard
 
 ### 目标
 
@@ -480,13 +461,20 @@ UIA provider 独立模块：
 - clipboard 权限检查；
 - 不直接引用 console，复制/粘贴通过 source/kernel command。
 
+### 不允许
+
+- 不创建 real app；
+- 不引入 console 锁；
+- 不接 UIA。
+
 ### 验收
 
 - 复制/粘贴 smoke；
 - bracketed paste 正确；
-- 不引入 console 锁；
-- 不创建 real app。
-## 19. 模块 17：real_window_app
+- 无 console 锁；
+- 无 UIA 依赖。
+
+## 18. 模块 16：real_window_app
 
 ### 目标
 
@@ -494,6 +482,8 @@ UIA provider 独立模块：
 
 ```text
 real_window_source
+window_tsf_input / bridge
+window_clipboard
 condrv_server_source
 console_kernel
 window_snapshot_sink
@@ -505,15 +495,44 @@ window_snapshot_sink
 
 - 不保留 `window_console_session` 第二套路径；
 - 不保留 `console_mutex` 热路径；
-- 不引入 vt 类型。
+- 不引入 vt 类型；
+- 不接 UIA（模块 17）。
 
 ### 验收
 
-- real window 启动/输入/选择/复制/TSF/UIA 通过；
+- real window 启动/输入/选择/复制/TSF 通过；
 - render 不再引用 console；
 - 无 `console_mutex` 跨 console 状态；
-- `Window.UIA`、real smoke 通过。
+- real smoke 通过；
+- `Window.UIA` 暂不要求。
 
+## 19. 模块 17：window_uia
+
+### 目标
+
+UIA 必须使用独立的 `uia_document` 端口，不能直接读 render snapshot：
+
+- 完整可见文本 row offsets/lengths；
+- selection；
+- cursor；
+- scroll/viewport/history 指标；
+- provider 通过 request/response event 获取文档，不读 live console。
+
+UIA provider 的 COM 虚接口是外部要求；新 source/command 接口仍禁用虚函数。
+
+### 不允许
+
+- 不把 `window_snapshot` 当作 UIA 文档；
+- 不直接持有 console；
+- 不引入 console 锁；
+- 不改 real app 主输入路径。
+
+### 验收
+
+- `Window.UIA` 迁移通过；
+- provider 不持有 console；
+- 文本/selection/scroll 查询稳定；
+- 请求/响应不忙等。
 ## 20. 模块 18：cleanup
 
 ### 目标
@@ -581,9 +600,9 @@ io: migrate <module>
 - snapshot sink；
 - real window source；
 - window TSF input；
-- window UIA；
 - window clipboard；
 - real window app；
+- window UIA；
 - cleanup。
 
 每个模块完成并验收后，才允许开始下一个模块。
