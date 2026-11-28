@@ -90,3 +90,9 @@ add_executable(test_console_output_alternate
 target_link_libraries(test_console_output_alternate PRIVATE libcorepty)
 add_test(NAME ConsoleOutputAlternate.Reference COMMAND test_console_output_alternate)
 set_tests_properties(ConsoleOutputAlternate.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
+add_executable(test_console_output_raw
+    test_console_output_raw.cpp
+)
+target_link_libraries(test_console_output_raw PRIVATE libcorepty)
+add_test(NAME ConsoleOutputRaw.Reference COMMAND test_console_output_raw)
+set_tests_properties(ConsoleOutputRaw.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
