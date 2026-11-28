@@ -23,7 +23,7 @@
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
-| 16 | window_renderer_snapshot | 进行中：renderer_view/helpers/template/scroll model 已完成，view consumer 未完成 | `a6a77e9` | 全量 41/41，`Window.RendererView`、`Window.ScrollModel` |
+| 16 | window_renderer_snapshot | 进行中：renderer_view/helpers/template/scroll/resize model 已完成，view consumer 未完成 | `0673f07` | 全量 42/42，`Window.RendererView`、`Window.ScrollModel`、`Window.ResizeModel` |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
@@ -55,7 +55,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `41/41` tests passed；
+- `42/42` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -576,7 +576,7 @@ UIA provider 的 COM 虚接口是外部要求；新 source/command 接口仍禁�
 
 ### 验收
 
-- 全量 tests 41/41；
+- 全量 tests 42/42；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
