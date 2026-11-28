@@ -300,3 +300,8 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - `C:\1\c1_paste_fixed.png` 显示 Unicode 剪贴板 `C1-PASTE-中文-END` 粘贴成功；
 - C1 完整粘贴/复制、C2-C12 仍待继续测试，未标记 `[x]`。
 - `C:\\1\\c2_arrows.png`：输入 `C2-ABC` 后两次 Left 再输入 X，显示 `C2-AXBC`，说明方向键 cooked line editing 路径工作。
+### B12 原生 VT 客户端验证
+
+- `C:\1\b12_native.png`：native `WriteFile` 客户端输出 `ESC[10;10H`、`ESC[12;1H`，显示位置分别在第 10 行第 10 列和第 12 行第 1 列；
+- 说明 CUP 在 native VT 路径正常；此前 PowerShell `OpenStandardOutput` 测试走的是非 VT 文本路径，不能作为失败依据；
+- B12 的 CUU/CUD/CUF/CUB/CHA/VPA 仍未逐项截图，保持 `[ ]`。
