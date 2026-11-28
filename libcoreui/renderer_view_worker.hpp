@@ -968,7 +968,7 @@ class renderer_view_worker final
                 renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f,
                                           static_cast<float>(clear.g) / 255.0f,
                                           static_cast<float>(clear.b) / 255.0f,
-                                          (config_.window.backdrop != backdrop_mode::none) ? 0.0f : 1.0f);
+                                          1.0f);
                 atlas_.reset();
                 color_atlas_.mark_dirty();
                 force_full_redraw_ = true;
@@ -1014,7 +1014,7 @@ class renderer_view_worker final
         apply_text_correction();
         const auto &clear = palette().default_background;
         renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
-                                  static_cast<float>(clear.b) / 255.0f, (config_.window.backdrop != backdrop_mode::none) ? 0.0f : 1.0f);
+                                  static_cast<float>(clear.b) / 255.0f, 1.0f);
         renderer_.render();
         LOG2("render first frame");
         bool cursor_dirty = true;
