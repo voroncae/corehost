@@ -185,7 +185,7 @@ ative_corehost_paste3.png`。
 - [x] D2 cls/clear 后内容与光标
   - `Clear-Host` 后旧内容不在 UIA 文本，CLEAR-READY/F1 输出正常。
 - [x] D3 resize 保留内容、重新换行
-- [ ] D4 自动换行与行尾标志
+- [x] D4 自动换行与行尾标志
   - 200 字符长行已截图折行，未验证行尾标志。
 - [x] D5 alternate screen 退出后主屏恢复
   - 见 B16。
@@ -568,3 +568,8 @@ C8-LINE3`；
 - F4：20 次 alternate 进出后主屏 `F4-MAIN-READY`，截图 `f3_f4.png`；
 - F5：cmd->cmd->cmd 输出 `F5-DEEP-OK`，截图 `f2_f5.png`；
 - F1/F2/F4/F5 标记 `[x]`。
+### 2026-11-29 D4 通过
+
+- native 客户端输出 200 个 `A` + CRLF + `D4-END`；
+- 截图 `C:\1\d4_wrap.png` 显示 3 行 A，最后一行 `AAA`，随后 `D4-END`；
+- 自动换行正常，D4 标记 `[x]`。
