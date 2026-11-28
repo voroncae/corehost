@@ -26,7 +26,7 @@
 | 16 | window_renderer_snapshot | 已完成：window_host 使用具体 view worker | `e79347e` | 全量 46/46，`Window.RendererView*`、kernel/real smoke |
 | 17 | real_window_app | 已完成：生产 window_entry 已切换到新 app | `e1ae063` | 全量 48/48；`Window.RealWindowApp`、`Window.RealWindowMouse`；UIA 暂缓 |
 | 18 | window_uia | 进行中：in-process 真实窗口 UIA 文本通过；跨进程 UIA 文本仍失败 | `2f0ced9` | 全量 50/50；`Window.UIAProviderText`；`Window.UIA` 暂 disable |
-| 19 | cleanup | 进行中：已删除 window_host/window_console_session/render_worker/defterm console_session；输入队列容量与旧 corepty 测试待清理 | `fa8437c` | 全量 50/50；UIA 手动测试包已部署 |
+| 19 | cleanup | 进行中：旧生产窗口/会话/渲染已删除；input_queue 已有界并接入背压；旧 corepty 测试代码待清理 | `1cbf1aa` | 全量 50/50；UIA 手动测试包已部署 |
 
 当前已完成模块 1–17。模块 18 in-process UIA 已通过，跨进程/外部测试待手动验证；模块 19 cleanup 已开始。
 ## 0. 总规则
