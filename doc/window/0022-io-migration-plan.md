@@ -17,14 +17,14 @@
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
 | 8 | console_server_ingress | 已完成 | `44b6af7` | 全量 23/23，`ConsoleKernelIngress.Reference`、`ConsoleConnectionIngress.Reference` |
 | 9 | console_raw_ingress | 已完成 | `4f42b8c` | 全量 26/26，`ConsoleRawIngress.Reference`、`ConsoleServerIngress.Reference`、`ConsoleServerFramePump.Reference`；pending 不重复完成 |
-| 10 | conpty_app | 进行中：独立 composition + fake transport + source 退出停止 + 初始化/关闭控制已完成，生产 session_loop 未切换 | `9ee5aae` | 全量 27/27，`ConptyApp.Reference`、`CondrvServerSource.Reference` |
+| 10 | conpty_app | 进行中：独立 composition + fake transport + source 退出 + 初始化/窗口/terminal close 已完成，生产 session_loop 未切换 | `e22aab1` | 全量 27/27，`ConptyApp.Reference`、`TerminalSink.Reference` |
 | 11 | defterm_app | 未开始 | - | - |
 | 12 | window_snapshot_sink | 未开始 | - | - |
 | 13 | real_window_source | 未开始 | - | - |
 | 14 | real_window_app | 未开始 | - | - |
 | 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–9。模块 10 进行中：独立 conpty_app + fake transport + source 退出停止 + 初始化/关闭控制已完成；生产 session_loop 尚未切换。
+当前已完成模块 1–9。模块 10 进行中：独立 conpty_app + fake transport + source 退出 + 初始化/窗口/terminal close 已完成；生产 session_loop 尚未切换。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
