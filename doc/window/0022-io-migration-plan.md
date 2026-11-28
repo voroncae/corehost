@@ -20,11 +20,14 @@
 | 10 | conpty_app | 已完成（旧 session_loop 代码不可达，cleanup 删除） | `376eacf` | 全量 31/31；`ConptyRealServer.Reference`、4 个 ConsoleOutput*.Reference；生产入口已走新 app |
 | 11 | defterm_app | 已完成（旧 console_session 不可达，cleanup 删除） | `6091ecd` | 全量 32/32，`DeftermApp.Reference` 真实 ConDrv server smoke；defterm 入口已走新 app |
 | 12 | window_snapshot_sink | 已完成 | `d340b2d` | 全量 33/33，`Window.Snapshot`；dirty rows/cursor/selection/title |
-| 13 | real_window_source | 进行中：HWND 消息源/输入背压/控制优先已完成，TSF/UIA/剪贴板未完成 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
-| 14 | real_window_app | 未开始 | - | - |
-| 15 | cleanup | 未开始 | - | - |
+| 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
+| 14 | window_tsf_input | 未开始 | - | - |
+| 15 | window_uia | 未开始 | - | - |
+| 16 | window_clipboard | 未开始 | - | - |
+| 17 | real_window_app | 未开始 | - | - |
+| 18 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–12。模块 13 进行中：HWND 消息源/输入背压/控制优先已完成；TSF/UIA/剪贴板未完成；模块 14 尚未创建。
+当前已完成模块 1–13。TSF/UIA/剪贴板拆为模块 14–16；模块 14 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -75,9 +78,12 @@ ctest --test-dir build-check -C Release --output-on-failure
 | 10 | conpty_app | 组合并替换 conpty 旧路径 | 1–9 |
 | 11 | defterm_app | pseudo + server + null sink | 1–9,10 |
 | 12 | window_snapshot_sink | real window 的 delta→snapshot | 1 |
-| 13 | real_window_source | 真窗口消息/TSF/UIA/剪贴板线程 | 1,2,3 |
-| 14 | real_window_app | 组合并替换 window_entry | 1–13 |
-| 15 | cleanup | 删除旧 session/锁/无界输入路径 | 1–14 |
+| 13 | real_window_source | 真窗口 HWND/消息/输入背压 | 1,2,3 |
+| 14 | window_tsf_input | TSF/IME input and composition | 1–13 |
+| 15 | window_uia | UIA provider over snapshots/commands | 1–14 |
+| 16 | window_clipboard | clipboard copy/paste policy | 1–15 |
+| 17 | real_window_app | 组合并替换 window_entry | 1–16 |
+| 18 | cleanup | 删除旧 session/锁/无界输入路径 | 1–17 |
 
 ## 3. 模块 1：console_kernel
 
@@ -404,13 +410,15 @@ null_sink
 
 从 `libcorewindow/window_host` 拆出：
 
-- HWND 消息源；
-- 键盘/鼠标/IME/TSF；
-- UIA/clipboard 的 UI 线程职责；
-- resize/focus/close 事件。
+- HWND 创建/销毁；
+- 消息循环；
+- 键盘/鼠标事件；
+- resize/focus/close；
+- 输入槽满时的控制消息优先和背压。
 
 ### 不允许
 
+- 不迁移 TSF/UIA/clipboard；
 - 不迁移 render；
 - 不改 defterm/conpty；
 - 不接入 real app。
@@ -420,9 +428,65 @@ null_sink
 - real window 消息/输入正确；
 - 窗口消息不被 kernel 输出阻塞；
 - 输入槽满时控制消息仍处理；
-- TSF/UIA 基本 smoke 通过。
+- `Window.RealSource` 通过。
 
-## 16. 模块 14：real_window_app
+## 16. 模块 14：window_tsf_input
+
+### 目标
+
+TSF/IME 输入独立模块：
+
+- TSF 初始化/关闭；
+- composition 状态；
+- candidate 定位所需的 cursor/caret snapshot；
+- composition 文本进入 source event；
+- 不直接持有 console。
+
+### 验收
+
+- TSF 输入 smoke；
+- composition 不丢；
+- candidate 定位使用 snapshot，不读 console；
+- 不创建 UIA/clipboard。
+
+## 17. 模块 15：window_uia
+
+### 目标
+
+UIA provider 独立模块：
+
+- provider 绑定 HWND；
+- 读取 `window_snapshot`；
+- 文本/selection/cursor 查询；
+- 操作通过 source command；
+- 不直接引用 console。
+
+### 验收
+
+- `Window.UIA` 迁移通过；
+- provider 不持有 console；
+- 快照查询稳定；
+- 不创建 clipboard。
+
+## 18. 模块 16：window_clipboard
+
+### 目标
+
+剪贴板独立模块：
+
+- 复制 selection；
+- 粘贴文本；
+- bracketed paste 策略；
+- clipboard 权限检查；
+- 不直接引用 console，复制/粘贴通过 source/kernel command。
+
+### 验收
+
+- 复制/粘贴 smoke；
+- bracketed paste 正确；
+- 不引入 console 锁；
+- 不创建 real app。
+## 19. 模块 17：real_window_app
 
 ### 目标
 
@@ -450,7 +514,7 @@ window_snapshot_sink
 - 无 `console_mutex` 跨 console 状态；
 - `Window.UIA`、real smoke 通过。
 
-## 17. 模块 15：cleanup
+## 20. 模块 18：cleanup
 
 ### 目标
 
@@ -476,7 +540,7 @@ window_snapshot_sink
 - 静态检查模式依赖；
 - 更新 `STATUS.md` 和行为文档。
 
-## 18. 每模块提交模板
+## 21. 每模块提交模板
 
 ```text
 io: migrate <module>
@@ -489,7 +553,7 @@ io: migrate <module>
 - 未完成项：无
 ```
 
-## 19. 停止条件
+## 22. 停止条件
 
 只有以下情况可以停下来：
 
@@ -499,9 +563,9 @@ io: migrate <module>
 
 不允许以“先写下一模块”为理由绕过失败测试。
 
-## 20. 结论
+## 23. 结论
 
-迁移按 15 个模块串行推进：
+迁移按 18 个模块串行推进：
 
 - kernel；
 - mailbox；
@@ -516,6 +580,9 @@ io: migrate <module>
 - defterm app；
 - snapshot sink；
 - real window source；
+- window TSF input；
+- window UIA；
+- window clipboard；
 - real window app；
 - cleanup。
 
