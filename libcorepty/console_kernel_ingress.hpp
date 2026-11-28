@@ -102,6 +102,8 @@ class console_kernel_ingress final
 
     std::size_t write_text(std::u16string_view input) noexcept
     {
+        LOG2("write_text attrs=%04x style=%u len=%zu", kernel_.state().default_attributes,
+             static_cast<unsigned>(kernel_.state().default_style), input.size());
         const auto size = input.size();
         auto remaining = input;
         while (!remaining.empty())

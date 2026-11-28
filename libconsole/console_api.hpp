@@ -882,6 +882,7 @@ class console_api final
         }
         const auto *request =
             reinterpret_cast<const CONSOLE_SETTEXTATTRIBUTE_MSG *>(message.body + sizeof(CONSOLE_MSG_HEADER));
+        LOG2("set_text_attribute attributes=%04x", request->Attributes);
         state_.default_attributes = request->Attributes;
         state_.default_style = buffer_.style_for_attributes(request->Attributes);
         coreio::prepare_completion(message);

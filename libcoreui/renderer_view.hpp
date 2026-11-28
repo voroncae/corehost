@@ -228,6 +228,7 @@ class renderer_view final
 {
     renderer_view view{source.buffer().width(), source.buffer().height()};
     view.buffer().resize(source.buffer().width(), source.buffer().height(), source.state().default_style, true);
+    view.buffer().styles() = source.buffer().styles();
 
     view.rows.resize(view.height);
     for (std::size_t y = 0; y < view.height; ++y)
@@ -291,6 +292,7 @@ class renderer_view final
 {
     renderer_view view{source.screen().width(), source.screen().height()};
     view.buffer().resize(view.width, view.height, source.state().default_style, true);
+    view.buffer().styles() = source.screen().styles();
     const auto &image_table = source.screen().images();
     view.images.reserve(image_table.size());
     view.images.push_back(renderer_image{});

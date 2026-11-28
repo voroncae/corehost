@@ -482,6 +482,11 @@ class renderer_view_worker final
                 const auto &style = styles_.at(cell.style());
                 auto foreground = foreground_color(style, palette(), config_.text.bold_is_bright);
                 const auto background = background_color(style, palette());
+                if (style.foreground.kind == screen::color_kind::indexed)
+                {
+                    LOG2("style indexed fg=%u resolved=%u,%u,%u", static_cast<unsigned>(style.foreground.value),
+                         foreground.r, foreground.g, foreground.b);
+                }
                 const auto sample = 0.5f / static_cast<float>(atlas_.size());
                 const auto cell_span = cell.is_wide() ? 2.0f : 1.0f;
                 const auto bold = has_attribute(style, screen::text_style_attribute::bold);

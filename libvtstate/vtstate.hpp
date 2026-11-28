@@ -667,6 +667,7 @@ class state_applier final
             }
             else if (payload.fg.is_indexed())
             {
+                LOG2("sgr indexed fg=%u", static_cast<unsigned>(payload.fg.value));
                 style.foreground = screen::color{screen::color_kind::indexed, payload.fg.value};
                 state.default_attributes =
                     static_cast<std::uint16_t>((state.default_attributes & 0xFFF0) | ansi_to_bgri(payload.fg.value));
