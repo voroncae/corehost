@@ -1,4 +1,4 @@
-# corehost 延迟优先的事件驱动 IO 模型
+# corehost 延迟优先的事件驱动 IO 模型（已由 0022 取代）\n\n> 每输入源独立线程、real/pseudo/ConPTY 统一模型见 `0022-unified-source-thread-model.md`。
 
 本设计取代 `0020-async-io-model.md` 中依赖无锁单槽/原子争抢的部分，约束如下：
 
