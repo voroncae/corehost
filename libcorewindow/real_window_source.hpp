@@ -117,10 +117,91 @@ class real_window_source final
         }
 
         MSG message{};
-        while (::GetMessageW(&message, nullptr, 0, 0) > 0)
+        for (;;)
         {
+            if (input_paused_)
+            {
+                if (mailbox_.empty())
+                {
+                    input_paused_ = false;
+                    continue;
+                }
+
+                HANDLE waits[1] = {mailbox_.space_event().get()};
+                const auto wait = ::MsgWaitForMultipleObjectsEx(1, waits, INFINITE,
+                                                                 QS_PAINT | QS_POSTMESSAGE | QS_SENDMESSAGE,
+                                                                 MWMO_INPUTAVAILABLE);
+                if (wait == WAIT_OBJECT_0)
+                {
+                    input_paused_ = false;
+                    continue;
+                }
+                if (wait == WAIT_FAILED)
+                {
+                    win32::throw_last_error();
+                }
+
+                bool dispatched = false;
+                constexpr UINT control_messages[] = {WM_CLOSE, WM_DESTROY, WM_SIZE, WM_SETFOCUS,
+                                                     WM_KILLFOCUS, WM_PAINT, WM_QUIT};
+                for (const auto control : control_messages)
+                {
+                    while (::PeekMessageW(&message, nullptr, control, control, PM_REMOVE))
+                    {
+                        if (message.message == WM_QUIT)
+                        {
+                            return;
+                        }
+                        ::TranslateMessage(&message);
+                        ::DispatchMessageW(&message);
+                        dispatched = true;
+                    }
+                }
+                if (dispatched)
+                {
+                    continue;
+                }
+                continue;
+            }
+
+            if (::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE) == FALSE)
+            {
+                ::WaitMessage();
+                continue;
+            }
+
+            if (is_input_message(message.message) && !mailbox_.empty())
+            {
+                input_paused_ = true;
+                continue;
+            }
+
+            if (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE) == FALSE)
+            {
+                continue;
+            }
+            if (message.message == WM_QUIT)
+            {
+                return;
+            }
             ::TranslateMessage(&message);
             ::DispatchMessageW(&message);
+        }
+    }
+
+    [[nodiscard]] static bool is_input_message(UINT message) noexcept
+    {
+        switch (message)
+        {
+        case WM_CHAR:
+        case WM_KEYDOWN:
+        case WM_KEYUP:
+        case WM_SYSKEYDOWN:
+        case WM_SYSKEYUP:
+        case WM_SYSCHAR:
+            return true;
+        default:
+            return false;
         }
     }
 
@@ -194,6 +275,7 @@ class real_window_source final
     win32::event ready_{win32::create_tag, true, false};
     coreio::source_mailbox<window_input_event> mailbox_;
     win32::basic_thread thread_;
+    bool input_paused_{};
 };
 
 } // namespace corehost::window

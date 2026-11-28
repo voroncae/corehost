@@ -15,24 +15,30 @@ int main()
         return EXIT_FAILURE;
     }
 
-    if (::PostMessageW(source.handle(), WM_CHAR, 'A', 0) == FALSE)
+    for (const auto character : {u'A', u'B', u'C'})
     {
-        std::fprintf(stderr, "real window post failed\n");
-        return EXIT_FAILURE;
+        if (::PostMessageW(source.handle(), WM_CHAR, character, 0) == FALSE)
+        {
+            std::fprintf(stderr, "real window post failed\n");
+            return EXIT_FAILURE;
+        }
     }
 
-    if (::WaitForSingleObject(source.ready_event().get(), 2000) != WAIT_OBJECT_0)
+    for (const auto character : {u'A', u'B', u'C'})
     {
-        std::fprintf(stderr, "real window event missing\n");
-        return EXIT_FAILURE;
-    }
+        if (::WaitForSingleObject(source.ready_event().get(), 2000) != WAIT_OBJECT_0)
+        {
+            std::fprintf(stderr, "real window event missing char=%c\n", static_cast<char>(character));
+            return EXIT_FAILURE;
+        }
 
-    corehost::window::window_input_event event;
-    if (!source.try_pop(event) || event.type != corehost::window::window_input_event::kind::text ||
-        event.character != u'A')
-    {
-        std::fprintf(stderr, "real window text event mismatch\n");
-        return EXIT_FAILURE;
+        corehost::window::window_input_event event;
+        if (!source.try_pop(event) || event.type != corehost::window::window_input_event::kind::text ||
+            event.character != character)
+        {
+            std::fprintf(stderr, "real window text event mismatch\n");
+            return EXIT_FAILURE;
+        }
     }
 
     (void)::PostMessageW(source.handle(), WM_CLOSE, 0, 0);
