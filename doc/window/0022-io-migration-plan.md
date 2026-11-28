@@ -11,7 +11,7 @@
 | 1 | console_kernel | 已完成 | `d2abe35` | 全量 15/15，`ConsoleKernel.Reference` |
 | 2 | source_mailbox | 已完成 | `289050d` | 全量 16/16，`SourceMailbox.Reference` |
 | 3 | pseudo_window_source | 已完成 | `0e70bb3` | 全量 17/17，`PseudoWindow.Reference` |
-| 4 | pty_input_source | 未开始 | - | - |
+| 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
 | 5 | pty_signal_source | 未开始 | - | - |
 | 6 | condrv_server_source | 未开始 | - | - |
 | 7 | terminal_sink | 未开始 | - | - |
@@ -22,7 +22,7 @@
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–3。模块 4 尚未创建任何文件。
+当前已完成模块 1–4。模块 5 尚未创建任何文件。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -49,7 +49,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `17/17` tests passed；
+- `18/18` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -167,10 +167,12 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 ### 验收
 
-- ConPTY 键盘输入仍工作；
+用户已确认模块 4 独立实现，模块 8 再接入生产 ConPTY：
+
+- `PtyInputSource.Reference` 覆盖 pipe 输入/EOF；
 - 输入槽满时停止读 pipe；
 - 不丢键；
-- `ConptyIO.Reference`/`CorePty.Reference` 通过。
+- 生产 ConPTY 仍走旧路径，模块 8 一次性替换。
 
 ## 7. 模块 5：pty_signal_source
 
@@ -395,7 +397,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 17/17；
+- 全量 tests 18/18；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
