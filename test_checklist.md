@@ -209,7 +209,7 @@ ative_corehost_paste3.png`。
 - [x] E4 vim.exe
   - vim 启动并正确显示文件内容和 `~` 行；退出流程未判定。
 - [x] E7 PowerShell / cmd 嵌套 shell
-- [ ] E8 长输出程序（100 行输出）
+- [x] E8 长输出程序（100 行输出）
 - [x] E9 python.exe
   - Python 3.15.0 REPL 启动正常。
 
@@ -484,3 +484,8 @@ C8-LINE3`；
 - 但截图仍显示 684x311 内容，右侧/底部黑屏；
 - 说明问题在 D3D/DComp 呈现区域，不是 grid 尺寸；
 - 临时日志已回退，B22 仍未通过。
+### 2026-11-29 E8 通过
+
+- `cmd /k "for /L %i in (1,1,100) do @echo E8-LINE-%i"`；
+- 截图 `C:\1\e8_100lines.png` 显示 E8-LINE-80..100 和提示符；
+- E8 标记 `[x]`。
