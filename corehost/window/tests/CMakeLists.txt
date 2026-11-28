@@ -66,3 +66,9 @@ add_executable(test_scroll_model
 target_link_libraries(test_scroll_model PRIVATE libcoreui)
 add_test(NAME Window.ScrollModel COMMAND test_scroll_model)
 set_tests_properties(Window.ScrollModel PROPERTIES LABELS "window" TIMEOUT 30)
+add_executable(test_resize_model
+    test_resize_model.cpp
+)
+target_link_libraries(test_resize_model PRIVATE libcoreui)
+add_test(NAME Window.ResizeModel COMMAND test_resize_model)
+set_tests_properties(Window.ResizeModel PROPERTIES LABELS "window" TIMEOUT 30)
