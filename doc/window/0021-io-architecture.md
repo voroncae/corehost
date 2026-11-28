@@ -362,12 +362,19 @@ UIA 使用独立的 `uia_document` 请求/响应：
 - response event 唤醒 provider；
 - provider 不持有 console，不读 render snapshot；
 - UIA 是低频路径，不做周期快照。
-## 6.2 renderer snapshot contract
+## 6.2 renderer_view contract
 
-render_worker 必须只消费 `window_snapshot`，不持有 console 或 console_mutex：
+`window_snapshot` 只适合窗口刷新，不足以支撑 render_worker。renderer 使用完整的
+`renderer_view`：
 
-- snapshot 拥有 dirty rows、cluster 文本、cursor、selection、title；
-- 容量 1，旧帧覆盖；
-- renderer 不调用 clear_damage；
-- 空闲等待 INFINITE；
-- 只有 blink/有限动画允许 timeout，结束后恢复 INFINITE。
+- 全屏 cells + cluster 文本；
+- image fragments / pixels / generation；
+- cursor、selection、title；
+- composition、focus；
+- scroll pixels、history size、cell metrics；
+- snapshot 容量 1，旧帧覆盖；
+- render_worker 改为模板 consumer，不持有 console/console_mutex；
+- 不调用 clear_damage；
+- 空闲等待 INFINITE；只有 blink/有限动画允许 timeout。
+
+
