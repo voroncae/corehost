@@ -11,18 +11,20 @@
 | 1 | console_kernel | 已完成 | `d2abe35` | 全量 15/15，`ConsoleKernel.Reference` |
 | 2 | source_mailbox | 已完成 | `289050d` | 全量 16/16，`SourceMailbox.Reference` |
 | 3 | pseudo_window_source | 已完成 | `0e70bb3` | 全量 17/17，`PseudoWindow.Reference` |
-| 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
-| 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
-| 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 8 接入 |
+| 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 10 接入 |
+| 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 10 接入 |
+| 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 10 接入 |
 | 7 | terminal_sink | 已完成 | `65cdd3e` | 全量 21/21，`TerminalSink.Reference`；kernel 中性输出 + writer 线程 |
-| 8 | conpty_app | 进行中：input/signal/raw/API payload/连接对象 ingress 已完成，raw read/pending 未完成 | `44b6af7` | 全量 23/23，`ConsoleKernelIngress.Reference`、`ConsoleConnectionIngress.Reference` |
-| 9 | defterm_app | 未开始 | - | - |
-| 10 | window_snapshot_sink | 未开始 | - | - |
-| 11 | real_window_source | 未开始 | - | - |
-| 12 | real_window_app | 未开始 | - | - |
-| 13 | cleanup | 未开始 | - | - |
+| 8 | console_server_ingress | 已完成 | `44b6af7` | 全量 23/23，`ConsoleKernelIngress.Reference`、`ConsoleConnectionIngress.Reference` |
+| 9 | console_raw_ingress | 未开始 | - | - |
+| 10 | conpty_app | 未开始 | - | - |
+| 11 | defterm_app | 未开始 | - | - |
+| 12 | window_snapshot_sink | 未开始 | - | - |
+| 13 | real_window_source | 未开始 | - | - |
+| 14 | real_window_app | 未开始 | - | - |
+| 15 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–7。模块 8 正在进行：input/signal/raw/API payload/连接对象 ingress 已完成；raw read/pending 未完成；未创建模块 9。
+当前已完成模块 1–8。模块 9（raw read/cooked/pending）未开始；模块 10 尚未创建。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -68,12 +70,14 @@ ctest --test-dir build-check -C Release --output-on-failure
 | 5 | pty_signal_source | ConPTY signal 精确单槽 | 1,2,3 |
 | 6 | condrv_server_source | ConDrv 请求/完成按连接进入 kernel | 1,2 |
 | 7 | terminal_sink | ConPTY VT 输出从 kernel 分离 | 1,2,6 |
-| 8 | conpty_app | 先补 kernel ingress，再组合并替换 conpty 旧路径 | 1–7 |
-| 9 | defterm_app | pseudo + server + null sink | 1–6,8 |
-| 10 | window_snapshot_sink | real window 的 delta→snapshot | 1 |
-| 11 | real_window_source | 真窗口消息/TSF/UIA/剪贴板线程 | 1,2,3 |
-| 12 | real_window_app | 组合并替换 window_entry | 1–12 |
-| 13 | cleanup | 删除旧 session/锁/无界输入路径 | 1–12 |
+| 8 | console_server_ingress | connection/object/API/raw-write/input ingress | 1–7 |
+| 9 | console_raw_ingress | RAW_READ/cooked/pending | 1–8 |
+| 10 | conpty_app | 组合并替换 conpty 旧路径 | 1–9 |
+| 11 | defterm_app | pseudo + server + null sink | 1–9,10 |
+| 12 | window_snapshot_sink | real window 的 delta→snapshot | 1 |
+| 13 | real_window_source | 真窗口消息/TSF/UIA/剪贴板线程 | 1,2,3 |
+| 14 | real_window_app | 组合并替换 window_entry | 1–13 |
+| 15 | cleanup | 删除旧 session/锁/无界输入路径 | 1–14 |
 
 ## 3. 模块 1：console_kernel
 
@@ -167,12 +171,12 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 ### 验收
 
-用户已确认模块 4 独立实现，模块 8 再接入生产 ConPTY：
+用户已确认模块 4 独立实现，模块 10 再接入生产 ConPTY：
 
 - `PtyInputSource.Reference` 覆盖 pipe 输入/EOF；
 - 输入槽满时停止读 pipe；
 - 不丢键；
-- 生产 ConPTY 仍走旧路径，模块 8 一次性替换。
+- 生产 ConPTY 仍走旧路径，模块 10 一次性替换。
 
 ## 7. 模块 5：pty_signal_source
 
@@ -253,21 +257,70 @@ ctest --test-dir build-check -C Release --output-on-failure
 - `TerminalSink.Reference` 覆盖 kernel 输出到 VT pipe；
 - kernel 只暴露 `console_output` 中性视图；
 - terminal 序列化仍在 conpty sink；
-- 生产 ConPTY 仍走旧路径，模块 8 接入。
+- 生产 ConPTY 仍走旧路径，模块 10 接入。
 
-## 10. 模块 8：conpty_app
+## 10. 模块 8：console_server_ingress
 
 ### 目标
 
-先补 `console_kernel` 的 ingress：
+把 ConDrv 非 raw-read 的入口从旧 `server_session` 分离：
 
-- 输入应用；
-- raw write；
+- input feed；
 - signal resize/clear；
-- server API 请求；
-- pending read 完成。
+- raw write；
+- connection/object；
+- user-defined Console API payload。
 
-再组合：
+### 已实现
+
+- `libcorepty/console_kernel_ingress.hpp`
+- `libcorepty/console_connection_ingress.hpp`
+- `ConsoleKernelIngress.Reference`
+- `ConsoleConnectionIngress.Reference`
+
+### 未包含
+
+- `CONSOLE_IO_RAW_READ`；
+- cooked line editing；
+- pending raw/console read；
+- conpty app 装配。
+
+### 验收
+
+- 全量 23/23；
+- 两个 ingress 测试通过；
+- 不调用旧 `server_session`/`window_console_session`；
+- 不创建 raw-read 实现。
+
+## 11. 模块 9：console_raw_ingress
+
+### 目标
+
+独立实现 RAW_READ/cooked/pending：
+
+- raw event 编码；
+- line input / line editor；
+- pending raw/console read；
+- EOF、alerted；
+- 与 `console_connection_ingress` 协作，不修改其连接/对象职责。
+
+### 不允许
+
+- 不把旧 `server_session` 作为内部实现；
+- 不接 `conpty_app`；
+- 不开始 defterm/real window。
+
+### 验收
+
+- RAW_READ/cooked/pending 单测；
+- pending 不丢、不重复完成；
+- 不引入新老 session 耦合；
+- 完成前模块 10 不创建。
+## 12. 模块 10：conpty_app
+
+### 目标
+
+组合：
 
 ```text
 pty_input_source
@@ -291,9 +344,10 @@ terminal_sink
 - ConPTY 模式启动/输入/输出/resize/close 全通过；
 - 只有 conpty_app 持有 vt 句柄；
 - 删除旧 conpty 装配；
-- `CorePty`、`ConptyIO` 全绿。
+- `CorePty`、`ConptyIO` 全绿；
+- 依赖模块 1–9。
 
-## 11. 模块 9：defterm_app
+## 13. 模块 11：defterm_app
 
 ### 目标
 
@@ -321,7 +375,7 @@ null_sink
 - 没有空 vt 句柄；
 - defterm smoke 通过。
 
-## 12. 模块 10：window_snapshot_sink
+## 14. 模块 12：window_snapshot_sink
 
 ### 目标
 
@@ -344,7 +398,7 @@ null_sink
 - render 慢时队列不超过 1；
 - 无 console 锁。
 
-## 13. 模块 11：real_window_source
+## 15. 模块 13：real_window_source
 
 ### 目标
 
@@ -368,7 +422,7 @@ null_sink
 - 输入槽满时控制消息仍处理；
 - TSF/UIA 基本 smoke 通过。
 
-## 14. 模块 12：real_window_app
+## 16. 模块 14：real_window_app
 
 ### 目标
 
@@ -396,7 +450,7 @@ window_snapshot_sink
 - 无 `console_mutex` 跨 console 状态；
 - `Window.UIA`、real smoke 通过。
 
-## 15. 模块 13：cleanup
+## 17. 模块 15：cleanup
 
 ### 目标
 
@@ -422,7 +476,7 @@ window_snapshot_sink
 - 静态检查模式依赖；
 - 更新 `STATUS.md` 和行为文档。
 
-## 16. 每模块提交模板
+## 18. 每模块提交模板
 
 ```text
 io: migrate <module>
@@ -435,7 +489,7 @@ io: migrate <module>
 - 未完成项：无
 ```
 
-## 17. 停止条件
+## 19. 停止条件
 
 只有以下情况可以停下来：
 
@@ -445,9 +499,9 @@ io: migrate <module>
 
 不允许以“先写下一模块”为理由绕过失败测试。
 
-## 18. 结论
+## 20. 结论
 
-迁移按 13 个模块串行推进：
+迁移按 15 个模块串行推进：
 
 - kernel；
 - mailbox；
@@ -456,6 +510,8 @@ io: migrate <module>
 - pty signal；
 - server source；
 - terminal sink；
+- console server ingress；
+- console raw ingress；
 - conpty app；
 - defterm app；
 - snapshot sink；
