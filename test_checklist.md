@@ -342,3 +342,13 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 不能证明 Home/End/Delete 生效，C2 仍不标记 `[x]`；
 - 已知 Left 方向键在 `c2_arrows.png` 中可改变插入位置；
 - 下一步用 ReadConsoleInput 客户端验证 VK 事件，而不是依赖 cmd 行编辑外观。
+### 2026-11-29 C6 Ctrl+C 分析
+
+- `ping -t` 截图 `C:\1\c6_ctrlc4.png` 显示 Ctrl+C 后仍持续 Reply，没有 `^C`；
+- 新 app 的 key 路径把 Ctrl+C 当作复制处理，没有把 CTRL_C_EVENT 投递给客户端；
+- 旧实现 `92527dd:libcorewindow/window_host.hpp` 有 `deliver_ctrl_c`/`deliver_ctrl_event`：
+  - `console_.notify_read_termination`
+  - 枚举 process registry
+  - `coreio::ctrl_delivery::deliver(process, CTRL_C_EVENT, hwnd)`
+- 新 `real_window_app` 尚未移植该路径；
+- C6 不通过，未标记 `[x]`。
