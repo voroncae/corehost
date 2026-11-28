@@ -373,7 +373,8 @@ UIA 使用独立的 `uia_document` 请求/响应：
 - composition、focus；
 - scroll pixels、history size、cell metrics；
 - snapshot 容量 1，旧帧覆盖；
-- render_worker 改为模板 consumer，不持有 console/console_mutex；
+- 新增具体类 renderer_view_worker，直接消费 renderer_view，不使用模板；
+- 旧 render_worker 保留到 real_window_app 切换；
 - 不调用 clear_damage；
 - 空闲等待 INFINITE；只有 blink/有限动画允许 timeout。
 ### renderer_view 实施前置

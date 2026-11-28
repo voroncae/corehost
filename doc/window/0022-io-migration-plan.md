@@ -23,12 +23,12 @@
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
-| 16 | window_renderer_snapshot | 进行中：renderer_view/scroll/resize 已完成；模板 start 失败已回滚，renderer 仍为 console 版 | `324304e` | 全量 41/41，`Window.RendererView`、`Window.ScrollModel`、`Window.ResizeModel` |
+| 16 | window_renderer_snapshot | 进行中：renderer_view/scroll/resize 已完成；改为具体 renderer_view_worker，不使用模板 | `324304e` | 全量 41/41，`Window.RendererView`、`Window.ScrollModel`、`Window.ResizeModel` |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–15。模块 16 进行中：renderer_view + render_worker 模板框架已完成；view 方法/接线未完成；real_window_app/UIA 顺延。
+当前已完成模块 1–15。模块 16 进行中：renderer_view/scroll/resize 已完成；模板方案已废弃，改为具体 renderer_view_worker；real_window_app/UIA 顺延。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -480,7 +480,11 @@ TSF/IME 输入独立模块：
 
 ### 目标
 
-把 render_worker 从 `console& + console_mutex` 改为 `window_snapshot` consumer：
+新增具体类 `renderer_view_worker`，从 console 版 render_worker 独立：
+
+- 构造函数只接收 `renderer_view&`；
+- 不使用模板；
+- 不持有 console/console_mutex；
 
 - 只读 snapshot queue；
 - no console reference；
