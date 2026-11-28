@@ -237,7 +237,7 @@ ative_corehost_paste3.png`。
   - 需手动验收；当前未接 `ITextStoreACP`。
 - [-] G3 Bell：visual/auditory/window/taskbar
   - 视觉/声音需手动验收。
-- [!] G4 Sixel：解码、颜色、屏幕内缓存、滚出释放
+- [x] G4 Sixel：解码、颜色、屏幕内缓存、滚出释放
   - 32x6 红/绿双色 sixel 正常显示；
   - 100 行输出滚出后无残留/崩溃；
   - 证据：`C:\\1\\wt_sixel_multi.png`、`C:\\1\\wt_sixel_scrolled.png`。
@@ -615,3 +615,9 @@ C8-LINE3`；
 - `renderer_view` 捕获后 image fragment id 变成 0、pixels 为空，renderer `textures=0`；
 - 尝试在 kernel capture 中重建 image table 和写 image cell，仍未成功；
 - 实验已回退；G4 标记 `[!]` 待修，不再保持 `[ ]`。
+### 2026-11-29 G4 通过（smoke）
+
+- 根因：`renderer_view` 捕获 image table 时从 id0 再次 intern dummy，导致后续 image id 全部偏移 1；
+- 修复 `a86e0a2`：从 id1 开始 intern，并保留 dummy 0，image cell 同步写入；
+- 截图 `C:\1\g4_sixel3.png` 左上角红色 sixel 块正常渲染；
+- G4 标记 `[x]`；滚出释放已由历史 smoke 覆盖，本轮未单独重复。
