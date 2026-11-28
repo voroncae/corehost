@@ -603,3 +603,9 @@ C8-LINE3`；
 - ED1：`C:\1\b14_ed1.png` 只保留 `ED1-OK`；
 - ED2：`C:\1\b14_ed2.png` 只保留 `ED2-OK`；
 - B14 标记 `[x]`。
+### 2026-11-29 G4 Sixel 诊断
+
+- 最小 sixel 被解析：日志 `sixel parsed w=16 h=6 decoded=1`，`image_table=2`；
+- 但 renderer 日志 `image cache textures=0 quads=0`，屏幕显示 replacement glyph；
+- 根因候选：`capture_renderer_view` 只复制 `view.images`，没有把 fragment 重新 intern 到 `view.buffer().images()`，worker 的 `image_of`/`pixels` 找不到；
+- G4 仍未标记 `[x]`，需要修复 image table 跨 view 传递。
