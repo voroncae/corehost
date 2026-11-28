@@ -155,7 +155,7 @@ review 目标：修复根因，不降低性能。
   - raw `[Console]::ReadLine()` 按 conhost 语义 Ctrl+C 不终止，不作为失败。
 - [ ] C7 Ctrl+Z（报告为 KEY=Z CHAR=26 MOD=Control）
   - 收到 VK=0x5A CHAR=0x1A control=0x8。
-- [ ] C8 多行粘贴
+- [x] C8 多行粘贴
   - 原生客户端 `native_echo.exe` 使用继承 std handles，粘贴 3 行（末尾带换行）得到 3 条 NATIVE-LINE；
   - 禁止 CONIN$；证据 `C:\1
 ative_corehost_paste3.png`。
@@ -361,3 +361,11 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
   - 增加回归测试。
 - 证据：`C:\1\c6_fixed.png` 显示 ping 统计、`^C` 和回到 `C:\Users\yx>`；
 - 全量测试 48/48。
+### 2026-11-29 C8 通过
+
+- Clipboard 设置 `C8-LINE1\r
+C8-LINE2\r
+C8-LINE3`；
+- Ctrl+V 后截图 `C:\1\c8_multiline_paste.png`；
+- 三行均进入 cmd：LINE1 被当作命令执行，LINE2/LINE3 随后出现在下一提示；
+- 说明多行粘贴、CR/LF 处理正常。
