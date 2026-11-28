@@ -237,7 +237,7 @@ ative_corehost_paste3.png`。
   - 需手动验收；当前未接 `ITextStoreACP`。
 - [-] G3 Bell：visual/auditory/window/taskbar
   - 视觉/声音需手动验收。
-- [ ] G4 Sixel：解码、颜色、屏幕内缓存、滚出释放
+- [!] G4 Sixel：解码、颜色、屏幕内缓存、滚出释放
   - 32x6 红/绿双色 sixel 正常显示；
   - 100 行输出滚出后无残留/崩溃；
   - 证据：`C:\\1\\wt_sixel_multi.png`、`C:\\1\\wt_sixel_scrolled.png`。
@@ -609,3 +609,9 @@ C8-LINE3`；
 - 但 renderer 日志 `image cache textures=0 quads=0`，屏幕显示 replacement glyph；
 - 根因候选：`capture_renderer_view` 只复制 `view.images`，没有把 fragment 重新 intern 到 `view.buffer().images()`，worker 的 `image_of`/`pixels` 找不到；
 - G4 仍未标记 `[x]`，需要修复 image table 跨 view 传递。
+### 2026-11-29 G4 状态
+
+- sixel 解码和 image_table=2 已验证；
+- `renderer_view` 捕获后 image fragment id 变成 0、pixels 为空，renderer `textures=0`；
+- 尝试在 kernel capture 中重建 image table 和写 image cell，仍未成功；
+- 实验已回退；G4 标记 `[!]` 待修，不再保持 `[ ]`。
