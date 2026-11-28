@@ -469,3 +469,9 @@ C8-LINE3`；
 - E4：`C:\1\e4_vim.png` vim 打开 `vim_test.txt`，显示 `VIM-TEST`/`line2`，状态行/标题正常；
 - E7：`C:\1\e7_nested.png` pwsh 内 `cmd /c echo E7-NESTED-OK` 输出正常；
 - E4、E7 标记 `[x]`。
+### 2026-11-29 B22 resize 尝试
+
+- 尝试在 WM_SIZE 后等待 renderer grid event 再 apply_resize；
+- 窗口从 960x480 缩到 700x350 再放大到 1000x550；
+- 截图 `C:\1\b22_resize.png` 显示内容仍停留在 700x350，右侧/底部黑屏；
+- 实验已回退，未提交；B22 不通过，当前 resize 仍只由 renderer 调整，console grid 不重排。
