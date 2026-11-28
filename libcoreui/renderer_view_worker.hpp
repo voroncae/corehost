@@ -72,6 +72,13 @@ class renderer_view_worker final
         transparent_background_.store(transparent, std::memory_order_relaxed);
     }
 
+    void scroll_by_rows(double rows) noexcept
+    {
+        LOG2("scroll_by_rows pending=%.2f", rows);
+        pending_scroll_rows_.fetch_add(rows, std::memory_order_relaxed);
+        request_redraw();
+    }
+
     void request_redraw() noexcept
     {
         redraw_requested_.store(true, std::memory_order_relaxed);
@@ -817,6 +824,8 @@ class renderer_view_worker final
             quads_.push_back(cursor_quad);
         }
 
+        LOG2("scrollbar outer focused=%d always=%d history=%zu", focused_ ? 1 : 0,
+             config_.window.scrollbar == scrollbar_visibility::always ? 1 : 0, history_size_);
         if ((focused_ || config_.window.scrollbar == scrollbar_visibility::always) && history_size_ != 0)
         {
             const auto sample = 0.5f / static_cast<float>(atlas_.size());
@@ -833,6 +842,8 @@ class renderer_view_worker final
             const auto geometry = scrollbar::compute(client_width - scrollbar_width, 0.0f, scrollbar_width,
                                                      client_height, scroll_state,
                                                      scrollbar::track_inset * scale);
+            LOG2("scrollbar history=%zu rows=%zu top=%.2f focused=%d visible=%d", history_size_, rows, top,
+                 focused_ ? 1 : 0, geometry.visible ? 1 : 0);
             if (geometry.visible)
             {
                 const auto expand = scrollbar_expand_;
@@ -1044,7 +1055,7 @@ class renderer_view_worker final
                 view_ = std::move(next);
                 columns = 0;
                 rows = 0;
-                history_size_ = 0;
+                history_size_ = view_.history_size();
                 cursor_dirty = true;
                 first_frame = true;
             }
@@ -1054,7 +1065,7 @@ class renderer_view_worker final
                 view_ = std::move(next);
                 columns = 0;
                 rows = 0;
-                history_size_ = 0;
+                history_size_ = view_.history_size();
                 cursor_dirty = true;
                 first_frame = true;
             }
@@ -1063,7 +1074,7 @@ class renderer_view_worker final
             {
                 columns = 0;
                 rows = 0;
-                history_size_ = 0;
+                history_size_ = view_.history_size();
                 force_full_redraw_ = false;
             }
 
@@ -1152,6 +1163,16 @@ class renderer_view_worker final
 
                 view_.set_scroll_row_height(static_cast<float>(row_height_px));
                 view_.set_cell_metrics(metrics.advance, static_cast<float>(row_height_px));
+                if (view_scroll_pixels_ != 0.0)
+                {
+                    view_.set_scroll_pixels(view_scroll_pixels_);
+                }
+                const auto pending_rows = pending_scroll_rows_.exchange(0, std::memory_order_relaxed);
+                if (pending_rows != 0.0)
+                {
+                    view_.scroll_by_pixels(pending_rows * row_height_px);
+                }
+                view_scroll_pixels_ = view_.scroll_pixels();
                 const auto history = view_.history_size();
                 auto pixels = view_.scroll_pixels();
                 if (pixels > 0.0 && history > history_size_)
@@ -1160,6 +1181,7 @@ class renderer_view_worker final
                     view_.scroll_by_pixels(static_cast<double>(history - history_size_) *
                                               row_height_px);
                     pixels = view_.scroll_pixels();
+                    view_scroll_pixels_ = pixels;
                 }
                 scroll_changed = resized || std::abs(pixels - scroll_pixels_) > 0.01 ||
                                  history != history_size_;
@@ -1490,6 +1512,8 @@ class renderer_view_worker final
     std::atomic_bool redraw_requested_{};
     std::atomic_bool atlas_upload_requested_{};
     std::atomic_bool transparent_background_{};
+    std::atomic<double> pending_scroll_rows_{};
+    double view_scroll_pixels_{};
 };
 
 } // namespace corehost::window

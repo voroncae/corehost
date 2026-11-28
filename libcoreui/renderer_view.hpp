@@ -172,6 +172,12 @@ class renderer_view final
         scroll_pixels_ = std::clamp(scroll_pixels_ + pixels, 0.0, max);
     }
 
+    void set_scroll_pixels(double pixels) noexcept
+    {
+        const auto max = static_cast<double>(history_size()) * scroll_row_height_;
+        scroll_pixels_ = std::clamp(pixels, 0.0, max);
+    }
+
     void resize(std::size_t new_width, std::size_t new_height)
     {
         screen_->resize(new_width, new_height, state_.default_style, true);
@@ -192,15 +198,35 @@ class renderer_view final
         return true;
     }
 
-    void copy_scrolled_rows(std::size_t, std::vector<screen::row_block> &rows, screen::style_table &styles,
+    void copy_scrolled_rows(std::size_t whole, std::vector<screen::row_block> &rows, screen::style_table &styles,
                             std::size_t extra_rows = 0)
     {
         rows.clear();
         styles = screen_->styles();
-        rows.resize(screen_->height() + extra_rows);
-        for (std::size_t y = 0; y < screen_->height(); ++y)
+        const auto history = screen_->history_size();
+        const auto start = history - std::min(whole, history);
+        const auto output_rows = screen_->height() + extra_rows;
+        rows.resize(output_rows);
+        for (std::size_t y = 0; y < output_rows; ++y)
         {
-            rows[y] = screen_->block(y);
+            const auto virtual_y = start + y;
+            if (virtual_y < history)
+            {
+                const auto line = screen_->history_line(virtual_y);
+                rows[y].cells.assign(line.begin(), line.end());
+                rows[y].state.flags = screen_->history_flags(virtual_y);
+                rows[y].state.command_exit_code = screen_->history_command_exit_code(virtual_y).value_or(
+                    screen::no_command_exit_code);
+                rows[y].graphemes = screen_->history_graphemes(virtual_y);
+            }
+            else
+            {
+                const auto screen_y = virtual_y - history;
+                if (screen_y < screen_->height())
+                {
+                    rows[y] = screen_->block(screen_y);
+                }
+            }
         }
     }
 
@@ -229,6 +255,11 @@ class renderer_view final
     renderer_view view{source.buffer().width(), source.buffer().height()};
     view.buffer().resize(source.buffer().width(), source.buffer().height(), source.state().default_style, true);
     view.buffer().styles() = source.buffer().styles();
+    view.buffer().set_history_limit(source.buffer().history_limit());
+    for (std::size_t index = 0; index < source.buffer().history_size(); ++index)
+    {
+        view.buffer().append_history(source.buffer().copy_history_row(index));
+    }
 
     view.rows.resize(view.height);
     for (std::size_t y = 0; y < view.height; ++y)
@@ -293,6 +324,11 @@ class renderer_view final
     renderer_view view{source.screen().width(), source.screen().height()};
     view.buffer().resize(view.width, view.height, source.state().default_style, true);
     view.buffer().styles() = source.screen().styles();
+    view.buffer().set_history_limit(source.screen().history_limit());
+    for (std::size_t index = 0; index < source.screen().history_size(); ++index)
+    {
+        view.buffer().append_history(source.screen().copy_history_row(index));
+    }
     const auto &image_table = source.screen().images();
     view.images.reserve(image_table.size());
     view.images.push_back(renderer_image{});

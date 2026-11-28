@@ -477,6 +477,8 @@ class screen_buffer final
     }
 
     [[nodiscard]] std::span<const cell> history_line(std::size_t index) const;
+    [[nodiscard]] history_row copy_history_row(std::size_t index) const;
+    void append_history(history_row row);
     [[nodiscard]] line_flags history_flags(std::size_t index) const noexcept;
     [[nodiscard]] std::optional<std::int32_t> history_command_exit_code(std::size_t index) const noexcept;
     void clear_history();
@@ -2234,6 +2236,21 @@ inline std::span<const cell> screen_buffer::history_line(std::size_t index) cons
         return {};
     }
     return std::span<const cell>{history_[index].cells};
+}
+
+inline history_row screen_buffer::copy_history_row(std::size_t index) const
+{
+    if (index >= history_.size())
+    {
+        return {};
+    }
+    return history_[index];
+}
+
+inline void screen_buffer::append_history(history_row row)
+{
+    history_.push_back(std::move(row));
+    trim_history();
 }
 
 inline line_flags screen_buffer::history_flags(std::size_t index) const noexcept

@@ -350,6 +350,7 @@ class real_window_app final
             {
                 composition_.clear();
             }
+            submit_view();
             return false;
         }
         return false;
@@ -359,8 +360,10 @@ class real_window_app final
     {
         if (event.wheel_delta != 0)
         {
+            LOG2("wheel delta=%d alternate=%d", event.wheel_delta, kernel_.screen().alternate_active() ? 1 : 0);
             if (!kernel_.screen().alternate_active())
             {
+                renderer_.scroll_by_rows(static_cast<double>(event.wheel_delta) / 120.0);
                 return;
             }
             kernel_.input().push(consoleinput::input_event{
