@@ -66,6 +66,25 @@ class real_window_app final
         kernel_.state().set_selection(anchor_x, anchor_y, caret_x, caret_y);
     }
 
+    [[nodiscard]] std::u16string uia_document_text()
+    {
+        std::unique_lock<win32::srwlock> lock{uia_mutex_};
+        std::u16string result;
+        for (std::size_t y = 0; y < uia_view_.buffer().height(); ++y)
+        {
+            for (std::size_t x = 0; x < uia_view_.buffer().width(); ++x)
+            {
+                const auto &cell = uia_view_.buffer().at(x, y);
+                if (!uia_view_.buffer().is_trailing(x, y))
+                {
+                    result.push_back(cell.primary());
+                }
+            }
+            result.push_back(u'\n');
+        }
+        return result;
+    }
+
     [[nodiscard]] bool copy_selection_to_clipboard()
     {
         return copy_selection();
@@ -83,6 +102,7 @@ class real_window_app final
     void start()
     {
 
+
         window_.start();
         if (config_.accessibility.uia_enable)
         {
@@ -90,6 +110,7 @@ class real_window_app final
             uia_provider_ = provider.as<IRawElementProviderSimple>();
             uia_events_ = provider.as<IUiaEvents>();
             window_.set_uia_root(uia_provider_.get());
+
         }
 
         window_.show();
@@ -288,8 +309,10 @@ class real_window_app final
         if (uia_provider_)
         {
             auto document = capture_renderer_view(kernel_, composition_, focused_);
-            std::unique_lock<win32::srwlock> lock{uia_mutex_};
-            uia_view_ = std::move(document);
+            {
+                std::unique_lock<win32::srwlock> lock{uia_mutex_};
+                uia_view_ = std::move(document);
+            }
             if (uia_events_)
             {
                 (void)uia_events_->NotifyTextChanged();

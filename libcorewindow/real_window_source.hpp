@@ -1,6 +1,7 @@
 #pragma once
 
 #include "source_mailbox.hpp"
+#include "utility/log.hpp"
 #include "window_tsf_input.hpp"
 
 #include "win32/event.hpp"
@@ -358,6 +359,7 @@ class real_window_source final
             return 0;
         }
         case WM_GETOBJECT:
+            LOG2("real_window_source WM_GETOBJECT lparam=%ld root=%p", static_cast<long>(lparam), static_cast<void *>(self->uia_root_));
             if (self->uia_root_ != nullptr && static_cast<LONG>(lparam) == UiaRootObjectId)
             {
                 return ::UiaReturnRawElementProvider(hwnd, wparam, lparam, self->uia_root_);

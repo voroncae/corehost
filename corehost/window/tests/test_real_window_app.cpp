@@ -32,11 +32,16 @@ int main()
 
     try
     {
-        corehost::window::window_client_process client{server.view(), L"test", L"cmd.exe /k echo hello", config};
+        corehost::window::window_client_process client{server.view(), L"test", L"cmd.exe /k echo UIA-HELLO", config};
         (void)client.wait_for(700);
         ::Sleep(500);
         client.terminate();
 
+        const auto text = app.uia_document_text();
+        if (text.find(u"UIA-HELLO") == std::u16string::npos)
+        {
+            std::fprintf(stderr, "app uia document missing text\n");
+        }
         app.select_cells(0, 0, 79, 9);
         if (!app.copy_selection_to_clipboard())
         {
