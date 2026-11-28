@@ -436,3 +436,10 @@ C8-LINE3`；
 - Python 3.15 REPL 截图 `C:\1\e9_python_fixed.png` 不再出现 `?[?2004h`；
 - 全量测试 48/48；
 - E9 标记 `[x]`。
+### 2026-11-29 C9a 鼠标转发（部分）
+
+- 修复 `fadfce9`：source 增加 right/middle down/up 与 moved；app 在 ENABLE_MOUSE_INPUT 下转发 `consoleinput::mouse_event`；
+- native probe 已看到右鍵与 mouse move：
+  `MOUSE X=10 Y=5 BUTTON=00000002`
+  `MOUSE X=2 Y=1 BUTTON=00000000 FLAGS=00000001`
+- 左鍵/中鍵同批事件未全部出现在 probe 文件，C9a 仍未标记 `[x]`。
