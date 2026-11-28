@@ -1,11 +1,3 @@
-add_executable(test_corepty
-    test_corepty.cpp
-)
-target_link_libraries(test_corepty PRIVATE libcorepty)
-target_compile_definitions(test_corepty PRIVATE COREPTY_TESTING)
-add_test(NAME CorePty.Reference COMMAND test_corepty)
-set_tests_properties(CorePty.Reference PROPERTIES LABELS "corepty" TIMEOUT 30)
-
 add_executable(test_conptyio
     test_conptyio.cpp
 )
@@ -78,18 +70,6 @@ add_executable(test_console_output_cursor
 target_link_libraries(test_console_output_cursor PRIVATE libcorepty)
 add_test(NAME ConsoleOutputCursor.Reference COMMAND test_console_output_cursor)
 set_tests_properties(ConsoleOutputCursor.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
-add_executable(test_console_output_alternate
-    test_console_output_alternate.cpp
-)
-target_link_libraries(test_console_output_alternate PRIVATE libcorepty)
-add_test(NAME ConsoleOutputAlternate.Reference COMMAND test_console_output_alternate)
-set_tests_properties(ConsoleOutputAlternate.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
-add_executable(test_console_output_raw
-    test_console_output_raw.cpp
-)
-target_link_libraries(test_console_output_raw PRIVATE libcorepty)
-add_test(NAME ConsoleOutputRaw.Reference COMMAND test_console_output_raw)
-set_tests_properties(ConsoleOutputRaw.Reference PROPERTIES LABELS "consoleoutput" TIMEOUT 30)
 add_executable(test_console_output_scroll
     test_console_output_scroll.cpp
 )

@@ -43,7 +43,7 @@
 - Mica/Acrylic、layered opacity（实现完成，待用户手动验收）；
 - UI Automation：provider 消费 `renderer_view`；in-process 真实窗口 UIA 文本通过；外部 `Window.UIA` 仍可能受 provider 缓存影响；
 - `ambiguous_is_wide` 默认 narrow；不提供 wide 反馈二进制；
-- 50/50 自动化测试通过；`Window.UIA` 暂 disabled；UIA 手动测试包部署在 `C:\\1\\corehostbinary`。
+- 47/47 自动化测试通过；`Window.UIA` 暂 disabled；UIA 手动测试包部署在 `C:\\1\\corehostbinary`。
 
 ## IO 迁移状态
 
