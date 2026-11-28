@@ -122,7 +122,7 @@ class console_raw_ingress final
                 }
                 else
                 {
-                    (void)line_.append(std::u16string_view{&character, 1});
+                    (void)line_.insert(character);
                 }
             }
             return;
@@ -131,6 +131,30 @@ class console_raw_ingress final
         if (event.type != consoleinput::input_event_type::key || !event.key.key_down)
         {
             return;
+        }
+
+        switch (event.key.key)
+        {
+        case consoleinput::virtual_key::left:
+            (void)line_.left();
+            return;
+        case consoleinput::virtual_key::right:
+            (void)line_.right();
+            return;
+        case consoleinput::virtual_key::home:
+            (void)line_.home();
+            return;
+        case consoleinput::virtual_key::end:
+            (void)line_.end();
+            return;
+        case consoleinput::virtual_key::del:
+            (void)line_.del();
+            return;
+        case consoleinput::virtual_key::insert:
+            (void)line_.toggle_insert();
+            return;
+        default:
+            break;
         }
 
         const auto character = event.key.character;
@@ -153,7 +177,7 @@ class console_raw_ingress final
         }
         else if (character >= 0x20)
         {
-            (void)line_.append(std::u16string_view{&character, 1});
+            (void)line_.insert(character);
         }
     }
 

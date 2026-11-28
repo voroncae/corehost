@@ -38,6 +38,17 @@ int main()
         return EXIT_FAILURE;
     }
 
+    input_ingress.feed_input(u"AB");
+    input_ingress.feed_input(u"\x1b[D");
+    input_ingress.feed_input(u"X\r");
+    const auto edited_count = raw_ingress.read(std::span<char>{cooked, sizeof(cooked)});
+    if (edited_count != 5 || cooked[0] != 'A' || cooked[1] != 'X' || cooked[2] != 'B' || cooked[3] != '\r' ||
+        cooked[4] != '\n')
+    {
+        std::fprintf(stderr, "cooked cursor edit failed\n");
+        return EXIT_FAILURE;
+    }
+
     input_ingress.feed_input(u"\x03");
     if (raw_ingress.read(std::span<char>{cooked, sizeof(cooked)}) != 0 || !raw_ingress.take_alerted())
     {
