@@ -5,12 +5,14 @@
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
+#include "win32/srwlock.hpp"
 #include "win32/thread.hpp"
 
 #include <Windows.h>
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 
@@ -90,6 +92,7 @@ class real_window_source final
 
     void set_caret_rect(RECT caret) noexcept
     {
+        std::unique_lock<win32::srwlock> lock{tsf_lock_};
         if (tsf_)
         {
             tsf_->set_caret_rect(caret);
@@ -215,7 +218,10 @@ class real_window_source final
             drain_tsf();
         }
 
-        tsf_.reset();
+        {
+            std::unique_lock<win32::srwlock> lock{tsf_lock_};
+            tsf_.reset();
+        }
         if (com_initialized)
         {
             ::CoUninitialize();
@@ -326,6 +332,7 @@ class real_window_source final
     bool enable_tsf_{};
     HWND hwnd_{};
     std::unique_ptr<window_tsf_input> tsf_;
+    win32::srwlock tsf_lock_;
     win32::event ready_{win32::create_tag, true, false};
     coreio::source_mailbox<window_input_event> mailbox_;
     win32::basic_thread thread_;
