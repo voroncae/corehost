@@ -284,3 +284,9 @@ Windows PowerShell 的 console 输入/输出实现不保证代理对（surrogate
 - 2026-11-28 `C:\1\checklist_b.png`：
   - B1 16 色、B2 256 色、B3 RGB、B4 粗体/斜体/下划线/反显/删除线、B5 reset、B6 CJK、B8 combining、B10 line drawing、B11 tab/backspace/CR 均重新可见；
   - B9/B12-B18 未在本次截图完整覆盖，仍为 `[ ]` 或 `[-]`。
+### B12-B18 重新测试尝试
+
+- `C:\1\b12.png`、`b13.png`、`b14.png` 由 PowerShell `OpenStandardOutput().Write` 生成；
+- 观察到 CSI `[10;20H` 等被当作普通文本显示，SGR 颜色仍生效；
+- 该方法可能走了 console API 文本路径而不是 VT raw 路径，不能据此判定 B12-B18；
+- 这些项保持 `[ ]`，下一步改用 native VT client（WriteConsole/WriteFile + VT mode）重新测试。
