@@ -111,11 +111,11 @@ review 目标：修复根因，不降低性能。
 - [ ] B14 EL/ED 各模式
   - EL0/EL1/EL2/ED0 可视化通过；ED1/ED2 清屏后仅保留光标行，验证通过。
 - [ ] B15 scroll region、LF/IND/RI
-- [ ] B16 alternate screen 1049 进入/退出
+- [x] B16 alternate screen 1049 进入/退出
   - MAIN-BEFORE/MAIN-AFTER 恢复，ALT 内容未残留。
-- [ ] B17 OSC 0/2 窗口标题
+- [x] B17 OSC 0/2 窗口标题
   - `TITLE-OSC` 通过；`[Console]::Write` 不触发，PowerShell 使用 `Write-Host` 时触发。
-- [ ] B18 OSC 8 hyperlink
+- [x] B18 OSC 8 hyperlink
   - 无 `id=` 的 OSC8 曾导致访问冲突：parser 未清空旧 `id` view；已修复并加 parser 测试。
   - 当前可打开/关闭 hyperlink，未验证点击行为。
 - [-] B20 focus in/out 报告：`?1004` 已转发；原版 conhost 对照未观察到 FOCUS 事件，非 corehost 回归。
@@ -376,3 +376,10 @@ C8-LINE3`；
 - B17：窗口标题仍为 `corehost`，OSC 0 未生效；
 - B18：hyperlink 文本可见，但未验证点击；
 - B16/B17/B18 均未标记 `[x]`，下一步对照 `92527dd` 旧实现的 alternate/title 处理。
+### 2026-11-29 B16-B18 通过
+
+- 修正测试客户端：alternate 必须使用 `ESC[?1049h/l`，之前漏了 `?`；
+- B16：`C:\1\b16_18_fixed.png` 只显示 `B16-MAIN-BEFORE`/`B16-MAIN-AFTER`，ALT 内容不残留；
+- B17：修复 `capture_renderer_view` 未复制 `title_changed`，标题显示 `B17-TITLE-OK`；
+- B18：hyperlink 文本显示正常，未验证点击；
+- 提交 `b6e89ca`；全量 48/48。
