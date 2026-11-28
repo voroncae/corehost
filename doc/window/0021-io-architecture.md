@@ -376,5 +376,14 @@ UIA 使用独立的 `uia_document` 请求/响应：
 - render_worker 改为模板 consumer，不持有 console/console_mutex；
 - 不调用 clear_damage；
 - 空闲等待 INFINITE；只有 blink/有限动画允许 timeout。
+### renderer_view 实施前置
 
+renderer_view consumer 不是简单替换类型。render_worker 仍包含：
 
+- resize 时调用 console.resize；
+- scroll 时调用 console.scroll_by_pixels；
+- 调用 copy_updates/copy_scrolled_rows；
+- 读取 state/cursor/selection/composition/focus。
+
+这些 scroll/resize 副作用必须先移到独立的 UI scroll model；否则
+renderer_view 只能复制 console API，等于把旧语义重新引入。
