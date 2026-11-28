@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace corehost::window
@@ -32,25 +34,46 @@ struct renderer_image
     std::uint64_t generation{};
 };
 
-struct renderer_view
+// Complete renderer snapshot. It owns a screen/state copy so render_worker can
+// be instantiated without console&; scroll/resize are model state, not calls
+// back into the console.
+class renderer_view final
 {
-    std::size_t width{};
-    std::size_t height{};
-    std::vector<renderer_row> rows;
-    std::vector<renderer_image> images;
-    screen::cursor_state cursor;
-    screen::selection_range selection;
-    std::u16string title;
-    std::u16string composition;
-    bool focused{};
-    double scroll_pixels{};
-    std::size_t history_size{};
-    float cell_width{};
-    float cell_height{};
+  public:
+    renderer_view(std::size_t width, std::size_t height)
+        : width{width}, height{height}, screen_{std::make_unique<screen::screen_buffer>(width, height)},
+          state_{width, height}
+    {
+    }
+
+    renderer_view(const renderer_view &) = delete;
+    renderer_view &operator=(const renderer_view &) = delete;
+    renderer_view(renderer_view &&) noexcept = default;
+    renderer_view &operator=(renderer_view &&) noexcept = default;
+
+    [[nodiscard]] screen::screen_buffer &buffer() noexcept
+    {
+        return *screen_;
+    }
+
+    [[nodiscard]] const screen::screen_buffer &buffer() const noexcept
+    {
+        return *screen_;
+    }
+
+    [[nodiscard]] screen::console_state &state() noexcept
+    {
+        return state_;
+    }
+
+    [[nodiscard]] const screen::selection_range &selection() const noexcept
+    {
+        return state_.selection();
+    }
 
     [[nodiscard]] bool selection_contains(std::size_t x, std::size_t y) const noexcept
     {
-        return selection.active && selection.contains(x, y);
+        return state_.selection().active && state_.selection().contains(x, y);
     }
 
     [[nodiscard]] const screen::image_fragment *image_of(const screen::cell &value) const noexcept
@@ -61,20 +84,121 @@ struct renderer_view
 
     [[nodiscard]] const screen::image_pixels *image_pixels(std::uint32_t image_id) const noexcept
     {
-        const auto found = std::find_if(images.begin(), images.end(),
-                                        [image_id](const renderer_image &image) {
-                                            return image.fragment.image_id == image_id;
-                                        });
+        const auto found = std::find_if(images.begin(), images.end(), [image_id](const renderer_image &image) {
+            return image.fragment.image_id == image_id;
+        });
         return found == images.end() ? nullptr : &found->pixels;
     }
+
+    [[nodiscard]] std::size_t history_size() const noexcept
+    {
+        return screen_->history_size();
+    }
+
+    [[nodiscard]] double scroll_pixels() const noexcept
+    {
+        return scroll_pixels_;
+    }
+
+    [[nodiscard]] float cell_width() const noexcept
+    {
+        return cell_width_;
+    }
+
+    [[nodiscard]] float cell_height() const noexcept
+    {
+        return cell_height_;
+    }
+
+    [[nodiscard]] std::u16string_view ime_composition() const noexcept
+    {
+        return composition_;
+    }
+
+    [[nodiscard]] bool has_focus() const noexcept
+    {
+        return focused_;
+    }
+
+    [[nodiscard]] bool scrollbar_hovered() const noexcept
+    {
+        return scrollbar_hovered_;
+    }
+
+    void set_scroll_row_height(float value) noexcept
+    {
+        scroll_row_height_ = value > 0.0f ? value : 1.0f;
+    }
+
+    void set_cell_metrics(float width, float height) noexcept
+    {
+        cell_width_ = width;
+        cell_height_ = height;
+    }
+
+    void scroll_by_pixels(double pixels) noexcept
+    {
+        const auto max = static_cast<double>(history_size()) * scroll_row_height_;
+        scroll_pixels_ = std::clamp(scroll_pixels_ + pixels, 0.0, max);
+    }
+
+    void resize(std::size_t new_width, std::size_t new_height)
+    {
+        screen_->resize(new_width, new_height, state_.default_style, true);
+        state_.resize(new_width, new_height);
+        width = new_width;
+        height = new_height;
+    }
+
+    bool copy_updates(std::vector<screen::row_block> &rows, screen::style_table &styles)
+    {
+        rows.clear();
+        styles = screen_->styles();
+        rows.resize(screen_->height());
+        for (std::size_t y = 0; y < screen_->height(); ++y)
+        {
+            rows[y] = screen_->block(y);
+        }
+        return true;
+    }
+
+    void copy_scrolled_rows(std::size_t, std::vector<screen::row_block> &rows, screen::style_table &styles,
+                            std::size_t extra_rows = 0)
+    {
+        rows.clear();
+        styles = screen_->styles();
+        rows.resize(screen_->height() + extra_rows);
+        for (std::size_t y = 0; y < screen_->height(); ++y)
+        {
+            rows[y] = screen_->block(y);
+        }
+    }
+
+    std::size_t width{};
+    std::size_t height{};
+    std::vector<renderer_row> rows;
+    std::vector<renderer_image> images;
+    screen::cursor_state cursor;
+    screen::selection_range selection_copy;
+    std::u16string title;
+    std::u16string composition_;
+    bool focused_{};
+    double scroll_pixels_{};
+    float cell_width_{1.0f};
+    float cell_height_{1.0f};
+    bool scrollbar_hovered_{};
+    float scroll_row_height_{1.0f};
+
+  private:
+    std::unique_ptr<screen::screen_buffer> screen_;
+    screen::console_state state_;
 };
 
-// Full renderer snapshot. The renderer consumes this instead of console&.
 [[nodiscard]] inline renderer_view capture_renderer_view(console &source)
 {
-    renderer_view view;
-    view.width = source.buffer().width();
-    view.height = source.buffer().height();
+    renderer_view view{source.buffer().width(), source.buffer().height()};
+    view.buffer().resize(source.buffer().width(), source.buffer().height(), source.state().default_style, true);
+
     view.rows.resize(view.height);
     for (std::size_t y = 0; y < view.height; ++y)
     {
@@ -82,11 +206,16 @@ struct renderer_view
         row.cells.resize(view.width);
         for (std::size_t x = 0; x < view.width; ++x)
         {
-            const auto &cell = source.buffer().at(x, y);
+            const auto &value = source.buffer().at(x, y);
             auto &target = row.cells[x];
-            target.value = cell;
-            const auto cluster = source.buffer().cluster_of(y, cell);
+            target.value = value;
+            const auto cluster = source.buffer().cluster_of(y, value);
             target.cluster.assign(cluster.begin(), cluster.end());
+            if (!cluster.empty())
+            {
+                (void)view.buffer().write_cluster(x, y, cluster, value.style(), static_cast<screen::cell_width>(value.width()),
+                                                  value.hyperlink(), value.flags());
+            }
         }
     }
 
@@ -105,14 +234,18 @@ struct renderer_view
     }
 
     view.cursor = source.state().cursor();
-    view.selection = source.selection();
+    view.state().set_cursor(view.cursor.x, view.cursor.y);
+    view.state().title = source.state().title;
     view.title = source.state().title;
-    view.composition.assign(source.ime_composition());
-    view.focused = source.has_focus();
-    view.scroll_pixels = source.scroll_pixels();
-    view.history_size = source.history_size();
-    view.cell_width = source.cell_width();
-    view.cell_height = source.cell_height();
+    view.state().set_selection(source.selection().anchor_x, source.selection().anchor_y, source.selection().caret_x,
+                               source.selection().caret_y, source.selection().mode);
+    view.composition_ = std::u16string{source.ime_composition()};
+    view.focused_ = source.has_focus();
+    view.scrollbar_hovered_ = source.scrollbar_hovered();
+    view.scroll_pixels_ = source.scroll_pixels();
+    view.scroll_row_height_ = source.scroll_row_height();
+    view.cell_width_ = source.cell_width();
+    view.cell_height_ = source.cell_height();
     return view;
 }
 

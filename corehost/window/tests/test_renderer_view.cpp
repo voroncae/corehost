@@ -21,10 +21,16 @@ int main()
         return EXIT_FAILURE;
     }
 
-    if (view.title != u"title" || !view.selection.active || !view.focused || view.cell_width != 8.0f ||
-        view.cell_height != 16.0f)
+    if (view.title != u"title" || !view.selection().active || !view.has_focus() || view.cell_width() != 8.0f ||
+        view.cell_height() != 16.0f)
     {
         std::fprintf(stderr, "renderer view state failed\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!view.selection_contains(0, 0) || view.selection_contains(2, 0))
+    {
+        std::fprintf(stderr, "renderer view selection helper failed\n");
         return EXIT_FAILURE;
     }
 
