@@ -9,7 +9,7 @@
 | 序号 | 模块 | 状态 | commit | 验证 |
 |---:|---|---|---|---|
 | 1 | console_kernel | 已完成 | `d2abe35` | 全量 15/15，`ConsoleKernel.Reference` |
-| 2 | source_mailbox | 未开始 | - | - |
+| 2 | source_mailbox | 已完成 | `289050d` | 全量 16/16，`SourceMailbox.Reference` |
 | 3 | pseudo_window_source | 未开始 | - | - |
 | 4 | pty_input_source | 未开始 | - | - |
 | 5 | pty_signal_source | 未开始 | - | - |
@@ -22,7 +22,7 @@
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前只完成模块 1。模块 2 尚未创建任何文件。
+当前已完成模块 1–2。模块 3 尚未创建任何文件。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -49,7 +49,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `15/15` tests passed；
+- `16/16` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -395,7 +395,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 15/15；
+- 全量 tests 16/16；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
