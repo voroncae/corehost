@@ -5,6 +5,7 @@
 #include "image.hpp"
 #include "screen_buffer.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -46,6 +47,26 @@ struct renderer_view
     std::size_t history_size{};
     float cell_width{};
     float cell_height{};
+
+    [[nodiscard]] bool selection_contains(std::size_t x, std::size_t y) const noexcept
+    {
+        return selection.active && selection.contains(x, y);
+    }
+
+    [[nodiscard]] const screen::image_fragment *image_of(const screen::cell &value) const noexcept
+    {
+        const auto id = value.image_fragment_id();
+        return id < images.size() ? &images[id].fragment : nullptr;
+    }
+
+    [[nodiscard]] const screen::image_pixels *image_pixels(std::uint32_t image_id) const noexcept
+    {
+        const auto found = std::find_if(images.begin(), images.end(),
+                                        [image_id](const renderer_image &image) {
+                                            return image.fragment.image_id == image_id;
+                                        });
+        return found == images.end() ? nullptr : &found->pixels;
+    }
 };
 
 // Full renderer snapshot. The renderer consumes this instead of console&.
