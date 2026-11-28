@@ -153,7 +153,7 @@ review 目标：修复根因，不降低性能。
   - Ctrl+Break 在 interactive PowerShell 显示 `^C`；ping 本身不支持 Ctrl+Break，不能作为失败依据。
   - cooked `Read-Host` 阻塞时 Ctrl+C 能完成 pending read 并退出；
   - raw `[Console]::ReadLine()` 按 conhost 语义 Ctrl+C 不终止，不作为失败。
-- [ ] C7 Ctrl+Z（报告为 KEY=Z CHAR=26 MOD=Control）
+- [x] C7 Ctrl+Z（报告为 KEY=Z CHAR=26 MOD=Control）
   - 收到 VK=0x5A CHAR=0x1A control=0x8。
 - [x] C8 多行粘贴
   - 原生客户端 `native_echo.exe` 使用继承 std handles，粘贴 3 行（末尾带换行）得到 3 条 NATIVE-LINE；
@@ -403,3 +403,10 @@ C8-LINE3`；
   - Ctrl+Z：`VK=5a STATE=00000008`
   - Shift+Tab：`VK=09 STATE=00000010`
 - C3 标记 `[x]`。
+### 2026-11-29 C7 通过
+
+- native probe 记录：
+  `VK=5a CHAR=001a STATE=00000008 DOWN=1`
+- 单个 key event 同时含 Z、CHAR 0x1A、Control；
+- 修复提交 `fix: combine Control+letter into one key event`；
+- C7 标记 `[x]`。
