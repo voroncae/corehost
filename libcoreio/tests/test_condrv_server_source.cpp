@@ -56,6 +56,12 @@ int main()
     }
 
     source.stop_and_join();
+    if (::WaitForSingleObject(source.stopped_event().get(), 0) != WAIT_OBJECT_0)
+    {
+        std::fprintf(stderr, "condrv source did not report stop\n");
+        return EXIT_FAILURE;
+    }
+
     std::printf("condrv server source test passed\n");
     return EXIT_SUCCESS;
 }

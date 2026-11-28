@@ -30,7 +30,8 @@ class condrv_server_source final
     };
 
     explicit condrv_server_source(Transport &transport)
-        : transport_{transport}, stop_{win32::create_tag, true, false}, done_{win32::create_tag, false, false}
+        : transport_{transport}, stop_{win32::create_tag, true, false}, done_{win32::create_tag, false, false},
+          stopped_{win32::create_tag, true, false}
     {
     }
 
@@ -64,6 +65,11 @@ class condrv_server_source final
     [[nodiscard]] win32::handle_view space_event() const noexcept
     {
         return mailbox_.space_event();
+    }
+
+    [[nodiscard]] win32::handle_view stopped_event() const noexcept
+    {
+        return stopped_.view();
     }
 
   private:
@@ -102,6 +108,15 @@ class condrv_server_source final
 
     void run()
     {
+        struct stop_guard
+        {
+            win32::event &event;
+            ~stop_guard()
+            {
+                (void)::SetEvent(event.get());
+            }
+        } guard{stopped_};
+
         io_msg message{};
         CD_IO_COMPLETE *previous = nullptr;
 
@@ -152,6 +167,7 @@ class condrv_server_source final
     Transport &transport_;
     win32::event stop_;
     win32::event done_;
+    win32::event stopped_;
     source_mailbox<frame> mailbox_;
     win32::basic_thread thread_;
 };

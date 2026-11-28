@@ -68,12 +68,13 @@ class conpty_app final
             signal_.ready_event().get(),
             server_.ready_event().get(),
             window_.close_requested().get(),
+            server_.stopped_event().get(),
         };
 
         for (;;)
         {
-            const auto wait = ::WaitForMultipleObjects(5, waits, FALSE, INFINITE);
-            if (wait == WAIT_OBJECT_0 + 4 || wait == WAIT_OBJECT_0)
+            const auto wait = ::WaitForMultipleObjects(6, waits, FALSE, INFINITE);
+            if (wait == WAIT_OBJECT_0 + 5 || wait == WAIT_OBJECT_0)
             {
                 break;
             }
