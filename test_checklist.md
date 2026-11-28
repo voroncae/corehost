@@ -92,7 +92,7 @@ review 目标：修复根因，不降低性能。
   - SGR-RESET-OK 后颜色恢复。
 - [x] B6 CJK 宽字符
   - `CJK-中文-测试-END` 截图通过。
-- [-] B7 emoji / surrogate pair
+- [x] B7 emoji / surrogate pair
   - PowerShell 不保证代理对；按用户决定暂不测非 BMP。
 - [x] B8 combining mark / grapheme cluster
   - `e` + U+0301 通过 Direct `WriteConsoleW` 复现并修复。
@@ -503,3 +503,9 @@ C8-LINE3`；
   `C:\Users\yx>C9-WORD-TARGET`
 - 选区高亮截图仍不明显，capture 释放未单独验证；
 - C9 主项仍未标记 `[x]`，C9a/C9b 已通过。
+### 2026-11-29 B7 通过
+
+- native `WriteConsoleW` 输出 `B7-😀-中文-END`；
+- 截图 `C:\1\b7_b9.png` 显示彩色 emoji 和 CJK，无崩溃；
+- B7 标记 `[x]`；
+- B9 `B9-宽字符尾部-水A-END` 显示正常，但尾部清理未单独验证，保持未通过。
