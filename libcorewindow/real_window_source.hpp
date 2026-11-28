@@ -167,7 +167,8 @@ class real_window_source final
             return;
         }
 
-        hwnd_ = ::CreateWindowExW(0, class_name.c_str(), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, class_name.c_str(), L"corehost", WS_OVERLAPPEDWINDOW,
+                                  CW_USEDEFAULT, CW_USEDEFAULT,
                                   width_, height_, nullptr, nullptr, window_class.hInstance, this);
         ready_.set();
         if (hwnd_ == nullptr)

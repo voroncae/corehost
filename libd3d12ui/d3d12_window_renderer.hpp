@@ -512,6 +512,8 @@ class d3d12_window_renderer final
         backbuffers_[0] = {};
         backbuffers_[1] = {};
         winrt::check_hresult(swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0));
+        winrt::check_hresult(composition_visual_->SetContent(swapchain_.get()));
+        winrt::check_hresult(composition_device_->Commit());
         create_rtvs();
         render();
     }
