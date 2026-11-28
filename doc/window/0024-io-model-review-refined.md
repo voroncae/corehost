@@ -131,6 +131,9 @@ private:
 - 正常：`PeekMessage` 取输入，推进 mailbox；
 - `input_slot` 满：停止取 `WM_CHAR`/`WM_KEYDOWN`，仍处理
   `WM_CLOSE`/`WM_PAINT`/`WM_SIZE`；
+- 满时不能用 `QS_ALLINPUT` 等待，否则输入消息会让 wait 立即返回；
+  改为等待 `space_` + `QS_PAINT | QS_POSTMESSAGE | QS_SENDMESSAGE`，
+  并用带过滤的 `PeekMessage` 只取控制消息；
 - 未取走的输入消息留在 Windows 消息队列，不丢键；
 - 不调用 kernel，不持有 console 锁。
 
