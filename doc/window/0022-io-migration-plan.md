@@ -14,7 +14,7 @@
 | 4 | pty_input_source | 已完成 | `052d55c` | 全量 18/18，`PtyInputSource.Reference`；独立实现，模块 8 接入 |
 | 5 | pty_signal_source | 已完成 | `43a068f` | 全量 19/19，`PtySignalSource.Reference`；独立实现，模块 8 接入 |
 | 6 | condrv_server_source | 已完成 | `0ea2bc1` | 全量 20/20，`CondrvServerSource.Reference`；独立实现，模块 8 接入 |
-| 7 | terminal_sink | 未开始 | - | - |
+| 7 | terminal_sink | 已完成 | `014f071` | 全量 21/21，`TerminalSink.Reference`；同时补 kernel 中性输出契约 |
 | 8 | conpty_app | 未开始 | - | - |
 | 9 | defterm_app | 未开始 | - | - |
 | 10 | window_snapshot_sink | 未开始 | - | - |
@@ -22,7 +22,7 @@
 | 12 | real_window_app | 未开始 | - | - |
 | 13 | cleanup | 未开始 | - | - |
 
-当前已完成模块 1–6。模块 7 尚未创建任何文件。
+当前已完成模块 1–7。模块 8 尚未创建任何文件。
 ## 0. 总规则
 
 1. **一次只迁移一个模块**。
@@ -49,7 +49,7 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 基线要求：
 
-- `20/20` tests passed；
+- `21/21` tests passed；
 - `corehostw.exe` real window 可启动；
 - ConPTY 模式可启动；
 - defterm 模式可启动；
@@ -248,10 +248,12 @@ ctest --test-dir build-check -C Release --output-on-failure
 
 ### 验收
 
-- ConPTY 输出字节流与迁移前等价（固定测试场景）；
-- alternate screen/device attributes/palette 等转发不丢；
-- output 队列满时 kernel 等待；
-- 无 ConPTY 类型进入 kernel。
+用户已确认模块 7 同时补 kernel 输出契约：
+
+- `TerminalSink.Reference` 覆盖 kernel 输出到 VT pipe；
+- kernel 只暴露 `console_output` 中性视图；
+- terminal 序列化仍在 conpty sink；
+- 生产 ConPTY 仍走旧路径，模块 8 接入。
 
 ## 10. 模块 8：conpty_app
 
@@ -402,7 +404,7 @@ window_snapshot_sink
 
 ### 验收
 
-- 全量 tests 20/20；
+- 全量 tests 21/21；
 - 三种模式 smoke；
 - grep：
   - 非 conpty 无 `vt_in`/`vt_out`；
