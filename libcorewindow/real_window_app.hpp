@@ -267,6 +267,7 @@ class real_window_app final
         {
         case window_input_event::kind::text: {
             scrollbar_focused_ = false;
+            stop_scroll_repeat();
             auto key = consoleinput::key_from_character(event.character);
             key.control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
                                                             (event.shift ? 0x0010U : 0U) |
@@ -355,6 +356,9 @@ class real_window_app final
                 submit_view();
             }
             return false;
+        case window_input_event::kind::timer:
+            (void)handle_scroll_timer();
+            return false;
         case window_input_event::kind::close:
             return true;
         case window_input_event::kind::composition:
@@ -367,6 +371,7 @@ class real_window_app final
                 composition_.clear();
                 scrollbar_focused_ = false;
                 dragging_scrollbar_ = false;
+                stop_scroll_repeat();
             }
             submit_view();
             return false;
@@ -465,9 +470,63 @@ class real_window_app final
         }
     }
 
-    bool handle_scrollbar_mouse(const window_input_event &event)
+    enum class scroll_repeat_action
     {
-        RECT client{};
+        none,
+        line_up,
+        line_down,
+        page_up,
+        page_down,
+    };
+
+    void start_scroll_repeat(scroll_repeat_action action)
+    {
+        repeat_action_ = action;
+        repeat_started_ = ::GetTickCount64();
+        if (repeat_timer_ == 0)
+        {
+            repeat_timer_ = ::SetTimer(window_.handle(), 1, 80, nullptr);
+        }
+    }
+
+    void stop_scroll_repeat()
+    {
+        repeat_action_ = scroll_repeat_action::none;
+        if (repeat_timer_ != 0)
+        {
+            (void)::KillTimer(window_.handle(), repeat_timer_);
+            repeat_timer_ = 0;
+        }
+    }
+
+    bool handle_scroll_timer()
+    {
+        if (repeat_action_ == scroll_repeat_action::none ||
+            ::GetTickCount64() - repeat_started_ < 400)
+        {
+            return false;
+        }
+        switch (repeat_action_)
+        {
+        case scroll_repeat_action::line_up:
+            renderer_.scroll_by_rows(1.0);
+            return true;
+        case scroll_repeat_action::line_down:
+            renderer_.scroll_by_rows(-1.0);
+            return true;
+        case scroll_repeat_action::page_up:
+            renderer_.scroll_by_rows(static_cast<double>(std::max<std::size_t>(renderer_.grid_rows(), 1)));
+            return true;
+        case scroll_repeat_action::page_down:
+            renderer_.scroll_by_rows(-static_cast<double>(std::max<std::size_t>(renderer_.grid_rows(), 1)));
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    bool handle_scrollbar_mouse(const window_input_event &event)
+    {        RECT client{};
         if (::GetClientRect(window_.handle(), &client) == FALSE || client.bottom <= 0 || client.right <= 0)
         {
             dragging_scrollbar_ = false;
@@ -477,6 +536,7 @@ class real_window_app final
         if (event.button == window_input_event::mouse_button::left && !event.moved && !event.button_down)
         {
             renderer_.set_scrollbar_arrow_pressed(-1);
+            stop_scroll_repeat();
         }
         if (history == 0)
         {
@@ -513,6 +573,7 @@ class real_window_app final
             {
                 scrollbar_focused_ = false;
                 dragging_scrollbar_ = false;
+                stop_scroll_repeat();
                 return false;
             }
             scrollbar_focused_ = true;
@@ -520,18 +581,21 @@ class real_window_app final
             {
                 dragging_scrollbar_ = true;
                 drag_last_y_ = event.mouse_y;
+                stop_scroll_repeat();
                 return true;
             }
             if (hit == scrollbar::hit_target::arrow_up)
             {
                 renderer_.set_scrollbar_arrow_pressed(0);
                 renderer_.scroll_by_rows(1.0);
+                start_scroll_repeat(scroll_repeat_action::line_up);
                 return true;
             }
             if (hit == scrollbar::hit_target::arrow_down)
             {
                 renderer_.set_scrollbar_arrow_pressed(1);
                 renderer_.scroll_by_rows(-1.0);
+                start_scroll_repeat(scroll_repeat_action::line_down);
                 return true;
             }
             if (event.shift)
@@ -542,16 +606,19 @@ class real_window_app final
                 const auto jump_top = static_cast<double>(fraction) * static_cast<double>(history);
                 const auto jump_row = static_cast<std::size_t>(std::llround(static_cast<double>(history) - jump_top));
                 renderer_.set_scroll_row(std::min(jump_row, history));
+                stop_scroll_repeat();
                 return true;
             }
             if (hit == scrollbar::hit_target::above_thumb)
             {
                 renderer_.scroll_by_rows(static_cast<double>(rows));
+                start_scroll_repeat(scroll_repeat_action::page_up);
                 return true;
             }
             if (hit == scrollbar::hit_target::below_thumb)
             {
                 renderer_.scroll_by_rows(-static_cast<double>(rows));
+                start_scroll_repeat(scroll_repeat_action::page_down);
                 return true;
             }
             return true;
@@ -826,6 +893,9 @@ class real_window_app final
     bool scrollbar_focused_{};
     bool dragging_scrollbar_{};
     int drag_last_y_{};
+    scroll_repeat_action repeat_action_{scroll_repeat_action::none};
+    UINT_PTR repeat_timer_{};
+    ULONGLONG repeat_started_{};
     win32::event input_space_{win32::create_tag, true, false};
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};

@@ -33,6 +33,7 @@ struct window_input_event
         mouse,
         resize,
         focus,
+        timer,
         close,
     };
 
@@ -356,6 +357,12 @@ class real_window_source final
             event.shift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
             event.control = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
             event.alt = (::GetKeyState(VK_MENU) & 0x8000) != 0;
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_TIMER: {
+            window_input_event event;
+            event.type = window_input_event::kind::timer;
             (void)self->mailbox_.try_push(std::move(event));
             return 0;
         }
