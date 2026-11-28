@@ -23,7 +23,7 @@
 | 13 | real_window_source | 已完成：HWND/消息/输入背压 | `df6fdfc` | 全量 34/34，`Window.RealSource` |
 | 14 | window_tsf_input | 已完成 | `a57b519` | 全量 37/37，`Window.TsfDisabled`、`Window.TsfEnabled`、`Window.TsfBridge` |
 | 15 | window_clipboard | 已完成 | `c18e2e1` | 全量 38/38，`Window.Clipboard` |
-| 16 | window_renderer_snapshot | 进行中：renderer_view 快照已完成，render_worker 模板化未完成 | `2a20ce9` | 全量 39/39，`Window.RendererView` |
+| 16 | window_renderer_snapshot | 进行中：renderer_view + selection/image helpers 已完成，render_worker 模板化未完成 | `a8523bf` | 全量 39/39，`Window.RendererView` |
 | 17 | real_window_app | 未开始 | - | - |
 | 18 | window_uia | 未开始 | - | - |
 | 19 | cleanup | 未开始 | - | - |
