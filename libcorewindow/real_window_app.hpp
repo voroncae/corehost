@@ -121,6 +121,12 @@ class real_window_app final
         kernel_.api().set_window_handle(reinterpret_cast<std::uintptr_t>(window_.handle()));
         submit_view();
         renderer_.start(window_.handle());
+        (void)::WaitForSingleObject(renderer_.grid_event().get(), 1000);
+        if (renderer_.grid_columns() > 1 && renderer_.grid_rows() > 1)
+        {
+            kernel_ingress_.apply_resize(static_cast<std::uint16_t>(renderer_.grid_columns()),
+                                         static_cast<std::uint16_t>(renderer_.grid_rows()));
+        }
         LOG2("app server start");
         server_.start();
     }
@@ -257,7 +263,8 @@ class real_window_app final
             kernel_ingress_.feed_input(event.text);
             return false;
         case window_input_event::kind::resize:
-            kernel_ingress_.apply_resize(static_cast<std::uint16_t>(event.width), static_cast<std::uint16_t>(event.height));
+            // WM_SIZE reports client pixels. The renderer converts it to grid
+            // columns/rows; do not reinterpret pixels as console cells.
             return false;
         case window_input_event::kind::close:
             return true;

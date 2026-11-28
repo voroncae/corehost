@@ -48,7 +48,7 @@ class renderer_view_worker final
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
                 config.font.rendering_mode},
-          damage_event_{damage_event}
+          damage_event_{damage_event}, grid_event_{win32::create_tag, false, false}
     {
     }
 
@@ -85,6 +85,21 @@ class renderer_view_worker final
     {
         view_provider_ = provider;
         view_provider_context_ = context;
+    }
+
+    [[nodiscard]] std::size_t grid_columns() const noexcept
+    {
+        return grid_columns_.load(std::memory_order_relaxed);
+    }
+
+    [[nodiscard]] std::size_t grid_rows() const noexcept
+    {
+        return grid_rows_.load(std::memory_order_relaxed);
+    }
+
+    [[nodiscard]] win32::handle_view grid_event() const noexcept
+    {
+        return grid_event_.view();
     }
 
     void submit(renderer_view &&view)
@@ -1117,6 +1132,9 @@ class renderer_view_worker final
                     view_.resize(desired_columns, desired_rows);
                     columns = desired_columns;
                     rows = desired_rows;
+                    grid_columns_.store(desired_columns, std::memory_order_relaxed);
+                    grid_rows_.store(desired_rows, std::memory_order_relaxed);
+                    grid_event_.set();
                     cell_state_.assign(columns * (rows + 1), screen::cell{});
                     resized = true;
                 }
@@ -1450,6 +1468,9 @@ class renderer_view_worker final
     win32::basic_thread thread_;
     win32::event stop_event_{win32::create_tag, true, false};
     win32::event wake_event_{win32::create_tag, false, false};
+    win32::event grid_event_{win32::create_tag, false, false};
+    std::atomic<std::size_t> grid_columns_{1};
+    std::atomic<std::size_t> grid_rows_{1};
     std::atomic_bool stop_{};
     bool scrollbar_animation_active_{};
     bool force_full_redraw_{};
