@@ -1,0 +1,199 @@
+#pragma once
+
+#include "source_mailbox.hpp"
+
+#include "win32/event.hpp"
+#include "win32/handle.hpp"
+#include "win32/thread.hpp"
+
+#include <Windows.h>
+
+#include <cstdint>
+#include <utility>
+
+namespace corehost::window
+{
+
+struct window_input_event
+{
+    enum class kind
+    {
+        text,
+        key,
+        resize,
+        focus,
+        close,
+    };
+
+    kind type{};
+    char16_t character{};
+    std::int16_t width{};
+    std::int16_t height{};
+    bool focused{};
+};
+
+// Real-window input source. It owns only the HWND message loop and emits input
+// events; TSF/UIA/clipboard and rendering stay in their own future modules.
+class real_window_source final
+{
+  public:
+    real_window_source(short width, short height) noexcept : width_{width}, height_{height}
+    {
+    }
+
+    real_window_source(const real_window_source &) = delete;
+    real_window_source &operator=(const real_window_source &) = delete;
+
+    ~real_window_source()
+    {
+        stop_and_join();
+    }
+
+    void start()
+    {
+        thread_ = win32::basic_thread{&real_window_source::thread_entry, this, {.name = L"corehost-real-window"}};
+        ready_.wait();
+        if (hwnd_ == nullptr)
+        {
+            win32::throw_last_error();
+        }
+    }
+
+    void stop_and_join()
+    {
+        if (!thread_.valid())
+        {
+            return;
+        }
+        if (hwnd_ != nullptr && ::IsWindow(hwnd_) != FALSE)
+        {
+            (void)::PostMessageW(hwnd_, WM_CLOSE, 0, 0);
+        }
+        thread_.join();
+    }
+
+    [[nodiscard]] HWND handle() const noexcept
+    {
+        return hwnd_;
+    }
+
+    [[nodiscard]] bool try_pop(window_input_event &event)
+    {
+        return mailbox_.try_pop(event);
+    }
+
+    [[nodiscard]] win32::handle_view ready_event() const noexcept
+    {
+        return mailbox_.ready_event();
+    }
+
+  private:
+    static DWORD WINAPI thread_entry(LPVOID self)
+    {
+        static_cast<real_window_source *>(self)->run();
+        return 0;
+    }
+
+    void run()
+    {
+        WNDCLASSEXW window_class{};
+        window_class.cbSize = sizeof(window_class);
+        window_class.lpfnWndProc = &real_window_source::window_proc;
+        window_class.hInstance = ::GetModuleHandleW(nullptr);
+        window_class.lpszClassName = class_name_;
+        window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+        if (::RegisterClassExW(&window_class) == 0 && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+        {
+            ready_.set();
+            return;
+        }
+
+        hwnd_ = ::CreateWindowExW(0, class_name_, L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+                                  width_, height_, nullptr, nullptr, window_class.hInstance, this);
+        ready_.set();
+        if (hwnd_ == nullptr)
+        {
+            return;
+        }
+
+        MSG message{};
+        while (::GetMessageW(&message, nullptr, 0, 0) > 0)
+        {
+            ::TranslateMessage(&message);
+            ::DispatchMessageW(&message);
+        }
+    }
+
+    static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+    {
+        if (message == WM_CREATE)
+        {
+            const auto *create = reinterpret_cast<CREATESTRUCTW *>(lparam);
+            ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+            return 0;
+        }
+
+        auto *self = reinterpret_cast<real_window_source *>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (self == nullptr)
+        {
+            return ::DefWindowProcW(hwnd, message, wparam, lparam);
+        }
+
+        switch (message)
+        {
+        case WM_CHAR: {
+            window_input_event event;
+            event.type = window_input_event::kind::text;
+            event.character = static_cast<char16_t>(wparam);
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_KEYDOWN: {
+            window_input_event event;
+            event.type = window_input_event::kind::key;
+            event.character = static_cast<char16_t>(wparam);
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_SIZE: {
+            window_input_event event;
+            event.type = window_input_event::kind::resize;
+            event.width = static_cast<std::int16_t>(LOWORD(lparam));
+            event.height = static_cast<std::int16_t>(HIWORD(lparam));
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS: {
+            window_input_event event;
+            event.type = window_input_event::kind::focus;
+            event.focused = message == WM_SETFOCUS;
+            (void)self->mailbox_.try_push(std::move(event));
+            return 0;
+        }
+        case WM_CLOSE: {
+            window_input_event event;
+            event.type = window_input_event::kind::close;
+            (void)self->mailbox_.try_push(std::move(event));
+            ::DestroyWindow(hwnd);
+            return 0;
+        }
+        case WM_DESTROY:
+            ::PostQuitMessage(0);
+            return 0;
+        default:
+            return ::DefWindowProcW(hwnd, message, wparam, lparam);
+        }
+    }
+
+    static constexpr const wchar_t *class_name_ = L"CorehostRealWindowSource";
+
+    short width_{};
+    short height_{};
+    HWND hwnd_{};
+    win32::event ready_{win32::create_tag, true, false};
+    coreio::source_mailbox<window_input_event> mailbox_;
+    win32::basic_thread thread_;
+};
+
+} // namespace corehost::window
