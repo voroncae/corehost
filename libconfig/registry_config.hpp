@@ -54,11 +54,15 @@ class reader final
         std::wstring buffer(size / sizeof(wchar_t), L'\0');
         result = ::RegGetValueW(key_, nullptr, name.data(), RRF_RT_REG_SZ, &type, buffer.data(),
                                  &size);
-        if (result != ERROR_SUCCESS || type != REG_SZ || size == 0)
+        if (result != ERROR_SUCCESS || type != REG_SZ || size < sizeof(wchar_t))
         {
             return false;
         }
-        buffer.resize(std::wcslen(buffer.c_str()));
+        buffer.resize(size / sizeof(wchar_t));
+        while (!buffer.empty() && buffer.back() == L'\0')
+        {
+            buffer.pop_back();
+        }
         value = std::move(buffer);
         return true;
     }
@@ -268,6 +272,12 @@ inline void read_fallbacks(const reader &source, const corehost_config &defaults
     }
 }
 
+inline void sync_palette(corehost_config &config) noexcept
+{
+    const auto dark = theme_is_dark(config.color.mode, config.window.dark_mode);
+    config.window.palette = dark ? config.color.dark.palette : config.color.light.palette;
+}
+
 inline void sync_legacy(corehost_config &config) noexcept
 {
     const auto dark = theme_is_dark(config.color.mode, config.window.dark_mode);
@@ -293,7 +303,8 @@ inline void sync_legacy(corehost_config &config) noexcept
 
 inline corehost_config load_config_from_registry() noexcept
 {
-    corehost_config config{};
+    const auto defaults = corehost_config{};
+    auto config = defaults;
     const auto key = win32::registry_key{win32::open_noexcept, win32::predefined_key::hkcu, L"Software\\Corehost"};
     if (!key.valid())
     {
@@ -333,7 +344,7 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"cursor.blink", config.cursor.blink);
     source.dword(L"cursor.blink_rate", config.cursor.blink_rate);
 
-    registry_detail::read_fallbacks(source, config, config.font.family_fallback_list);
+    registry_detail::read_fallbacks(source, defaults, config.font.family_fallback_list);
     source.float32(L"font.size", config.font.size);
     source.enumeration(L"font.rendering_mode",
                        std::array{std::pair{L"default"sv, uitext::font_rendering_mode::default_mode},
@@ -449,12 +460,6 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"window.always_on_top", config.window_behavior.always_on_top);
     source.boolean(L"window.inherit_working_directory", config.window_behavior.inherit_working_directory);
     source.boolean(L"window.allow_move_resize", config.window_behavior.allow_move_resize);
-    source.dword(L"window.min_columns", config.window.min_columns);
-    source.dword(L"window.min_rows", config.window.min_rows);
-    source.enumeration(L"window.copy_line_ending",
-                       std::array{std::pair{L"crlf"sv, copy_line_ending::crlf},
-                                  std::pair{L"lf"sv, copy_line_ending::lf}},
-                       config.window.copy_ending);
 
     registry_detail::read_signed(source, L"scrollback.lines", config.scrollback.lines);
     source.boolean(L"scrollback.smooth", config.scrollback.smooth);
@@ -511,9 +516,16 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"accessibility.uia_enable", config.accessibility.uia_enable);
     source.dword(L"accessibility.high_contrast", config.accessibility.high_contrast);
     source.boolean(L"accessibility.reduce_motion", config.accessibility.reduce_motion);
-    source.boolean(L"window.dark_mode", config.window.dark_mode);
 
     registry_detail::sync_legacy(config);
+
+    source.boolean(L"window.dark_mode", config.window.dark_mode);
+    source.dword(L"window.min_columns", config.window.min_columns);
+    source.dword(L"window.min_rows", config.window.min_rows);
+    source.enumeration(L"window.copy_line_ending",
+                       std::array{std::pair{L"crlf"sv, copy_line_ending::crlf},
+                                  std::pair{L"lf"sv, copy_line_ending::lf}},
+                       config.window.copy_ending);
 
     source.enumeration(L"window.blur",
                        std::array{std::pair{L"none"sv, backdrop_mode::none},
@@ -584,6 +596,7 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(L"window.text_options.contrast", config.window.text_options.contrast);
     source.boolean(L"window.text_options.alpha_correction", config.window.text_options.alpha_correction);
 
+    registry_detail::sync_palette(config);
     return config;
 }
 } // namespace corehost::window
