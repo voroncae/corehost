@@ -16,6 +16,7 @@
 #include <Windows.h>
 
 #include <cstddef>
+#include <string>
 #include <utility>
 
 namespace corehost::window
@@ -131,6 +132,7 @@ class real_window_app final
             });
             return false;
         case window_input_event::kind::commit:
+            composition_.clear();
             kernel_ingress_.feed_input(event.text);
             return false;
         case window_input_event::kind::resize:
@@ -139,6 +141,8 @@ class real_window_app final
         case window_input_event::kind::close:
             return true;
         case window_input_event::kind::composition:
+            composition_ = event.text;
+            return false;
         case window_input_event::kind::focus:
             return false;
         }
@@ -147,7 +151,7 @@ class real_window_app final
 
     void submit_view()
     {
-        renderer_.submit(capture_renderer_view(kernel_, u"", true));
+        renderer_.submit(capture_renderer_view(kernel_, composition_, true));
     }
 
     void stop_components() noexcept
@@ -180,6 +184,7 @@ class real_window_app final
     corehost_config config_;
     win32::event damage_event_{win32::create_tag, false, false};
     renderer_view_worker renderer_;
+    std::u16string composition_;
     win32::event quit_{win32::create_tag, true, false};
     bool stopped_{};
 };
