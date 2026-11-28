@@ -55,6 +55,11 @@ class console_server_ingress final
         return raw_.complete_pending();
     }
 
+    [[nodiscard]] bool pending_api() const noexcept
+    {
+        return kernel_.pending_api();
+    }
+
   private:
     console_connection_ingress &connection_;
     console::console_kernel_ingress &kernel_;

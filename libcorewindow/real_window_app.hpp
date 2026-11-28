@@ -176,7 +176,7 @@ class real_window_app final
             }
             if (wait == WAIT_OBJECT_0 + 3)
             {
-                
+                LOG2("app window ready");
                 window_input_event event;
                 bool closed = false;
                 while (window_.try_pop(event))
@@ -221,6 +221,8 @@ class real_window_app final
 
     bool handle_input(const window_input_event &event)
     {
+        LOG2("app input type=%u char=%04x", static_cast<unsigned>(event.type),
+             static_cast<unsigned>(event.character));
         switch (event.type)
         {
         case window_input_event::kind::text:

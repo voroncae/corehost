@@ -50,6 +50,11 @@ class console_kernel_ingress final
         return kernel_.api().handle(message);
     }
 
+    [[nodiscard]] bool pending_api() const noexcept
+    {
+        return kernel_.api().has_pending_read();
+    }
+
     std::size_t write_raw(std::span<const char> bytes)
     {
         if (bytes.empty())

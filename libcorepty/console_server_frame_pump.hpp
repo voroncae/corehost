@@ -31,17 +31,33 @@ class console_server_frame_pump final
         }
 
         pending_done_ = frame.done;
+        pending_message_ = frame.message;
+        pending_api_ = ingress_.pending_api();
     }
 
     [[nodiscard]] bool complete_pending()
     {
-        if (!pending_done_.valid() || !ingress_.complete_pending())
+        if (!pending_done_.valid())
+        {
+            return false;
+        }
+
+        if (pending_api_)
+        {
+            if (!ingress_.handle(*pending_message_))
+            {
+                return false;
+            }
+        }
+        else if (!ingress_.complete_pending())
         {
             return false;
         }
 
         (void)::SetEvent(pending_done_.get());
         pending_done_ = {};
+        pending_message_ = nullptr;
+        pending_api_ = false;
         return true;
     }
 
@@ -53,6 +69,8 @@ class console_server_frame_pump final
   private:
     console_server_ingress &ingress_;
     win32::handle_view pending_done_;
+    coreio::io_msg *pending_message_{};
+    bool pending_api_{};
 };
 
 } // namespace corehost::conpty

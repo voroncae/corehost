@@ -453,6 +453,11 @@ class console_api final
         return std::exchange(pending_read_kind_, pending_read_kind::none);
     }
 
+    [[nodiscard]] bool has_pending_read() const noexcept
+    {
+        return pending_read_kind_ != pending_read_kind::none;
+    }
+
     [[nodiscard]] bool cancel_cooked_read(coreio::io_msg &message) noexcept
     {
         auto *request = reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(message.body + sizeof(CONSOLE_MSG_HEADER));
