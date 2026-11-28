@@ -33,7 +33,25 @@ class console_raw_ingress final
             output[i] = raw_.front();
             raw_.pop_front();
         }
+        if (count == 0)
+        {
+            read_pending_ = true;
+        }
+        else
+        {
+            read_pending_ = false;
+        }
         return count;
+    }
+
+    [[nodiscard]] bool read_pending() const noexcept
+    {
+        return read_pending_;
+    }
+
+    void cancel_pending() noexcept
+    {
+        read_pending_ = false;
     }
 
     [[nodiscard]] bool pending() const noexcept
@@ -105,6 +123,7 @@ class console_raw_ingress final
     console::console_kernel &kernel_;
     bizwen::deque<char> raw_;
     bool eof_{};
+    bool read_pending_{};
 };
 
 } // namespace corehost::conpty
