@@ -8,6 +8,7 @@
 #include "config.hpp"
 #include "renderer_view.hpp"
 #include "renderer_view_source.hpp"
+#include "renderer_row_applier.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -234,44 +235,7 @@ class renderer_view_worker final
 
     void apply_updates()
     {
-        for (std::size_t y = 0; y < rows && y < updates_.size(); ++y)
-        {
-            const auto &row = updates_[y];
-            if (row.cells.empty())
-            {
-                continue;
-            }
-
-            const auto begin = std::min<std::size_t>(row.state.dirty_begin, columns);
-            const auto end = std::min<std::size_t>(row.state.dirty_end, columns);
-            if (y < 3)
-            {
-                LOG2("apply row y=%zu cells=%zu begin=%zu end=%zu", y, row.cells.size(), begin, end);
-            }
-            for (auto x = begin; x < end; ++x)
-            {
-                auto value = row.cells[x];
-                if (value.has_cluster())
-                {
-                    const auto source =
-                        row.graphemes.view(screen::grapheme_store::ref{value.offset(), value.length()});
-                    if (graphemes_.can_append(source.size()))
-                    {
-                        const auto ref = graphemes_.append(source);
-                        value = value.with_cluster_ref(ref.offset, ref.length);
-                    }
-                }
-
-                cell_state_[y * columns + x] = value;
-                if (y < 4 && x < 4 && value.primary() != 0x20)
-                {
-                    const auto &style = styles_.at(value.style());
-                    LOG2("assigned y=%zu x=%zu primary=%04x fgkind=%d fg=%u bgkind=%d bg=%u", y, x,
-                         value.primary(), static_cast<int>(style.foreground.kind), style.foreground.value,
-                         static_cast<int>(style.background.kind), style.background.value);
-                }
-            }
-        }
+        detail::apply_row_updates(cell_state_, columns, rows, updates_, dirty_rows_, dirty_full_, graphemes_);
     }
 
     static void set_tint(d3d12ui::text_quad &quad, console_color color, float alpha = 1.0f) noexcept
