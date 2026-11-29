@@ -1,6 +1,7 @@
 #include "window_client_process.hpp"
 
 #include "ntapi/condrv.hpp"
+#include "utility/abi_string.hpp"
 #include "win32/error.hpp"
 
 #include <Windows.h>
@@ -15,55 +16,53 @@ namespace corehost::window
 {
 namespace
 {
-[[nodiscard]] std::wstring current_directory()
+[[nodiscard]] std::u16string current_directory()
 {
     const auto required = ::GetCurrentDirectoryW(0, nullptr);
     if (required == 0)
     {
         return {};
     }
-    std::wstring result(required, L'\0');
-    const auto length = ::GetCurrentDirectoryW(required, result.data());
+    std::vector<char16_t> result(required);
+    const auto length = ::GetCurrentDirectoryW(required, reinterpret_cast<wchar_t *>(result.data()));
     if (length == 0 || length >= required)
     {
         return {};
     }
-    result.resize(length);
-    return result;
+    return std::u16string(result.data(), length);
 }
 
-[[nodiscard]] std::wstring profile_directory()
+[[nodiscard]] std::u16string profile_directory()
 {
     PWSTR raw = nullptr;
     if (FAILED(::SHGetKnownFolderPath(FOLDERID_Profile, KF_FLAG_DEFAULT, nullptr, &raw)))
     {
         return current_directory();
     }
-    std::wstring result{raw};
+    std::u16string result = utility::from_win32(raw);
     ::CoTaskMemFree(raw);
     return result;
 }
 
-[[nodiscard]] std::wstring extended_length_path(std::wstring path)
+[[nodiscard]] std::u16string extended_length_path(std::u16string path)
 {
     if (path.size() < MAX_PATH)
     {
         return path;
     }
-    if (path.starts_with(L"\\\\?\\") || path.starts_with(L"\\\\.\\"))
+    if (path.starts_with(u"\\\\?\\") || path.starts_with(u"\\\\.\\"))
     {
         return path;
     }
-    if (path.starts_with(L"\\\\"))
+    if (path.starts_with(u"\\\\"))
     {
-        return L"\\\\?\\UNC\\" + path.substr(2);
+        return u"\\\\?\\UNC\\" + path.substr(2);
     }
-    return L"\\\\?\\" + path;
+    return u"\\\\?\\" + path;
 }
 } // namespace
-
-window_client_process::window_client_process(win32::handle_view server, win32::wcstring_view title,
-                                             win32::wcstring_view command_line, const corehost_config &config)
+window_client_process::window_client_process(win32::handle_view server, std::u16string_view title,
+                                             std::u16string_view command_line, const corehost_config &config)
 {
     
     assert(!command_line.empty());
@@ -80,7 +79,7 @@ window_client_process::window_client_process(win32::handle_view server, win32::w
         win32::throw_last_error();
     }
 
-    auto mutable_command_line = std::wstring{command_line.c_str(), command_line.size()};
+    auto mutable_command_line = std::u16string{command_line};
     
     const auto working_directory = extended_length_path(
         config.window_behavior.inherit_working_directory ? current_directory() : profile_directory());
@@ -93,7 +92,7 @@ window_client_process::window_client_process(win32::handle_view server, win32::w
     startup.StartupInfo.hStdError = error.get();
     if (!title.empty())
     {
-        startup.StartupInfo.lpTitle = const_cast<wchar_t *>(title.c_str());
+        startup.StartupInfo.lpTitle = const_cast<wchar_t *>(reinterpret_cast<const wchar_t *>(title.data()));
     }
 
     SIZE_T attribute_size = 0;
@@ -122,9 +121,9 @@ window_client_process::window_client_process(win32::handle_view server, win32::w
     }
 
     
-    const auto created = ::CreateProcessW(nullptr, mutable_command_line.data(), nullptr, nullptr, TRUE,
+    const auto created = ::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(mutable_command_line.data()), nullptr, nullptr, TRUE,
                                           EXTENDED_STARTUPINFO_PRESENT, nullptr,
-                                          working_directory.c_str(), &startup.StartupInfo,
+                                          reinterpret_cast<LPCWSTR>(working_directory.c_str()), &startup.StartupInfo,
                                           reinterpret_cast<PPROCESS_INFORMATION>(&process_));
     ::DeleteProcThreadAttributeList(startup.lpAttributeList);
     

@@ -4,7 +4,7 @@
 #include "win32/error.hpp"
 #include "win32/handle.hpp"
 #include "win32/process_information.hpp"
-#include "win32/string.hpp"
+#include <string_view>
 
 #include <string>
 
@@ -17,7 +17,7 @@ namespace corehost::window
 class window_client_process final
 {
   public:
-    window_client_process(win32::handle_view server, win32::wcstring_view title, win32::wcstring_view command_line,
+    window_client_process(win32::handle_view server, std::u16string_view title, std::u16string_view command_line,
                           const corehost_config &config);
     ~window_client_process();
 

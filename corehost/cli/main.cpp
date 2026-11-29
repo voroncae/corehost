@@ -93,29 +93,23 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     if (cmdline.empty())
     {
         auto shell_info = shell::get_shell();
-        const auto title = corehost::utility::to_win32(shell_info.name);
-        corehost::window::window_entry({title.data(), title.size()},
-                                              corehost::utility::to_win32(shell_info.path), config);
+        corehost::window::window_entry(shell_info.name, std::move(shell_info.path), config);
     }
     else
     {
         auto shell_info = shell::get_shell();
-        const auto title = corehost::utility::to_win32(shell_info.name);
-        corehost::window::window_entry({title.data(), title.size()},
-                                       corehost::utility::to_win32(cmdline), config);
+        corehost::window::window_entry(shell_info.name, std::u16string{cmdline}, config);
     }
 #else
     auto cmdline = args.client_command_line();
     if (cmdline.empty())
     {
         auto shell_info = shell::get_shell();
-        const auto title = corehost::utility::to_win32(shell_info.name);
-        corehost::client::client_entry({title.data(), title.size()},
-                                       corehost::utility::to_win32(shell_info.path));
+        corehost::client::client_entry(shell_info.name, std::move(shell_info.path));
     }
     else
     {
-        corehost::client::client_entry({}, corehost::utility::to_win32(cmdline));
+        corehost::client::client_entry({}, std::u16string{cmdline});
     }
 #endif
     return 0;

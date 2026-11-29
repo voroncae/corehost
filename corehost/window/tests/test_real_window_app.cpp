@@ -32,7 +32,7 @@ int main()
 
     try
     {
-        corehost::window::window_client_process client{server.view(), L"test", L"cmd.exe /c echo hello", config};
+        corehost::window::window_client_process client{server.view(), u"test", u"cmd.exe /c echo hello", config};
         (void)client.wait_for(5000);
     }
     catch (const std::exception &error)
