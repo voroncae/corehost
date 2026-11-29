@@ -59,7 +59,6 @@ class window_snapshot_sink final
         }
 
         window_snapshot snapshot = std::move(recycle_);
-        snapshot.rows.clear();
         snapshot.title.clear();
         snapshot.width = output.screen->width();
         snapshot.height = output.screen->height();
@@ -74,20 +73,24 @@ class window_snapshot_sink final
 
         if (snapshot.full)
         {
+            snapshot.rows.resize(snapshot.height);
             for (std::size_t y = 0; y < snapshot.height; ++y)
             {
-                snapshot.rows.push_back(copy_row(*output.screen, y, 0, snapshot.width));
+                copy_row(*output.screen, y, 0, snapshot.width, snapshot.rows[y]);
             }
         }
         else
         {
+            snapshot.rows.clear();
             for (std::size_t y = 0; y < snapshot.height; ++y)
             {
                 const auto begin = output.screen->damage_begin(y);
                 const auto end = output.screen->damage_end(y);
                 if (begin < end)
                 {
-                    snapshot.rows.push_back(copy_row(*output.screen, y, begin, end));
+                    snapshot_row row;
+                    copy_row(*output.screen, y, begin, end, row);
+                    snapshot.rows.push_back(std::move(row));
                 }
             }
         }
@@ -115,13 +118,13 @@ class window_snapshot_sink final
     }
 
   private:
-    [[nodiscard]] static snapshot_row copy_row(const screen::screen_buffer &screen, std::size_t y,
-                                               std::size_t begin, std::size_t end)
+    static void copy_row(const screen::screen_buffer &screen, std::size_t y,
+                         std::size_t begin, std::size_t end, snapshot_row &row)
     {
-        snapshot_row row;
         row.y = y;
         row.begin = begin;
         row.end = end;
+        row.cells.clear();
         row.cells.reserve(end - begin);
         for (std::size_t x = begin; x < end; ++x)
         {
@@ -132,7 +135,6 @@ class window_snapshot_sink final
             cell.cluster.assign(cluster.begin(), cluster.end());
             row.cells.push_back(std::move(cell));
         }
-        return row;
     }
 
     coreio::source_mailbox<window_snapshot> queue_;
