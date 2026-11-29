@@ -40,9 +40,9 @@ class renderer_quad_cache final
         {
             cursor_index_ = text_.size() + other.cursor_index_;
         }
-        text_.insert(text_.end(), other.text_.begin(), other.text_.end());
-        color_.insert(color_.end(), other.color_.begin(), other.color_.end());
-        image_.insert(image_.end(), other.image_.begin(), other.image_.end());
+        text_.append_range(other.text_);
+        color_.append_range(other.color_);
+        image_.append_range(other.image_);
     }
 
     void append_image(const d3d12ui::image_quad &quad)

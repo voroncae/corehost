@@ -70,6 +70,7 @@ class renderer_grid_painter final
                          screen::cell_width width);
     void paint_decorations(std::size_t x, std::size_t y, const screen::text_style &style, console_color foreground,
                            console_color background, screen::cell_width width, float text_alpha);
+    void paint_solid_line(float left, float top, float width, console_color color, float sample, float alpha);
     void paint_image(std::size_t x, std::size_t y, const screen::cell &value);
     bool paint_text(std::size_t x, std::size_t y, const screen::cell &value, console_color foreground,
                     float text_alpha, bool bold);
@@ -207,6 +208,12 @@ inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y,
                          blend_color(foreground, background, 0.35f), sample, 1.0f);
 }
 
+inline void renderer_grid_painter::paint_solid_line(float left, float top, float width, console_color color,
+                                                   float sample, float alpha)
+{
+    target_->add_text_line(left, top, width, 1.0f, color, sample, alpha);
+}
+
 inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t y, const screen::text_style &style,
                                                      console_color foreground, console_color background,
                                                      screen::cell_width width, float alpha)
@@ -228,14 +235,11 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
         const auto left = static_cast<float>(x) * cell_width_;
         const auto line_width = cell_width_ * span;
         const auto top = static_cast<float>(y) * cell_height_ + metrics.ascent + 1.0f + scroll_shift_;
-        const auto solid = [&](float line_top) {
-            target_->add_text_line(left, line_top, line_width, 1.0f, line_color, sample, alpha);
-        };
         switch (config_.text.underline)
         {
         case text_underline_style::double_underline:
-            solid(top);
-            solid(top + 2.0f);
+            paint_solid_line(left, top, line_width, line_color, sample, alpha);
+            paint_solid_line(left, top + 2.0f, line_width, line_color, sample, alpha);
             break;
         case text_underline_style::dotted:
             for (float offset = 0.0f; offset < line_width; offset += 4.0f)
@@ -254,7 +258,7 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
         case text_underline_style::single:
         case text_underline_style::curl:
         default:
-            solid(top);
+            paint_solid_line(left, top, line_width, line_color, sample, alpha);
             break;
         }
     }

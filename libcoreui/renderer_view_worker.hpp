@@ -391,8 +391,7 @@ class renderer_view_worker final
                                         frame_selection_changed_ || frame_focus_changed_ ||
                                         frame_text_blink_changed_ || frame_redraw_requested_;
         const bool cursor_dirty = frame_cursor_changed_ || frame_blink_changed_;
-        const bool scrollbar_dirty =
-            frame_hover_changed_ || frame_scrollbar_animating_ || scroll_.scrollbar_animation_active();
+        const bool scrollbar_dirty = frame_scrollbar_visual_changed_;
         if (content_full_dirty)
         {
             include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
@@ -531,7 +530,6 @@ class renderer_view_worker final
         frame_text_blink_on_ = !config_.text.blink_enable || config_.cursor.blink_rate == 0 ||
                                (frame_focused_ && ((now / blink_interval) % 2 == 0));
         frame_text_blink_changed_ = frame_text_blink_on_ != text_blink_on_;
-        compute_dirty_rect();
     }
 
     void commit_frame_state()
@@ -547,8 +545,11 @@ class renderer_view_worker final
         composition_y_ = frame_composition_y_;
         focused_ = frame_focused_;
         scroll_.set_hovered(frame_scrollbar_hovered_);
+        const bool scrollbar_was_animating = scroll_.scrollbar_animation_active();
         frame_scrollbar_animating_ =
             scroll_.animate_expand(config_.accessibility.reduce_motion, scrollbar::expand_frames);
+        frame_scrollbar_visual_changed_ =
+            frame_hover_changed_ || scrollbar_was_animating || frame_scrollbar_animating_;
         blink_on_ = frame_blink_on_;
         text_blink_on_ = frame_text_blink_on_;
         draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 && !selection_.active &&
@@ -557,16 +558,16 @@ class renderer_view_worker final
         frame_only_blink_change_ =
             frame_blink_changed_ &&
             !(frame_changed_ || frame_resized_ || frame_cursor_changed_ || frame_selection_changed_ ||
-              frame_hover_changed_ || frame_scrollbar_animating_ || frame_focus_changed_ ||
-              frame_text_blink_changed_ || frame_redraw_requested_ || frame_dpi_changed_);
+              frame_hover_changed_ || frame_scrollbar_animating_ || frame_scrollbar_visual_changed_ ||
+              frame_focus_changed_ || frame_text_blink_changed_ || frame_redraw_requested_ || frame_dpi_changed_);
     }
 
     [[nodiscard]] bool should_present() const noexcept
     {
         return frame_changed_ || frame_resized_ || frame_cursor_changed_ || frame_selection_changed_ ||
-               frame_hover_changed_ || frame_scrollbar_animating_ || frame_focus_changed_ ||
-               frame_blink_changed_ || frame_text_blink_changed_ || frame_redraw_requested_ ||
-               frame_dpi_changed_;
+               frame_hover_changed_ || frame_scrollbar_animating_ || frame_scrollbar_visual_changed_ ||
+               frame_focus_changed_ || frame_blink_changed_ || frame_text_blink_changed_ ||
+               frame_redraw_requested_ || frame_dpi_changed_;
     }
 
     void present_frame()
@@ -610,7 +611,7 @@ class renderer_view_worker final
         {
             presenter_.present(glyphs_, quads_, dirty, true, frame_draw_cursor_);
         }
-        else if ((frame_hover_changed_ || frame_scrollbar_animating_) && !(frame_resized_ ||
+        else if (frame_scrollbar_visual_changed_ && !(frame_resized_ ||
                  frame_scroll_changed_ || frame_dpi_changed_ || frame_selection_changed_ ||
                  frame_focus_changed_ || frame_text_blink_changed_ || frame_redraw_requested_ ||
                  frame_changed_ || frame_cursor_changed_ || frame_blink_changed_))
@@ -621,8 +622,6 @@ class renderer_view_worker final
         }
         else
         {
-            const bool scrollbar_dirty =
-                frame_hover_changed_ || frame_scrollbar_animating_ || scroll_.scrollbar_animation_active();
             const bool full_content = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
                                       frame_selection_changed_ || frame_focus_changed_ ||
                                       frame_text_blink_changed_ || frame_redraw_requested_ ||
@@ -636,7 +635,7 @@ class renderer_view_worker final
                 build_content_quads(false);
             }
             build_cursor_quads();
-            if (full_content || scrollbar_dirty)
+            if (full_content || frame_scrollbar_visual_changed_)
             {
                 build_scrollbar_quads();
             }
@@ -700,6 +699,7 @@ class renderer_view_worker final
             sample_frame(cursor_dirty, force_full_redraw);
             force_full_redraw = false;
             commit_frame_state();
+            compute_dirty_rect();
             cursor_dirty = false;
 
             if (!should_present())
@@ -768,6 +768,7 @@ class renderer_view_worker final
     bool frame_blink_changed_{};
     bool frame_text_blink_changed_{};
     bool frame_scrollbar_animating_{};
+    bool frame_scrollbar_visual_changed_{};
     bool frame_only_blink_change_{};
     bool frame_draw_cursor_{};
     bool frame_dirty_valid_{};
