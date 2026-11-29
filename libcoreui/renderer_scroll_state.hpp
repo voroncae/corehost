@@ -4,13 +4,13 @@
 #include "renderer_scrollbar_state.hpp"
 #include "renderer_view.hpp"
 #include "scrollbar.hpp"
+#include "win32/srwlock.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <mutex>
 
 namespace corehost::window
 {
@@ -45,43 +45,43 @@ class renderer_scroll_state final
 
     void request_wheel(int delta)
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         pending_.wheel += delta;
         wake_requested_.store(true, std::memory_order_release);
     }
 
     void request_drag(int pixels)
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         pending_.drag += pixels;
         wake_requested_.store(true, std::memory_order_release);
     }
 
     void request_rows(double rows)
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         pending_.rows += rows;
         wake_requested_.store(true, std::memory_order_release);
     }
 
     void request_row(std::size_t history_row)
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         pending_.row = history_row;
         wake_requested_.store(true, std::memory_order_release);
     }
 
     [[nodiscard]] requests take_requests()
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         auto result = pending_;
         pending_ = {};
         return result;
     }
 
-    [[nodiscard]] std::size_t current_row() const
+    [[nodiscard]] std::size_t current_row()
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         return current_row_;
     }
 
@@ -102,13 +102,13 @@ class renderer_scroll_state final
 
     void set_arrow_pressed(int arrow)
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         arrow_pressed_ = arrow;
     }
 
-    [[nodiscard]] int arrow_pressed() const
+    [[nodiscard]] int arrow_pressed()
     {
-        std::lock_guard lock{request_mutex_};
+        std::unique_lock lock{request_lock_};
         return arrow_pressed_;
     }
 
@@ -312,7 +312,7 @@ class renderer_scroll_state final
         rows.prepare_scrolled_rows(view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
         pixels_ = pixels;
         {
-            std::lock_guard lock{request_mutex_};
+            std::unique_lock lock{request_lock_};
             current_row_ = whole;
         }
         fraction_ = extra ? 1.0 - fraction_pixels / row_height : 0.0;
@@ -328,7 +328,7 @@ class renderer_scroll_state final
     double view_pixels_{};
     std::size_t history_size_{};
     std::size_t display_rows_{};
-    mutable std::mutex request_mutex_;
+    win32::srwlock request_lock_;
     requests pending_;
     std::size_t current_row_{};
     int arrow_pressed_{-1};

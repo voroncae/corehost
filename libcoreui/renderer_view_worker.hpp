@@ -151,19 +151,19 @@ class renderer_view_worker final
         std::size_t rows{};
     };
 
-    [[nodiscard]] grid_dimensions grid_size() const
+    [[nodiscard]] grid_dimensions grid_size()
     {
-        std::lock_guard lock{grid_size_mutex_};
+        std::unique_lock lock{grid_size_lock_};
         return {static_cast<std::size_t>(grid_size_value_ >> 32),
                 static_cast<std::size_t>(grid_size_value_ & 0xFFFFFFFFu)};
     }
 
-    [[nodiscard]] std::size_t grid_columns() const
+    [[nodiscard]] std::size_t grid_columns()
     {
         return grid_size().columns;
     }
 
-    [[nodiscard]] std::size_t grid_rows() const
+    [[nodiscard]] std::size_t grid_rows()
     {
         return grid_size().rows;
     }
@@ -173,7 +173,7 @@ class renderer_view_worker final
         return thread_host_.grid_view();
     }
 
-    [[nodiscard]] std::size_t scroll_row() const noexcept
+    [[nodiscard]] std::size_t scroll_row()
     {
         return scroll_.current_row();
     }
@@ -184,9 +184,9 @@ class renderer_view_worker final
         std::size_t history{};
     };
 
-    [[nodiscard]] scroll_snapshot presented_scroll() const
+    [[nodiscard]] scroll_snapshot presented_scroll()
     {
-        std::lock_guard lock{presented_scroll_mutex_};
+        std::unique_lock lock{presented_scroll_lock_};
         return presented_scroll_;
     }
 
@@ -388,7 +388,7 @@ class renderer_view_worker final
             frame_rows_ = desired_rows;
             assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
             {
-                std::lock_guard lock{grid_size_mutex_};
+                std::unique_lock lock{grid_size_lock_};
                 grid_size_value_ = (static_cast<std::uint64_t>(desired_columns) << 32) |
                                    static_cast<std::uint64_t>(desired_rows);
             }
@@ -572,7 +572,7 @@ class renderer_view_worker final
 
     void publish_presented_scroll()
     {
-        std::lock_guard lock{presented_scroll_mutex_};
+        std::unique_lock lock{presented_scroll_lock_};
         presented_scroll_ = {.row = scroll_.current_row(), .history = scroll_.history_size()};
     }
 
@@ -697,7 +697,7 @@ class renderer_view_worker final
     bool frame_text_blink_changed_{};
     bool frame_scrollbar_animating_{};
     bool frame_scrollbar_visual_changed_{};
-    mutable std::mutex presented_scroll_mutex_;
+    win32::srwlock presented_scroll_lock_;
     scroll_snapshot presented_scroll_{};
     bool frame_only_blink_change_{};
     bool frame_draw_cursor_{};
@@ -737,7 +737,7 @@ class renderer_view_worker final
     // UI-thread inputs and renderer-thread outputs.
     // Zero means "not sampled yet"; the first compositor tick must perform a
     // full resize even when the console already has the default grid size.
-    mutable std::mutex grid_size_mutex_;
+    win32::srwlock grid_size_lock_;
     std::uint64_t grid_size_value_{};
     text_changed_callback text_changed_callback_{};
     void *text_changed_callback_data_{};
