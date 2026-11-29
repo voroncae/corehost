@@ -80,13 +80,15 @@ class d3d12_text_quad_batch final
     static void draw(ID3D12GraphicsCommandList *command_list, UINT width, UINT height,
                      const std::vector<text_quad> &quads)
     {
+        const auto scale_x = 2.0f / static_cast<float>(width);
+        const auto scale_y = 2.0f / static_cast<float>(height);
         for (const auto &quad : quads)
         {
             const float constants[12] = {
-                (quad.x / static_cast<float>(width)) * 2.0f - 1.0f,
-                1.0f - (quad.y / static_cast<float>(height)) * 2.0f,
-                (quad.width / static_cast<float>(width)) * 2.0f,
-                -(quad.height / static_cast<float>(height)) * 2.0f,
+                quad.x * scale_x - 1.0f,
+                1.0f - quad.y * scale_y,
+                quad.width * scale_x,
+                -quad.height * scale_y,
                 quad.u0,
                 quad.v0,
                 quad.u1,

@@ -91,6 +91,9 @@ class renderer_grid_painter final
     float cell_width_{};
     float cell_height_{};
     float scroll_shift_{};
+    float glyph_sample_{};
+    float color_scale_{};
+    float atlas_scale_{};
     float text_alpha_{};
     bool has_blinking_text_{};
     bool row_has_blinking_{};
@@ -138,7 +141,6 @@ inline void renderer_grid_painter::begin_frame(const frame &value, bool reset_gl
     if (reset_glyph_frame_)
     {
         glyphs_.begin_frame();
-        glyphs_.begin_images();
         has_blinking_text_ = false;
     }
 
@@ -172,7 +174,7 @@ inline void renderer_grid_painter::paint_background(std::size_t x, std::size_t y
     {
         return;
     }
-    const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
+    const auto sample = glyph_sample_;
     d3d12ui::text_quad quad{
         .x = static_cast<float>(x) * cell_width_,
         .y = static_cast<float>(y) * cell_height_ + scroll_shift_,
@@ -201,7 +203,7 @@ inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y,
     {
         return;
     }
-    const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
+    const auto sample = glyph_sample_;
     target_->add_text_line(static_cast<float>(x) * cell_width_,
                          static_cast<float>(y) * cell_height_ + scroll_shift_,
                          cell_width_ * (width == screen::cell_width::wide ? 2.0f : 1.0f), cell_height_,
@@ -219,7 +221,7 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
                                                      screen::cell_width width, float alpha)
 {
     const auto metrics = frame_->metrics;
-    const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
+    const auto sample = glyph_sample_;
     const auto span = width == screen::cell_width::wide ? 2.0f : 1.0f;
     auto line_color = style.underline.kind == screen::color_kind::default_color
                           ? foreground
@@ -335,7 +337,7 @@ inline bool renderer_grid_painter::paint_color_glyph(std::size_t x, std::size_t 
     {
         return false;
     }
-    const auto scale = 1.0f / static_cast<float>(glyphs_.color_atlas_size());
+    const auto scale = color_scale_;
     const auto metrics = frame_->metrics;
     for (const auto &region : regions)
     {
@@ -389,7 +391,7 @@ inline bool renderer_grid_painter::paint_text(std::size_t x, std::size_t y, cons
         return true;
     }
     const auto metrics = frame_->metrics;
-    const auto atlas_scale = 1.0f / static_cast<float>(glyphs_.atlas_size());
+    const auto atlas_scale = atlas_scale_;
     const auto left = std::round(static_cast<float>(x) * cell_width_ + static_cast<float>(region->left));
     const auto top = std::round(static_cast<float>(y) * cell_height_ + metrics.ascent +
                                static_cast<float>(region->top) + scroll_shift_);
@@ -449,7 +451,7 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
     paint_background(x, y, background, cell.width());
     if (composition_cell)
     {
-        const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
+        const auto sample = glyph_sample_;
         const auto span = cell.width() == screen::cell_width::wide ? 2.0f : 1.0f;
         target_->add_text_line(static_cast<float>(x) * cell_width_,
                              static_cast<float>(y) * cell_height_ + scroll_shift_, cell_width_ * span,
@@ -467,7 +469,7 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
         target_->add_text_line(static_cast<float>(x) * cell_width_,
                              static_cast<float>(y) * cell_height_ + metrics.ascent + 2.0f + scroll_shift_,
                              cell_width_ * (cell.width() == screen::cell_width::wide ? 2.0f : 1.0f), 1.0f,
-                             foreground, 0.5f / static_cast<float>(glyphs_.atlas_size()), 1.0f);
+                             foreground, glyph_sample_, 1.0f);
     }
 
     if (cell.has_image())

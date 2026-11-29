@@ -196,6 +196,8 @@ class d3d12_image_cache final
             return;
         }
         pipelines.bind_external_texture(command_list, srv_heap_.get(), contrast, gamma_ratios);
+        const auto scale_x = 2.0f / static_cast<float>(width);
+        const auto scale_y = 2.0f / static_cast<float>(height);
         for (const auto &image : quads_)
         {
             const auto found = textures_.find(image.texture_id);
@@ -208,10 +210,10 @@ class d3d12_image_cache final
             command_list->SetGraphicsRootDescriptorTable(1, descriptor);
             const auto &quad = image.quad;
             const float constants[12] = {
-                (quad.x / static_cast<float>(width)) * 2.0f - 1.0f,
-                1.0f - (quad.y / static_cast<float>(height)) * 2.0f,
-                (quad.width / static_cast<float>(width)) * 2.0f,
-                -(quad.height / static_cast<float>(height)) * 2.0f,
+                quad.x * scale_x - 1.0f,
+                1.0f - quad.y * scale_y,
+                quad.width * scale_x,
+                -quad.height * scale_y,
                 quad.u0,
                 quad.v0,
                 quad.u1,
