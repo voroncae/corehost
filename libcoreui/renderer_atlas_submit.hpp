@@ -7,9 +7,13 @@
 
 namespace corehost::window::renderer_atlas_submit
 {
-inline void submit(d3d12ui::d3d12_window_renderer &renderer, renderer_glyph_cache &glyphs,
-                   renderer_quad_cache &quads)
+inline bool submit(d3d12ui::d3d12_window_renderer &renderer, renderer_glyph_cache &glyphs,
+                  renderer_quad_cache &quads)
 {
+    if (renderer.device_lost())
+    {
+        return false;
+    }
     if (glyphs.atlas_dirty())
     {
         renderer.set_text_texture(glyphs.atlas_pixels(), glyphs.atlas_size(), glyphs.atlas_size());
@@ -26,5 +30,6 @@ inline void submit(d3d12ui::d3d12_window_renderer &renderer, renderer_glyph_cach
 
     glyphs.prune_images(renderer);
     LOG2("image cache textures=%zu quads=%zu", glyphs.image_count(), quads.image_count());
+    return !renderer.device_lost();
 }
 } // namespace corehost::window::renderer_atlas_submit

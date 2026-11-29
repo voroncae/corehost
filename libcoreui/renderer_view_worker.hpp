@@ -595,7 +595,7 @@ class renderer_view_worker final
                frame_redraw_requested_ || frame_dpi_changed_;
     }
 
-    void present_frame()
+    HRESULT present_frame()
     {
         presenter_.resize(frame_width_, frame_height_);
         scroll_.set_client_size(static_cast<float>(frame_width_), static_cast<float>(frame_height_));
@@ -628,7 +628,7 @@ class renderer_view_worker final
         if (frame_only_blink_change_)
         {
             overlay_quads_.set_cursor_alpha(frame_draw_cursor_ ? 1.0f : 0.0f);
-            presenter_.present_overlay(overlay_quads_);
+            return finish_present(presenter_.present_overlay(overlay_quads_));
         }
         else
         {
@@ -660,13 +660,26 @@ class renderer_view_worker final
                 compose_base_quads();
                 LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
                      scroll_.fraction());
-                presenter_.present_base(glyphs_, quads_, dirty_rect());
+                const auto base_result = presenter_.present_base(glyphs_, quads_, dirty_rect());
+                if (FAILED(base_result))
+                {
+                    return base_result;
+                }
             }
             compose_overlay_quads();
-            presenter_.present_overlay(overlay_quads_);
+            return finish_present(presenter_.present_overlay(overlay_quads_));
+        }
+    }
+
+    HRESULT finish_present(HRESULT result)
+    {
+        if (FAILED(result))
+        {
+            return result;
         }
         LOG2("render done");
         publish_presented_scroll();
+        return S_OK;
     }
 
     void publish_presented_scroll()
@@ -735,28 +748,22 @@ class renderer_view_worker final
                 continue;
             }
 
-            try
+            const auto present_result = present_frame();
+            if (FAILED(present_result))
             {
-                present_frame();
-            }
-            catch (const winrt::hresult_error &error)
-            {
-                if (!renderer_device_recovery::is_device_lost_error(error))
+                if (!renderer_device_recovery::is_device_lost_result(present_result))
                 {
-                    throw;
-                }
-                LOG2("device lost detected hr=%08x", static_cast<unsigned>(error.code()));
-                if (!presenter_.recover_device(window_, text_, glyphs_, config_.font, palette(),
-                                               thread_host_.stop_event()))
-                {
-                    LOG2("device lost recovery exhausted; closing window");
+                    LOG2("present failed hr=%08x; closing window", static_cast<unsigned>(present_result));
                     thread_host_.request_stop();
                     thread_host_.stop_event().set();
                     (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
                     break;
                 }
-                cursor_dirty = true;
-                first_frame = true;
+                LOG2("device lost detected hr=%08x; closing window", static_cast<unsigned>(present_result));
+                thread_host_.request_stop();
+                thread_host_.stop_event().set();
+                (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
+                break;
             }
         }
 

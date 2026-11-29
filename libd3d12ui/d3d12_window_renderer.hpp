@@ -524,15 +524,27 @@ class d3d12_window_renderer final
         overlay_text_quads_.assign(quads.begin(), quads.end());
     }
 
-    void render_overlay()
+    HRESULT render_overlay()
     {
         if (!initialized_ || !overlay_swapchain_ || !allocator_ || !command_list_)
         {
-            return;
+            return S_OK;
         }
-        wait_for_gpu();
-        winrt::check_hresult(allocator_->Reset());
-        winrt::check_hresult(command_list_->Reset(allocator_.get(), nullptr));
+        const auto wait_result = wait_for_gpu();
+        if (FAILED(wait_result))
+        {
+            return wait_result;
+        }
+        auto result = allocator_->Reset();
+        if (FAILED(result))
+        {
+            return result;
+        }
+        result = command_list_->Reset(allocator_.get(), nullptr);
+        if (FAILED(result))
+        {
+            return result;
+        }
 
         const auto index = overlay_swapchain_->GetCurrentBackBufferIndex();
         auto &buffer = overlay_backbuffers_[index];
@@ -592,28 +604,44 @@ class d3d12_window_renderer final
         to_present.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
         to_present.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
         command_list_->ResourceBarrier(1, &to_present);
-        winrt::check_hresult(command_list_->Close());
+        result = command_list_->Close();
+        if (FAILED(result))
+        {
+            return result;
+        }
         ID3D12CommandList *lists[] = {command_list_.get()};
         queue_->ExecuteCommandLists(1, lists);
         DXGI_PRESENT_PARAMETERS present_parameters{};
-        winrt::check_hresult(overlay_swapchain_->Present1(1, 0, &present_parameters));
+        result = overlay_swapchain_->Present1(1, 0, &present_parameters);
+        if (FAILED(result))
+        {
+            return result;
+        }
         overlay_buffer_initialized_[index] = true;
+        return S_OK;
     }
-    void render()
+    HRESULT render()
     {
         if (!initialized_)
         {
-            return;
+            return S_OK;
         }
 
-        // One allocator and one command list are reused for every frame. The
-        // GPU must finish the previous submission before either can be reset;
-        // otherwise a fast scroll can overwrite in-flight command data and
-        // produce blank or flickering frames.
-        wait_for_gpu();
-
-        winrt::check_hresult(allocator_->Reset());
-        winrt::check_hresult(command_list_->Reset(allocator_.get(), nullptr));
+        const auto wait_result = wait_for_gpu();
+        if (FAILED(wait_result))
+        {
+            return wait_result;
+        }
+        auto result = allocator_->Reset();
+        if (FAILED(result))
+        {
+            return result;
+        }
+        result = command_list_->Reset(allocator_.get(), nullptr);
+        if (FAILED(result))
+        {
+            return result;
+        }
 
         const auto index = swapchain_->GetCurrentBackBufferIndex();
         auto &buffer = backbuffers_[index];
@@ -759,7 +787,11 @@ class d3d12_window_renderer final
         to_present.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
         command_list_->ResourceBarrier(1, &to_present);
 
-        winrt::check_hresult(command_list_->Close());
+        result = command_list_->Close();
+        if (FAILED(result))
+        {
+            return result;
+        }
         ID3D12CommandList *lists[] = {command_list_.get()};
         queue_->ExecuteCommandLists(1, lists);
         DXGI_PRESENT_PARAMETERS present_parameters{};
@@ -779,9 +811,13 @@ class d3d12_window_renderer final
             present_parameters = {};
             present_result = swapchain_->Present1(1, 0, &present_parameters);
         }
-        winrt::check_hresult(present_result);
+        if (FAILED(present_result))
+        {
+            return present_result;
+        }
         has_dirty_rect_ = false;
         buffer_initialized_[index] = true;
+        return S_OK;
     }
 
   private:
@@ -975,20 +1011,29 @@ class d3d12_window_renderer final
         }
     }
 
-    void wait_for_gpu()
+    HRESULT wait_for_gpu()
     {
         if (!fence_ || !queue_)
         {
-            return;
+            return S_OK;
         }
 
         const auto value = ++fence_value_;
-        winrt::check_hresult(queue_->Signal(fence_.get(), value));
+        auto result = queue_->Signal(fence_.get(), value);
+        if (FAILED(result))
+        {
+            return result;
+        }
         if (fence_->GetCompletedValue() < value)
         {
-            winrt::check_hresult(fence_->SetEventOnCompletion(value, fence_event_.get()));
+            result = fence_->SetEventOnCompletion(value, fence_event_.get());
+            if (FAILED(result))
+            {
+                return result;
+            }
             fence_event_.wait();
         }
+        return S_OK;
     }
 
     HWND window_{};

@@ -67,40 +67,20 @@ class renderer_presenter final
         return renderer_.set_image_texture(image_id, rgba, width, height);
     }
 
-    void present_base(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, const std::optional<RECT> &dirty)
+    HRESULT present_base(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, const std::optional<RECT> &dirty)
     {
         if (dirty)
         {
             renderer_.set_present_dirty_rect(*dirty);
         }
         renderer_atlas_submit::submit(renderer_, glyphs, quads);
-        renderer_.render();
-        if (renderer_.device_lost())
-        {
-            throw winrt::hresult_error{DXGI_ERROR_DEVICE_REMOVED};
-        }
+        return renderer_.render();
     }
 
-    void present_overlay(const renderer_quad_cache &quads)
+    HRESULT present_overlay(const renderer_quad_cache &quads)
     {
         renderer_.set_overlay_text_quads(quads.text_quads());
-        renderer_.render_overlay();
-        if (renderer_.device_lost())
-        {
-            throw winrt::hresult_error{DXGI_ERROR_DEVICE_REMOVED};
-        }
-    }
-
-    [[nodiscard]] bool recover_device(HWND window, uitext::text_engine &text, renderer_glyph_cache &glyphs,
-                                      const font_config &font, const console_palette &palette,
-                                      win32::event &stop_event)
-    {
-        if (!renderer_device_recovery::recover_renderer(renderer_, window, text, glyphs, font, palette, transparent_,
-                                                        full_redraw_, stop_event))
-        {
-            return false;
-        }
-        return true;
+        return renderer_.render_overlay();
     }
 
     [[nodiscard]] bool take_full_redraw() noexcept
