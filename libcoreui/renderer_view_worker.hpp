@@ -248,43 +248,6 @@ class renderer_view_worker final
                                             scroll_.pixels());
     }
 
-    struct frame_update final
-    {
-        UINT width{};
-        UINT height{};
-        bool dpi_changed{};
-        uitext::cell_metrics metrics{};
-        double row_height_px{};
-        std::size_t columns{};
-        std::size_t rows{};
-        bool resized{};
-        bool scroll_changed{};
-        bool changed{};
-        screen::cursor_state cursor{};
-        screen::selection_range selection{};
-        std::u16string_view composition{};
-        std::size_t composition_x{};
-        std::size_t composition_y{};
-        bool focused{};
-        bool scrollbar_hovered{};
-        bool title_changed{};
-        std::u16string window_title;
-        bool cursor_changed{};
-        bool selection_changed{};
-        bool hover_changed{};
-        bool focus_changed{};
-        bool redraw_requested{};
-        bool blink_on{};
-        bool text_blink_on{};
-        bool blink_changed{};
-        bool text_blink_changed{};
-        bool scrollbar_animating{};
-        bool only_blink_change{};
-        bool draw_cursor{};
-        bool dirty_valid{};
-        RECT dirty{};
-    };
-
     bool wait_for_next_frame(DWORD timeout)
     {
         if (scroll_.scrollbar_animation_active())
@@ -305,145 +268,163 @@ class renderer_view_worker final
         return wait.abandoned() || (wait.signaled() && wait.index == 0);
     }
 
-    void compute_dirty_rect(frame_update &update)
+    void include_dirty_rect(LONG left, LONG top, LONG right, LONG bottom)
     {
-        auto include = [&](LONG left, LONG top, LONG right, LONG bottom) {
-            left = std::clamp<LONG>(left, 0, static_cast<LONG>(update.width));
-            top = std::clamp<LONG>(top, 0, static_cast<LONG>(update.height));
-            right = std::clamp<LONG>(right, 0, static_cast<LONG>(update.width));
-            bottom = std::clamp<LONG>(bottom, 0, static_cast<LONG>(update.height));
-            if (left >= right || top >= bottom)
+        left = std::clamp<LONG>(left, 0, static_cast<LONG>(frame_width_));
+        top = std::clamp<LONG>(top, 0, static_cast<LONG>(frame_height_));
+        right = std::clamp<LONG>(right, 0, static_cast<LONG>(frame_width_));
+        bottom = std::clamp<LONG>(bottom, 0, static_cast<LONG>(frame_height_));
+        if (left >= right || top >= bottom)
+        {
+            return;
+        }
+        if (!frame_dirty_valid_)
+        {
+            frame_dirty_ = RECT{left, top, right, bottom};
+            frame_dirty_valid_ = true;
+            return;
+        }
+        frame_dirty_.left = std::min(frame_dirty_.left, left);
+        frame_dirty_.top = std::min(frame_dirty_.top, top);
+        frame_dirty_.right = std::max(frame_dirty_.right, right);
+        frame_dirty_.bottom = std::max(frame_dirty_.bottom, bottom);
+    }
+
+    void scan_dirty_row(std::size_t y)
+    {
+        if (y >= row_cache_.update_count() || y >= frame_rows_)
+            return;
+        const auto &row = row_cache_.update_row(y);
+        if (row.cells.empty())
+            return;
+        for (std::size_t x = 0; x < frame_columns_; ++x)
+        {
+            if (row.cells[x] != row_cache_.cell_at(x, y, frame_columns_))
             {
+                include_dirty_rect(0,
+                                   static_cast<LONG>(std::floor(static_cast<float>(y) *
+                                                                 static_cast<float>(frame_row_height_))),
+                                   static_cast<LONG>(frame_width_),
+                                   static_cast<LONG>(std::ceil(static_cast<float>(y + 1) *
+                                                                 static_cast<float>(frame_row_height_))));
                 return;
             }
-            if (!update.dirty_valid)
-            {
-                update.dirty = RECT{left, top, right, bottom};
-                update.dirty_valid = true;
-            }
-            else
-            {
-                update.dirty.left = std::min(update.dirty.left, left);
-                update.dirty.top = std::min(update.dirty.top, top);
-                update.dirty.right = std::max(update.dirty.right, right);
-                update.dirty.bottom = std::max(update.dirty.bottom, bottom);
-            }
-        };
-
-        const bool full_dirty = update.resized || update.scroll_changed || update.dpi_changed || update.selection_changed ||
-                                update.hover_changed || update.focus_changed || update.text_blink_changed ||
-                                scroll_.scrollbar_animation_active() || update.redraw_requested;
-        if (full_dirty)
-        {
-            include(0, 0, static_cast<LONG>(update.width), static_cast<LONG>(update.height));
-        }
-        else if (update.changed && !update.scroll_changed)
-        {
-            const auto scan_row = [&](std::size_t y) {
-                if (y >= row_cache_.update_count() || y >= update.rows)
-                    return;
-                const auto &row = row_cache_.update_row(y);
-                if (row.cells.empty())
-                    return;
-                for (std::size_t x = 0; x < update.columns; ++x)
-                {
-                    if (row.cells[x] != row_cache_.cell_at(x, y, update.columns))
-                    {
-                        include(0, static_cast<LONG>(std::floor(static_cast<float>(y) * static_cast<float>(update.row_height_px))),
-                                static_cast<LONG>(update.width),
-                                static_cast<LONG>(std::ceil(static_cast<float>(y + 1) * static_cast<float>(update.row_height_px))));
-                        break;
-                    }
-                }
-            };
-            row_cache_.visit_dirty_rows(update.rows, scan_row);
-        }
-        if (update.cursor_changed || update.blink_changed)
-        {
-            const auto cursor_extent = [&](const screen::cursor_state &value) {
-                if (!value.visible || value.x >= update.columns || value.y >= update.rows)
-                    return;
-                include(static_cast<LONG>(std::floor(static_cast<float>(value.x) * update.metrics.advance)),
-                        static_cast<LONG>(std::floor(static_cast<float>(value.y) * static_cast<float>(update.row_height_px))),
-                        static_cast<LONG>(std::ceil(static_cast<float>(value.x + 1) * update.metrics.advance)),
-                        static_cast<LONG>(std::ceil(static_cast<float>(value.y + 1) * static_cast<float>(update.row_height_px))));
-            };
-            cursor_extent(cursor_);
-            cursor_extent(update.cursor);
-        }
-        if (!update.dirty_valid)
-        {
-            include(0, 0, static_cast<LONG>(update.width), static_cast<LONG>(update.height));
         }
     }
 
-    frame_update sample_frame(bool cursor_dirty, bool force_full_redraw)
+    void include_cursor_extent(const screen::cursor_state &value)
     {
-        frame_update update{};
-        if (!presenter_.sample_client_size(window_, update.width, update.height))
+        if (!value.visible || value.x >= frame_columns_ || value.y >= frame_rows_)
+            return;
+        include_dirty_rect(static_cast<LONG>(std::floor(static_cast<float>(value.x) * frame_metrics_.advance)),
+                           static_cast<LONG>(std::floor(static_cast<float>(value.y) *
+                                                         static_cast<float>(frame_row_height_))),
+                           static_cast<LONG>(std::ceil(static_cast<float>(value.x + 1) * frame_metrics_.advance)),
+                           static_cast<LONG>(std::ceil(static_cast<float>(value.y + 1) *
+                                                         static_cast<float>(frame_row_height_))));
+    }
+
+    void compute_dirty_rect()
+    {
+        frame_dirty_valid_ = false;
+        const bool full_dirty = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
+                                frame_selection_changed_ || frame_hover_changed_ || frame_focus_changed_ ||
+                                frame_text_blink_changed_ || scroll_.scrollbar_animation_active() ||
+                                frame_redraw_requested_;
+        if (full_dirty)
+        {
+            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+        }
+        else if (frame_changed_ && !frame_scroll_changed_)
+        {
+            row_cache_.visit_dirty_rows(frame_rows_,
+                                        std::bind_front(&renderer_view_worker::scan_dirty_row, this));
+        }
+        if (frame_cursor_changed_ || frame_blink_changed_)
+        {
+            include_cursor_extent(cursor_);
+            include_cursor_extent(frame_cursor_);
+        }
+        if (!frame_dirty_valid_)
+        {
+            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+        }
+    }
+
+    bool update_scroll_view(renderer_view &view)
+    {
+        return scroll_.update(view, row_cache_, frame_rows_, frame_metrics_.advance, frame_row_height_, frame_resized_);
+    }
+
+    bool prepare_row_updates(renderer_view &view)
+    {
+        return row_cache_.prepare_updates(view) != 0;
+    }
+
+    void sample_frame(bool cursor_dirty, bool force_full_redraw)
+    {
+        if (!presenter_.sample_client_size(window_, frame_width_, frame_height_))
         {
             win32::throw_last_error();
         }
         const auto dpi = ::GetDpiForWindow(window_);
-        update.dpi_changed = dpi != 0 && dpi != dpi_;
-        if (update.dpi_changed)
+        frame_dpi_changed_ = dpi != 0 && dpi != dpi_;
+        if (frame_dpi_changed_)
         {
             dpi_ = dpi;
             text_.set_size(config_.font.size * static_cast<float>(dpi_) / 96.0f);
             glyphs_.reset();
             cursor_dirty = true;
         }
-        update.metrics = text_.metrics();
-        update.row_height_px =
-            static_cast<double>(update.metrics.ascent + update.metrics.descent + update.metrics.line_gap);
+        frame_metrics_ = text_.metrics();
+        frame_row_height_ = static_cast<double>(frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap);
 
         const auto previous = force_full_redraw ? grid_dimensions{} : grid_size();
-        update.columns = previous.columns;
-        update.rows = previous.rows;
+        frame_columns_ = previous.columns;
+        frame_rows_ = previous.rows;
         const auto scrollbar_width = scrollbar::default_width * static_cast<float>(dpi) / 96.0f;
-        const auto content_width = std::max(1.0f, static_cast<float>(update.width) - scrollbar_width);
+        const auto content_width = std::max(1.0f, static_cast<float>(frame_width_) - scrollbar_width);
         const auto desired_columns =
-            std::max<std::size_t>(1, static_cast<std::size_t>(content_width / update.metrics.advance));
+            std::max<std::size_t>(1, static_cast<std::size_t>(content_width / frame_metrics_.advance));
         const auto desired_rows = std::max<std::size_t>(
-            1, static_cast<std::size_t>(static_cast<float>(update.height) /
-                                        (update.metrics.ascent + update.metrics.descent + update.metrics.line_gap)));
+            1, static_cast<std::size_t>(static_cast<float>(frame_height_) /
+                                        (frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap)));
 
-        if (force_full_redraw || desired_columns != update.columns || desired_rows != update.rows)
+        frame_resized_ = false;
+        if (force_full_redraw || desired_columns != frame_columns_ || desired_rows != frame_rows_)
         {
-            LOG2("console resize old=%zux%zu new=%zux%zu", update.columns, update.rows, desired_columns, desired_rows);
+            LOG2("console resize old=%zux%zu new=%zux%zu", frame_columns_, frame_rows_, desired_columns, desired_rows);
             snapshot_.resize(desired_columns, desired_rows);
-            update.columns = desired_columns;
-            update.rows = desired_rows;
+            frame_columns_ = desired_columns;
+            frame_rows_ = desired_rows;
             assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
             grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) |
                                  static_cast<std::uint64_t>(desired_rows),
                              std::memory_order_relaxed);
             thread_host_.notify_grid();
-            row_cache_.reset(update.columns, update.rows);
-            update.resized = true;
+            row_cache_.reset(frame_columns_, frame_rows_);
+            frame_resized_ = true;
         }
 
-        update.scroll_changed = snapshot_.with_view([&](renderer_view &view) {
-            return scroll_.update(view, row_cache_, update.rows, update.metrics.advance, update.row_height_px,
-                                  update.resized);
-        });
-        if (!update.scroll_changed)
+        frame_scroll_changed_ =
+            snapshot_.with_view(std::bind_front(&renderer_view_worker::update_scroll_view, this));
+        if (!frame_scroll_changed_)
         {
-            update.changed = snapshot_.with_view(
-                [&](renderer_view &view) { return row_cache_.prepare_updates(view) != 0; });
+            frame_changed_ =
+                snapshot_.with_view(std::bind_front(&renderer_view_worker::prepare_row_updates, this));
         }
         else
         {
-            update.changed = true;
+            frame_changed_ = true;
         }
 
-        update.cursor = snapshot_.cursor();
-        update.selection = snapshot_.selection();
-        update.composition = snapshot_.ime_composition();
-        update.composition_x = update.cursor.x;
-        update.composition_y = update.cursor.y;
-        update.focused = snapshot_.has_focus();
-        update.scrollbar_hovered = snapshot_.scrollbar_hovered();
+        frame_cursor_ = snapshot_.cursor();
+        frame_selection_ = snapshot_.selection();
+        frame_composition_ = snapshot_.ime_composition();
+        frame_composition_x_ = frame_cursor_.x;
+        frame_composition_y_ = frame_cursor_.y;
+        frame_focused_ = snapshot_.has_focus();
+        frame_scrollbar_hovered_ = snapshot_.scrollbar_hovered();
         if (config_.bell.mode != bell_mode_full::none && snapshot_.bell_count() != bell_count_)
         {
             bell_count_ = snapshot_.bell_count();
@@ -457,82 +438,82 @@ class renderer_view_worker final
                 fallback_title_.assign(shell_title.begin(), shell_title.end());
             }
         }
-        if (snapshot_.take_title_changed())
+        frame_title_changed_ = snapshot_.take_title_changed();
+        if (frame_title_changed_)
         {
-            update.window_title.assign(snapshot_.title().begin(), snapshot_.title().end());
-            if (update.window_title.empty())
+            frame_window_title_.assign(snapshot_.title().begin(), snapshot_.title().end());
+            if (frame_window_title_.empty())
             {
-                update.window_title.assign(fallback_title_.begin(), fallback_title_.end());
+                frame_window_title_.assign(fallback_title_.begin(), fallback_title_.end());
             }
-            LOG2("window title changed len=%zu", update.window_title.size());
-            update.title_changed = true;
+            LOG2("window title changed len=%zu", frame_window_title_.size());
         }
 
-        update.cursor_changed = cursor_dirty || !same_cursor(cursor_, update.cursor);
-        update.selection_changed = !same_selection(selection_, update.selection);
-        update.hover_changed = update.scrollbar_hovered != scroll_.hovered();
-        update.focus_changed = update.focused != focused_;
-        update.redraw_requested = redraw_requested_.exchange(false, std::memory_order_relaxed);
+        frame_cursor_changed_ = cursor_dirty || !same_cursor(cursor_, frame_cursor_);
+        frame_selection_changed_ = !same_selection(selection_, frame_selection_);
+        frame_hover_changed_ = frame_scrollbar_hovered_ != scroll_.hovered();
+        frame_focus_changed_ = frame_focused_ != focused_;
+        frame_redraw_requested_ = redraw_requested_.exchange(false, std::memory_order_relaxed);
         const auto now = ::GetTickCount64();
         const auto blink_interval = std::max<std::uint64_t>(1, config_.cursor.blink_rate);
-        update.blink_on = !config_.cursor.blink || config_.cursor.blink_rate == 0 ||
-                          (update.focused && ((now / blink_interval) % 2 == 0));
-        update.blink_changed = update.blink_on != blink_on_;
-        update.text_blink_on = !config_.text.blink_enable || config_.cursor.blink_rate == 0 ||
-                               (update.focused && ((now / blink_interval) % 2 == 0));
-        update.text_blink_changed = update.text_blink_on != text_blink_on_;
-        compute_dirty_rect(update);
-        return update;
+        frame_blink_on_ = !config_.cursor.blink || config_.cursor.blink_rate == 0 ||
+                          (frame_focused_ && ((now / blink_interval) % 2 == 0));
+        frame_blink_changed_ = frame_blink_on_ != blink_on_;
+        frame_text_blink_on_ = !config_.text.blink_enable || config_.cursor.blink_rate == 0 ||
+                               (frame_focused_ && ((now / blink_interval) % 2 == 0));
+        frame_text_blink_changed_ = frame_text_blink_on_ != text_blink_on_;
+        compute_dirty_rect();
     }
 
-    void commit_frame_state(frame_update &update)
+    void commit_frame_state()
     {
-        if (update.title_changed && !config_.title.force_corehost)
+        if (frame_title_changed_ && !config_.title.force_corehost)
         {
-            ::SetWindowTextW(window_, utility::as_win32_c_str(update.window_title));
+            ::SetWindowTextW(window_, utility::as_win32_c_str(frame_window_title_));
         }
-        cursor_ = update.cursor;
-        selection_ = update.selection;
-        composition_.assign(update.composition.begin(), update.composition.end());
-        composition_x_ = update.composition_x;
-        composition_y_ = update.composition_y;
-        focused_ = update.focused;
-        scroll_.set_hovered(update.scrollbar_hovered);
-        update.scrollbar_animating =
+        cursor_ = frame_cursor_;
+        selection_ = frame_selection_;
+        composition_.assign(frame_composition_.begin(), frame_composition_.end());
+        composition_x_ = frame_composition_x_;
+        composition_y_ = frame_composition_y_;
+        focused_ = frame_focused_;
+        scroll_.set_hovered(frame_scrollbar_hovered_);
+        frame_scrollbar_animating_ =
             scroll_.animate_expand(config_.accessibility.reduce_motion, scrollbar::expand_frames);
-        blink_on_ = update.blink_on;
-        text_blink_on_ = update.text_blink_on;
+        blink_on_ = frame_blink_on_;
+        text_blink_on_ = frame_text_blink_on_;
         draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 && !selection_.active &&
                        composition_.empty() && (cursor_.blinking ? blink_on_ : true);
-        update.draw_cursor = draw_cursor_;
-        update.only_blink_change =
-            update.blink_changed &&
-            !(update.changed || update.resized || update.cursor_changed || update.selection_changed || update.hover_changed ||
-              update.scrollbar_animating || update.focus_changed || update.text_blink_changed ||
-              update.redraw_requested || update.dpi_changed);
+        frame_draw_cursor_ = draw_cursor_;
+        frame_only_blink_change_ =
+            frame_blink_changed_ &&
+            !(frame_changed_ || frame_resized_ || frame_cursor_changed_ || frame_selection_changed_ ||
+              frame_hover_changed_ || frame_scrollbar_animating_ || frame_focus_changed_ ||
+              frame_text_blink_changed_ || frame_redraw_requested_ || frame_dpi_changed_);
     }
 
-    [[nodiscard]] bool should_present(const frame_update &update) const noexcept
+    [[nodiscard]] bool should_present() const noexcept
     {
-        return update.changed || update.resized || update.cursor_changed || update.selection_changed || update.hover_changed ||
-               update.scrollbar_animating || update.focus_changed || update.blink_changed ||
-               update.text_blink_changed || update.redraw_requested || update.dpi_changed;
+        return frame_changed_ || frame_resized_ || frame_cursor_changed_ || frame_selection_changed_ ||
+               frame_hover_changed_ || frame_scrollbar_animating_ || frame_focus_changed_ ||
+               frame_blink_changed_ || frame_text_blink_changed_ || frame_redraw_requested_ ||
+               frame_dpi_changed_;
     }
 
-    void present_frame(const frame_update &update)
+    void present_frame()
     {
-        presenter_.resize(update.width, update.height);
-        scroll_.set_client_size(static_cast<float>(update.width), static_cast<float>(update.height));
+        presenter_.resize(frame_width_, frame_height_);
+        scroll_.set_client_size(static_cast<float>(frame_width_), static_cast<float>(frame_height_));
 
-        if (update.resized || update.scroll_changed || scroll_.pixels() > 0.0)
+        if (frame_resized_ || frame_scroll_changed_ || scroll_.pixels() > 0.0)
         {
-            row_cache_.apply_prepared_scrolled_rows(update.columns, update.rows);
+            row_cache_.apply_prepared_scrolled_rows(frame_columns_, frame_rows_);
         }
-        else if (update.changed)
+        else if (frame_changed_)
         {
-            row_cache_.apply_prepared_updates(update.columns, update.rows);
+            row_cache_.apply_prepared_updates(frame_columns_, frame_rows_);
         }
-        if (update.changed && text_changed_callback_)
+        if (frame_changed_ && text_changed_callback_)
         {
             text_changed_callback_(text_changed_callback_data_);
         }
@@ -540,30 +521,30 @@ class renderer_view_worker final
         {
             glyphs_.mark_dirty();
         }
-        if (update.redraw_requested || update.changed)
+        if (frame_redraw_requested_ || frame_changed_)
         {
             LOG2("redraw rows: %zu %zu %zu %zu %zu changed=%d screen=%04x cell0=%04x",
-                 row_cache_.row_nonspace(update.columns, 0), row_cache_.row_nonspace(update.columns, 1),
-                 row_cache_.row_nonspace(update.columns, 2), row_cache_.row_nonspace(update.columns, 3),
-                 row_cache_.row_nonspace(update.columns, update.rows - 1), update.changed ? 1 : 0,
-                 snapshot_.primary_at(0, 0), row_cache_.cell_at(0, 0, update.columns).primary());
+                 row_cache_.row_nonspace(frame_columns_, 0), row_cache_.row_nonspace(frame_columns_, 1),
+                 row_cache_.row_nonspace(frame_columns_, 2), row_cache_.row_nonspace(frame_columns_, 3),
+                 row_cache_.row_nonspace(frame_columns_, frame_rows_ - 1), frame_changed_ ? 1 : 0,
+                 snapshot_.primary_at(0, 0), row_cache_.cell_at(0, 0, frame_columns_).primary());
         }
         std::optional<RECT> dirty;
-        if (update.dirty_valid)
+        if (frame_dirty_valid_)
         {
-            dirty = update.dirty;
+            dirty = frame_dirty_;
         }
 
-        if (update.only_blink_change && quads_.cursor_index() < quads_.text_count())
+        if (frame_only_blink_change_ && quads_.cursor_index() < quads_.text_count())
         {
-            presenter_.present(glyphs_, quads_, dirty, true, update.draw_cursor);
+            presenter_.present(glyphs_, quads_, dirty, true, frame_draw_cursor_);
         }
         else
         {
             build_quads();
             LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
                  scroll_.fraction());
-            presenter_.present(glyphs_, quads_, dirty, false, update.draw_cursor);
+            presenter_.present(glyphs_, quads_, dirty, false, frame_draw_cursor_);
         }
         LOG2("render done");
     }
@@ -619,19 +600,19 @@ class renderer_view_worker final
                 break;
             }
 
-            auto update = sample_frame(cursor_dirty, force_full_redraw);
+            sample_frame(cursor_dirty, force_full_redraw);
             force_full_redraw = false;
-            commit_frame_state(update);
+            commit_frame_state();
             cursor_dirty = false;
 
-            if (!should_present(update))
+            if (!should_present())
             {
                 continue;
             }
 
             try
             {
-                present_frame(update);
+                present_frame();
             }
             catch (const winrt::hresult_error &error)
             {
@@ -660,6 +641,40 @@ class renderer_view_worker final
     {
         return scheme_.palette;
     }
+
+    UINT frame_width_{};
+    UINT frame_height_{};
+    bool frame_dpi_changed_{};
+    uitext::cell_metrics frame_metrics_{};
+    double frame_row_height_{};
+    std::size_t frame_columns_{};
+    std::size_t frame_rows_{};
+    bool frame_resized_{};
+    bool frame_scroll_changed_{};
+    bool frame_changed_{};
+    screen::cursor_state frame_cursor_{};
+    screen::selection_range frame_selection_{};
+    std::u16string_view frame_composition_{};
+    std::size_t frame_composition_x_{};
+    std::size_t frame_composition_y_{};
+    bool frame_focused_{};
+    bool frame_scrollbar_hovered_{};
+    bool frame_title_changed_{};
+    std::u16string frame_window_title_;
+    bool frame_cursor_changed_{};
+    bool frame_selection_changed_{};
+    bool frame_hover_changed_{};
+    bool frame_focus_changed_{};
+    bool frame_redraw_requested_{};
+    bool frame_blink_on_{};
+    bool frame_text_blink_on_{};
+    bool frame_blink_changed_{};
+    bool frame_text_blink_changed_{};
+    bool frame_scrollbar_animating_{};
+    bool frame_only_blink_change_{};
+    bool frame_draw_cursor_{};
+    bool frame_dirty_valid_{};
+    RECT frame_dirty_{};
 
     renderer_snapshot_state snapshot_;
     HWND window_{};
