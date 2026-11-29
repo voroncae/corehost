@@ -35,10 +35,23 @@ class window_tsf_input final
         utility::raw_u16buffer text;
     };
 
+    window_tsf_input() noexcept = default;
+
     explicit window_tsf_input(HWND window, std::int32_t candidate_offset_cells = 2, bool enabled = true)
-        : host_{window, tsf_host::callbacks{this, &window_tsf_input::on_commit, &window_tsf_input::on_composition,
-                                  &window_tsf_input::on_caret, candidate_offset_cells, enabled}}
     {
+        start(window, candidate_offset_cells, enabled);
+    }
+
+    void start(HWND window, std::int32_t candidate_offset_cells = 2, bool enabled = true) noexcept
+    {
+        host_.initialize(window, tsf_host::callbacks{this, &window_tsf_input::on_commit,
+                                                    &window_tsf_input::on_composition, &window_tsf_input::on_caret,
+                                                    candidate_offset_cells, enabled});
+    }
+
+    [[nodiscard]] bool active() const noexcept
+    {
+        return host_.active();
     }
 
     window_tsf_input(const window_tsf_input &) = delete;

@@ -35,49 +35,66 @@ namespace corehost::window
             bool enabled{true};
         };
 
-        tsf_host(HWND window, callbacks callbacks) try : window_{window}, callbacks_{callbacks},
-                                                         edit_session_{*this}
+        tsf_host() noexcept : edit_session_{*this}
         {
+        }
+
+        tsf_host(HWND window, callbacks callbacks) noexcept : tsf_host()
+        {
+            initialize(window, callbacks);
+        }
+
+        void initialize(HWND window, callbacks callbacks) noexcept
+        {
+            window_ = window;
+            callbacks_ = callbacks;
             if (!callbacks_.enabled)
             {
                 window_ = nullptr;
                 return;
             }
 
-            winrt::check_hresult(::CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER,
-                                                    IID_PPV_ARGS(thread_mgr_.put())));
+            try
+            {
+                winrt::check_hresult(::CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER,
+                                                        IID_PPV_ARGS(thread_mgr_.put())));
 
-            thread_ex_ = thread_mgr_.as<ITfThreadMgrEx>();
-            assert(thread_ex_);
-            winrt::check_hresult(thread_ex_->ActivateEx(
-                &client_id_, TF_TMAE_NOACTIVATETIP | TF_TMAE_NOACTIVATEKEYBOARDLAYOUT | TF_TMAE_CONSOLE));
+                thread_ex_ = thread_mgr_.as<ITfThreadMgrEx>();
+                assert(thread_ex_);
+                winrt::check_hresult(thread_ex_->ActivateEx(
+                    &client_id_, TF_TMAE_NOACTIVATETIP | TF_TMAE_NOACTIVATEKEYBOARDLAYOUT | TF_TMAE_CONSOLE));
 
-            winrt::check_hresult(thread_mgr_->CreateDocumentMgr(document_mgr_.put()));
-            winrt::check_hresult(document_mgr_->CreateContext(
-                client_id_, 0, static_cast<ITfContextOwnerCompositionSink *>(this), context_.put(), &edit_cookie_));
+                winrt::check_hresult(thread_mgr_->CreateDocumentMgr(document_mgr_.put()));
+                winrt::check_hresult(document_mgr_->CreateContext(
+                    client_id_, 0, static_cast<ITfContextOwnerCompositionSink *>(this), context_.put(), &edit_cookie_));
 
-            composition_services_ = context_.as<ITfContextOwnerCompositionServices>();
-            context_source_ = context_.as<ITfSource>();
-            winrt::check_hresult(context_source_->AdviseSink(IID_ITfContextOwner, static_cast<ITfContextOwner *>(this),
-                                                             &owner_cookie_));
-            winrt::check_hresult(context_source_->AdviseSink(IID_ITfTextEditSink, static_cast<ITfTextEditSink *>(this),
-                                                             &edit_sink_cookie_));
+                composition_services_ = context_.as<ITfContextOwnerCompositionServices>();
+                context_source_ = context_.as<ITfSource>();
+                winrt::check_hresult(context_source_->AdviseSink(IID_ITfContextOwner, static_cast<ITfContextOwner *>(this),
+                                                                 &owner_cookie_));
+                winrt::check_hresult(context_source_->AdviseSink(IID_ITfTextEditSink, static_cast<ITfTextEditSink *>(this),
+                                                                 &edit_sink_cookie_));
 
-            winrt::check_hresult(document_mgr_->Push(context_.get()));
+                winrt::check_hresult(document_mgr_->Push(context_.get()));
 
-            assert(thread_ex_);
-            winrt::com_ptr<ITfDocumentMgr> previous;
-            winrt::check_hresult(thread_ex_->AssociateFocus(window_, document_mgr_.get(), previous.put()));
+                assert(thread_ex_);
+                winrt::com_ptr<ITfDocumentMgr> previous;
+                winrt::check_hresult(thread_ex_->AssociateFocus(window_, document_mgr_.get(), previous.put()));
 
-            winrt::check_hresult(thread_mgr_->SetFocus(document_mgr_.get()));
-            LOG2("tsf initialized client=%u context=%p", static_cast<unsigned>(client_id_), context_.get());
+                winrt::check_hresult(thread_mgr_->SetFocus(document_mgr_.get()));
+                LOG2("tsf initialized client=%u context=%p", static_cast<unsigned>(client_id_), context_.get());
+            }
+            catch (const winrt::hresult_error &error)
+            {
+                LOG2("tsf initialize failed hr=%08x", static_cast<unsigned>(error.code()));
+                window_ = nullptr;
+            }
         }
-        catch (const winrt::hresult_error &error)
+
+        [[nodiscard]] bool active() const noexcept
         {
-            LOG2("tsf initialize failed hr=%08x", static_cast<unsigned>(error.code()));
-            window_ = nullptr;
+            return window_ != nullptr;
         }
-
         ~tsf_host() noexcept
         {
             if (window_ == nullptr)

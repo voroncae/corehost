@@ -147,9 +147,9 @@ class real_window_source final
     void set_caret_rect(RECT caret) noexcept
     {
         std::unique_lock<win32::srwlock> lock{tsf_lock_};
-        if (tsf_)
+        if (tsf_.active())
         {
-            tsf_->set_caret_rect(caret);
+            tsf_.set_caret_rect(caret);
         }
     }
 
@@ -204,7 +204,7 @@ class real_window_source final
         win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
         if (enable_tsf_)
         {
-            tsf_.emplace(hwnd_);
+            tsf_.start(hwnd_);
         }
 
         MSG message{};
@@ -283,20 +283,20 @@ class real_window_source final
 
         {
             std::unique_lock<win32::srwlock> lock{tsf_lock_};
-            tsf_.reset();
+
         }
 
     }
 
     void drain_tsf()
     {
-        if (!tsf_)
+        if (!tsf_.active())
         {
             return;
         }
 
         window_tsf_input::event tsf_event;
-        while (tsf_->try_pop(tsf_event))
+        while (tsf_.try_pop(tsf_event))
         {
             window_input_event event;
             event.type = tsf_event.type == window_tsf_input::event::kind::commit
@@ -515,7 +515,7 @@ class real_window_source final
     int minimum_track_height_{};
     bool enable_tsf_{};
     HWND hwnd_{};
-    std::optional<window_tsf_input> tsf_;
+    window_tsf_input tsf_;
     win32::srwlock tsf_lock_;
     win32::event ready_{win32::create_tag, true, false};
     coreio::source_mailbox<window_input_event> mailbox_;
