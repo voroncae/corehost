@@ -74,7 +74,7 @@ class renderer_view_worker final
 
     void set_transparent_background(bool transparent) noexcept
     {
-        transparent_background_.store(transparent, std::memory_order_relaxed);
+        transparent_background_ = transparent;
     }
 
     void set_scrollbar_arrow_pressed(int arrow) noexcept
@@ -1047,7 +1047,7 @@ class renderer_view_worker final
                 renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f,
                                           static_cast<float>(clear.g) / 255.0f,
                                           static_cast<float>(clear.b) / 255.0f,
-                                          transparent_background_.load(std::memory_order_relaxed) ? 0.0f : 1.0f);
+                                          transparent_background_ ? 0.0f : 1.0f);
                 atlas_.reset();
                 color_atlas_.mark_dirty();
                 force_full_redraw_ = true;
@@ -1094,7 +1094,7 @@ class renderer_view_worker final
         const auto &clear = palette().default_background;
         renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
                                   static_cast<float>(clear.b) / 255.0f,
-                                  transparent_background_.load(std::memory_order_relaxed) ? 0.0f : 1.0f);
+                                  transparent_background_ ? 0.0f : 1.0f);
         renderer_.render();
         LOG2("render first frame");
         bool cursor_dirty = true;
@@ -1665,7 +1665,7 @@ class renderer_view_worker final
     void *text_changed_callback_data_{};
     std::atomic_bool redraw_requested_{};
     std::atomic_bool atlas_upload_requested_{};
-    std::atomic_bool transparent_background_{};
+    bool transparent_background_{};
     std::atomic<double> pending_scroll_rows_{};
     std::atomic<int> pending_wheel_delta_{};
     std::atomic<int> pending_drag_pixels_{};
