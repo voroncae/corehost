@@ -1655,6 +1655,8 @@ class renderer_view_worker final
     win32::event stop_event_{win32::create_tag, true, false};
     win32::event wake_event_{win32::create_tag, false, false};
     win32::event grid_event_{win32::create_tag, false, false};
+    // UI-thread inputs and renderer-thread outputs. grid_size packs columns in
+    // the high 32 bits and rows in the low 32 bits so both are observed together.
     std::atomic<std::uint64_t> grid_size_{(static_cast<std::uint64_t>(1) << 32) | 1};
     std::atomic_bool stop_{};
     bool scrollbar_animation_active_{};
