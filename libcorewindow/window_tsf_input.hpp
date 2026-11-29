@@ -2,6 +2,7 @@
 
 #include "source_mailbox.hpp"
 #include "tsf_host.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include "win32/handle.hpp"
 #include "win32/srwlock.hpp"
@@ -31,7 +32,7 @@ class window_tsf_input final
         };
 
         kind type{};
-        std::u16string text;
+        utility::raw_u16string text;
     };
 
     explicit window_tsf_input(HWND window, std::int32_t candidate_offset_cells = 2, bool enabled = true)

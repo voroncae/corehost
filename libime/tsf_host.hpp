@@ -11,6 +11,7 @@
 #include <winrt/base.h>
 #include "utility/abi_string.hpp"
 #include "utility/log.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <string>
 #include <string_view>
@@ -347,7 +348,7 @@ namespace corehost::window
             winrt::check_hresult(session_result);
         }
 
-        static void append_range_text(TfEditCookie cookie, ITfRange *range, std::u16string &target)
+        static void append_range_text(TfEditCookie cookie, ITfRange *range, utility::raw_u16string &target)
         {
             std::array<char16_t, 256> buffer{};
             for (;;)
@@ -512,9 +513,9 @@ namespace corehost::window
         read_session edit_session_;
         winrt::com_ptr<ITfContextOwnerCompositionServices> composition_services_;
         winrt::com_ptr<ITfSource> context_source_;
-        std::u16string committed_text_;
-        std::u16string finalized_buffer_;
-        std::u16string composing_buffer_;
+        utility::raw_u16string committed_text_;
+        utility::raw_u16string finalized_buffer_;
+        utility::raw_u16string composing_buffer_;
         ULONG references_{1};
         bool composition_active_{};
     };
