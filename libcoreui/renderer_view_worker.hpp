@@ -14,9 +14,11 @@
 #include "renderer_quad_utils.hpp"
 #include "renderer_config.hpp"
 #include "renderer_glyph_cache.hpp"
+#include "renderer_grid_painter.hpp"
 #include "renderer_thread_host.hpp"
 #include "renderer_scroll_state.hpp"
 #include "renderer_overlay_quads.hpp"
+#include "renderer_presenter.hpp"
 #include "renderer_atlas_submit.hpp"
 #include "renderer_device_recovery.hpp"
 #include "renderer_wait_timeout.hpp"
@@ -42,6 +44,7 @@
 #include <flat_set>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -66,7 +69,8 @@ class renderer_view_worker final
           text_{std::span<const uitext::font_fallback_entry>{fallback_families_}.first(fallback_count_),
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
-                config.font.rendering_mode}
+                config.font.rendering_mode},
+          grid_painter_{config_, scheme_, snapshot_, row_cache_, glyphs_, quads_, scroll_, presenter_}
     {
     }
 
@@ -87,7 +91,7 @@ class renderer_view_worker final
 
     void set_transparent_background(bool transparent) noexcept
     {
-        transparent_background_ = transparent;
+        presenter_.set_transparent(transparent);
     }
 
     void set_scrollbar_arrow_pressed(int arrow) noexcept
@@ -214,355 +218,31 @@ class renderer_view_worker final
 
     void build_quads()
     {
-        has_blinking_text_ = false;
-        glyphs_.begin_frame();
-        quads_.begin_frame();
-        const auto metrics = text_.metrics();
-        const auto cell_width = metrics.advance;
-        const auto cell_height = metrics.ascent + metrics.descent + metrics.line_gap;
-        const auto atlas_scale = 1.0f / static_cast<float>(glyphs_.atlas_size());
-        const auto scroll_shift = -static_cast<float>(scroll_.fraction()) * cell_height;
-
-        glyphs_.begin_images();
-        composition_cells_.clear();
-        std::vector<screen::cell> &composition_cells = composition_cells_;
-        if (!composition_.empty())
-        {
-            composition_cells.reserve(composition_.size());
-            for (const auto character : composition_)
-            {
-                auto width = screen::char_width_for_mode<screen::text_measurement::graphemes, true>(character);
-                if (width <= 0)
-                {
-                    continue;
-                }
-                if (width > 2)
-                {
-                    width = 2;
-                }
-                composition_cells.push_back(
-                    screen::cell::scalar(character, screen::default_cell_style,
-                                         width == 2 ? screen::cell_width::wide : screen::cell_width::narrow));
-                if (width == 2)
-                {
-                    composition_cells.push_back(screen::cell::tail(screen::default_cell_style));
-                }
-            }
-        }
-
-        for (std::size_t y = 0; y < rows; ++y)
-        {
-            for (std::size_t x = 0; x < columns; ++x)
-            {
-                const screen::cell *cell_pointer = &row_cache_.cell_at(x, y, columns);
-                bool composition_cell = false;
-                if (!composition_cells.empty() && y == composition_y_ && x >= composition_x_)
-                {
-                    const auto offset = x - composition_x_;
-                    if (offset < composition_cells.size())
-                    {
-                        cell_pointer = &composition_cells[offset];
-                        composition_cell = true;
-                    }
-                }
-                const auto &cell = *cell_pointer;
-                if (cell.is_continuation())
-                {
-                    continue;
-                }
-
-                const auto &style = row_cache_.style_of(cell);
-                auto foreground = foreground_color(style, palette(), config_.text.bold_is_bright);
-                const auto background = background_color(style, palette());
-                if (style.foreground.kind == screen::color_kind::indexed)
-                {
-                    LOG2("style indexed fg=%u resolved=%u,%u,%u", static_cast<unsigned>(style.foreground.value),
-                         foreground.r, foreground.g, foreground.b);
-                }
-                const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
-                const auto cell_span = cell.is_wide() ? 2.0f : 1.0f;
-                const auto bold = has_attribute(style, screen::text_style_attribute::bold);
-                const auto faint = has_attribute(style, screen::text_style_attribute::faint);
-                auto text_alpha = 1.0f;
-                if (faint)
-                {
-                    if (palette().faint == faint_mode::alpha)
-                    {
-                        text_alpha = 0.5f;
-                    }
-                    else
-                    {
-                        foreground = blend_color(foreground, background, 0.5f);
-                    }
-                }
-
-                if (background.r != palette().default_background.r ||
-                    background.g != palette().default_background.g ||
-                    background.b != palette().default_background.b)
-                {
-                    d3d12ui::text_quad background_quad{
-                        .x = static_cast<float>(x) * cell_width,
-                        .y = static_cast<float>(y) * cell_height + scroll_shift,
-                        .width = cell_width * cell_span,
-                        .height = cell_height,
-                        .u0 = sample,
-                        .v0 = sample,
-                        .u1 = sample,
-                        .v1 = sample,
-                    };
-                    set_tint(background_quad, background);
-                    quads_.append_text(background_quad);
-                }
-
-                if (composition_cell)
-                {
-                    const auto composition_color =
-                        blend_color(palette().default_foreground, palette().default_background, 0.25f);
-                    quads_.add_text_line(static_cast<float>(x) * cell_width,
-                                  static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
-                                  cell_height, composition_color, sample, 1.0f);
-                }
-
-                if (selection_.active)
-                {
-                    const auto view_top = scroll_.view_top(static_cast<double>(cell_height));
-                    const auto virtual_row =
-                        static_cast<std::size_t>(std::max(0.0, std::floor(view_top + static_cast<double>(y))));
-                    if (snapshot_.selection_contains(x, virtual_row))
-                    {
-                        const auto selection_color =
-                            blend_color(palette().default_foreground, palette().default_background, 0.35f);
-                        quads_.add_text_line(static_cast<float>(x) * cell_width,
-                                      static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
-                                      cell_height, selection_color, sample, 1.0f);
-                    }
-                }
-
-                auto line_color = style.underline.kind == screen::color_kind::default_color
-                                      ? foreground
-                                      : resolve_color(style.underline, palette(), true);
-                if (faint && palette().faint == faint_mode::blend_background)
-                {
-                    line_color = blend_color(line_color, background, 0.5f);
-                }
-                if (has_attribute(style, screen::text_style_attribute::underline) &&
-                    config_.text.underline != text_underline_style::none)
-                {
-                    const auto left = static_cast<float>(x) * cell_width;
-                    const auto width = cell_width * cell_span;
-                    const auto top = static_cast<float>(y) * cell_height + metrics.ascent + 1.0f + scroll_shift;
-                    const auto solid = [&](float line_top) {
-                        quads_.add_text_line(left, line_top, width, 1.0f, line_color, sample, text_alpha);
-                    };
-                    switch (config_.text.underline)
-                    {
-                    case text_underline_style::double_underline:
-                        solid(top);
-                        solid(top + 2.0f);
-                        break;
-                    case text_underline_style::dotted:
-                        for (float offset = 0.0f; offset < width; offset += 4.0f)
-                        {
-                            quads_.add_text_line(left + offset, top, std::min(2.0f, width - offset), 1.0f,
-                                          line_color, sample, text_alpha);
-                        }
-                        break;
-                    case text_underline_style::dashed:
-                        for (float offset = 0.0f; offset < width; offset += 7.0f)
-                        {
-                            quads_.add_text_line(left + offset, top, std::min(4.0f, width - offset), 1.0f,
-                                          line_color, sample, text_alpha);
-                        }
-                        break;
-                    case text_underline_style::single:
-                    case text_underline_style::curl:
-                    default:
-                        solid(top);
-                        break;
-                    }
-                }
-                if (has_attribute(style, screen::text_style_attribute::strikethrough) &&
-                    config_.text.strikethrough != text_strikethrough_style::none)
-                {
-                    const auto left = static_cast<float>(x) * cell_width;
-                    const auto width = cell_width * cell_span;
-                    const auto top = static_cast<float>(y) * cell_height + metrics.ascent * 0.5f + scroll_shift;
-                    quads_.add_text_line(left, top, width, 1.0f, line_color, sample, text_alpha);
-                    if (config_.text.strikethrough == text_strikethrough_style::double_underline)
-                    {
-                        quads_.add_text_line(left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
-                    }
-                }
-
-                if (hovered_hyperlink_ != screen::no_cell_hyperlink && cell.hyperlink() == hovered_hyperlink_)
-                {
-                    quads_.add_text_line(static_cast<float>(x) * cell_width,
-                                  static_cast<float>(y) * cell_height + metrics.ascent + 2.0f + scroll_shift,
-                                  cell_width * cell_span, 1.0f, foreground, sample, 1.0f);
-                }
-
-                if (cell.has_image())
-                {
-                    LOG2("image cell x=%zu y=%zu", x, y);
-                    const auto *fragment = snapshot_.image_of(cell);
-                    const auto *pixels = fragment ? snapshot_.image_pixels(fragment->image_id) : nullptr;
-                    LOG2("image data fragment=%p pixels=%p id=%u", fragment, pixels,
-                         fragment ? fragment->image_id : 0);
-                    if (config_.graphics.sixel && fragment != nullptr && pixels != nullptr && pixels->width != 0 && pixels->height != 0)
-                    {
-                        const auto image_id = fragment->image_id;
-                        glyphs_.mark_image_visible(image_id);
-                        if (!glyphs_.image_drawn(image_id))
-                        {
-                            glyphs_.mark_image_drawn(image_id);
-                            const auto generation = snapshot_.image_generation(image_id);
-                            if (glyphs_.image_generation(image_id) != generation)
-                            {
-                                if (renderer_.set_image_texture(image_id, pixels->rgba, pixels->width, pixels->height))
-                                {
-                                    LOG2("image texture upload id=%u w=%u h=%u generation=%llu", image_id,
-                                         pixels->width, pixels->height, generation);
-                                    glyphs_.set_image_generation(image_id, generation);
-                                }
-                            }
-                            if (glyphs_.has_image(image_id))
-                            {
-                                const auto image_columns =
-                                    std::max<std::size_t>((fragment->source_width + 7) / 8, 1);
-                                const auto image_rows =
-                                    std::max<std::size_t>((fragment->source_height + 15) / 16, 1);
-                                const d3d12ui::text_quad quad{
-                                    .x = static_cast<float>(x) * cell_width,
-                                    .y = static_cast<float>(y) * cell_height + scroll_shift,
-                                    .width = cell_width * static_cast<float>(image_columns),
-                                    .height = cell_height * static_cast<float>(image_rows),
-                                    .u0 = 0.0f,
-                                    .v0 = 0.0f,
-                                    .u1 = 1.0f,
-                                    .v1 = 1.0f,
-                                };
-                                quads_.append_image(d3d12ui::image_quad{image_id, quad});
-                            }
-                        }
-                    }
-                    continue;
-                }
-
-                if (config_.text.blink_enable && has_attribute(style, screen::text_style_attribute::blink))
-                {
-                    has_blinking_text_ = true;
-                    if (!text_blink_on_)
-                    {
-                        continue;
-                    }
-                }
-
-                std::u16string_view text;
-                char16_t scalar{};
-                if (cell.has_cluster())
-                {
-                    const auto cluster = row_cache_.cluster_of(cell);
-                    text = std::u16string_view{cluster.data(), cluster.size()};
-                }
-                else if (cell.is_blank())
-                {
-                    continue;
-                }
-                else
-                {
-                    scalar = cell.primary();
-                    text = std::u16string_view{&scalar, 1};
-                }
-
-                if (config_.font.color_emoji && cell.has_cluster())
-                {
-                    const auto color_regions = glyphs_.find_color(text);
-                    if (!color_regions.empty())
-                    {
-                        const auto color_scale = 1.0f / static_cast<float>(glyphs_.color_atlas_size());
-                        for (const auto &region : color_regions)
-                        {
-                            d3d12ui::text_quad color_quad{
-                                .x = std::round(static_cast<float>(x) * cell_width + static_cast<float>(region.left)),
-                                .y = std::round(static_cast<float>(y) * cell_height + metrics.ascent + scroll_shift +
-                                                static_cast<float>(region.top)),
-                                .width = static_cast<float>(region.width),
-                                .height = static_cast<float>(region.height),
-                                .u0 = static_cast<float>(region.x) * color_scale,
-                                .v0 = static_cast<float>(region.y) * color_scale,
-                                .u1 = static_cast<float>(region.x + region.width) * color_scale,
-                                .v1 = static_cast<float>(region.y + region.height) * color_scale,
-                            };
-                            set_tint(color_quad, region.kind == uitext::glyph_color_kind::color
-                                                     ? console_color{255, 255, 255}
-                                                     : foreground,
-                                     text_alpha);
-                            quads_.append_color(color_quad);
-                        }
-                        continue;
-                    }
-                }
-
-                const auto *region = cell.is_scalar() && !bold
-                                         ? glyphs_.find_glyph(cell.primary())
-                                         : glyphs_.find_transient(text, bold);
-                if (y == 0 && x == 1)
-                {
-                    const auto pixel = region ? glyphs_.atlas_pixel(static_cast<std::size_t>(region->y) * glyphs_.atlas_size() +
-                                                               region->x)
-                                              : 0;
-                    LOG2("build cell x=1 primary=%04x region=%p rxy=%u,%u wh=%u,%u pixel=%u", cell.primary(),
-                         region, region ? region->x : 0, region ? region->y : 0, region ? region->width : 0,
-                         region ? region->height : 0, pixel);
-                }
-                if (region == nullptr)
-                {
-                    continue;
-                }
-
-                const auto left =
-                    std::round(static_cast<float>(x) * cell_width + static_cast<float>(region->left));
-                const auto top = std::round(static_cast<float>(y) * cell_height + metrics.ascent +
-                                            static_cast<float>(region->top) + scroll_shift);
-                d3d12ui::text_quad text_quad{
-                    .x = left,
-                    .y = top,
-                    .width = static_cast<float>(region->width),
-                    .height = static_cast<float>(region->height),
-                    .u0 = static_cast<float>(region->x) * atlas_scale,
-                    .v0 = static_cast<float>(region->y) * atlas_scale,
-                    .u1 = static_cast<float>(region->x + region->width) * atlas_scale,
-                    .v1 = static_cast<float>(region->y + region->height) * atlas_scale,
-                };
-                set_tint(text_quad, foreground, text_alpha);
-                if (y == 0 && x == 1)
-                {
-                    LOG2("text quad x=%.1f y=%.1f w=%.1f h=%.1f u=%.3f v=%.3f fg=%u,%u,%u", text_quad.x,
-                         text_quad.y, text_quad.width, text_quad.height, text_quad.u0, text_quad.v0, foreground.r,
-                         foreground.g, foreground.b);
-                }
-                quads_.append_text(text_quad);
-            }
-        }
+        const renderer_grid_painter::frame frame{
+            .columns = columns,
+            .rows = rows,
+            .hovered_hyperlink = hovered_hyperlink_,
+            .composition = {composition_.data(), composition_.size()},
+            .composition_x = composition_x_,
+            .composition_y = composition_y_,
+            .text_blink_on = text_blink_on_,
+            .metrics = text_.metrics(),
+        };
+        has_blinking_text_ = grid_painter_.paint(frame);
 
         if (draw_cursor_)
+        {
             overlay::append_cursor_quad(quads_, cursor_, config_.cursor, row_cache_.cells(), row_cache_.styles(),
-                                        columns, rows, cell_width, cell_height, scheme_, palette(),
-                                        static_cast<float>(glyphs_.atlas_size()));
+                                        columns, rows, frame.metrics.advance,
+                                        frame.metrics.ascent + frame.metrics.descent + frame.metrics.line_gap, scheme_,
+                                        palette(), static_cast<float>(glyphs_.atlas_size()));
+        }
 
         scroll_.append_scrollbar(quads_, glyphs_, palette(), snapshot_.alternate_active(), columns, rows,
-                                 cell_width, cell_height, dpi_, atlas_scale);
+                                 frame.metrics.advance, frame.metrics.ascent + frame.metrics.descent + frame.metrics.line_gap,
+                                 dpi_, 1.0f / static_cast<float>(glyphs_.atlas_size()));
 
-        renderer_atlas_submit::submit(renderer_, glyphs_, quads_);
     }
-
-    bool recover_renderer()
-    {
-        return renderer_device_recovery::recover_renderer(renderer_, window_, text_, glyphs_, config_.font, palette(),
-                                                          transparent_background_, force_full_redraw_,
-                                                          thread_host_.stop_event());
-    }
-
     DWORD wait_timeout() const noexcept
     {
         return renderer_wait::blink_timeout(config_, has_blinking_text_, focused_, cursor_, selection_, composition_,
@@ -572,14 +252,8 @@ class renderer_view_worker final
     void run()
     {
         LOG2("render thread start");
-        renderer_.initialize(window_);
+        presenter_.initialize(window_, text_, config_.font, palette());
         LOG2("render initialized");
-        renderer_device_recovery::apply_text_correction(renderer_, text_, config_.font);
-        const auto &clear = palette().default_background;
-        renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
-                                  static_cast<float>(clear.b) / 255.0f,
-                                  transparent_background_ ? 0.0f : 1.0f);
-        renderer_.render();
         LOG2("render first frame");
         bool cursor_dirty = true;
         bool first_frame = true;
@@ -608,11 +282,10 @@ class renderer_view_worker final
                 first_frame = true;
             }
 
-            if (force_full_redraw_)
+            if (presenter_.take_full_redraw())
             {
                 columns = 0;
                 rows = 0;
-                force_full_redraw_ = false;
             }
 
             auto timeout = wait_timeout();
@@ -647,13 +320,12 @@ class renderer_view_worker final
                 }
             }
 
-            RECT client{};
-            if (::GetClientRect(window_, &client) == FALSE)
+            UINT width{};
+            UINT height{};
+            if (!presenter_.sample_client_size(window_, width, height))
             {
                 win32::throw_last_error();
             }
-            const auto width = static_cast<UINT>(client.right - client.left);
-            const auto height = static_cast<UINT>(client.bottom - client.top);
             const auto dpi = ::GetDpiForWindow(window_);
             const bool dpi_changed = dpi != 0 && dpi != dpi_;
             if (dpi_changed)
@@ -856,7 +528,7 @@ class renderer_view_worker final
                                    focus_changed || text_blink_changed || redraw_requested || dpi_changed);
             try
             {
-                renderer_.resize(width, height);
+                presenter_.resize(width, height);
                 scroll_.set_client_size(static_cast<float>(width), static_cast<float>(height));
 
                 if (changed || cursor_changed || selection_changed || hover_changed || scrollbar_animating ||
@@ -887,27 +559,22 @@ class renderer_view_worker final
                              snapshot_.primary_at(0, 0),
                              row_cache_.cell_at(0, 0, columns).primary());
                     }
+                    std::optional<RECT> dirty;
                     if (dirty_valid)
                     {
-                        renderer_.set_present_dirty_rect(dirty_rect);
+                        dirty = dirty_rect;
                     }
 
                     if (only_blink_change && quads_.cursor_index() < quads_.text_count())
                     {
-                        quads_.set_cursor_alpha(draw_cursor_ ? 1.0f : 0.0f);
-                        quads_.submit(renderer_);
-                        renderer_.render();
+                        presenter_.present(glyphs_, quads_, dirty, true, draw_cursor_);
                     }
                     else
                     {
                         build_quads();
-                        renderer_.set_text_texture(glyphs_.atlas_pixels(), glyphs_.atlas_size(), glyphs_.atlas_size());
-                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(), scroll_.fraction());
-                        renderer_.render();
-                    }
-                    if (renderer_.device_lost())
-                    {
-                        throw winrt::hresult_error{DXGI_ERROR_DEVICE_REMOVED};
+                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
+                             scroll_.fraction());
+                        presenter_.present(glyphs_, quads_, dirty, false, draw_cursor_);
                     }
                     LOG2("render done");
                 }
@@ -919,7 +586,8 @@ class renderer_view_worker final
                     throw;
                 }
                 LOG2("device lost detected hr=%08x", static_cast<unsigned>(error.code()));
-                if (!recover_renderer())
+                if (!presenter_.recover_device(window_, text_, glyphs_, config_.font, palette(),
+                                               thread_host_.stop_event()))
                 {
                     LOG2("device lost recovery exhausted; closing window");
                     thread_host_.request_stop();
@@ -932,7 +600,7 @@ class renderer_view_worker final
             }
         }
 
-        renderer_.reset();
+        presenter_.reset();
     }
 
     // Zero means "not sampled yet"; the first compositor tick must perform a
@@ -942,7 +610,7 @@ class renderer_view_worker final
 
     renderer_snapshot_state snapshot_;
     HWND window_{};
-    d3d12ui::d3d12_window_renderer renderer_;
+    renderer_presenter presenter_;
     const corehost_config &config_;
     const color_scheme &scheme_;
     [[nodiscard]] const console_palette &palette() const noexcept
@@ -955,12 +623,12 @@ class renderer_view_worker final
     uitext::text_engine text_;
     renderer_glyph_cache glyphs_{text_};
     UINT dpi_ = 96;
-    std::vector<screen::cell> composition_cells_;
     utility::raw_u16buffer fallback_title_;
     renderer_thread_host thread_host_;
     renderer_scroll_state scroll_;
     renderer_row_cache row_cache_;
     renderer_quad_cache quads_;
+    renderer_grid_painter grid_painter_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
@@ -981,8 +649,6 @@ class renderer_view_worker final
     std::atomic_bool stop_{};
     std::atomic_bool redraw_requested_{};
     std::atomic_bool atlas_upload_requested_{};
-    bool transparent_background_{};
-    bool force_full_redraw_{};
 };
 
 } // namespace corehost::window
