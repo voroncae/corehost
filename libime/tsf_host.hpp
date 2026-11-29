@@ -97,6 +97,11 @@ namespace corehost::window
         }
         ~tsf_host() noexcept
         {
+            shutdown();
+        }
+
+        void shutdown() noexcept
+        {
             if (window_ == nullptr)
             {
                 return;
@@ -109,6 +114,7 @@ namespace corehost::window
             if (composition_active_)
             {
                 (void)composition_services_->TerminateComposition(nullptr);
+                composition_active_ = false;
             }
 
             assert(context_source_);
@@ -119,6 +125,16 @@ namespace corehost::window
 
             (void)document_mgr_->Pop(TF_POPF_ALL);
             (void)thread_mgr_->Deactivate();
+
+            window_ = nullptr;
+            thread_ex_ = nullptr;
+            composition_services_ = nullptr;
+            context_source_ = nullptr;
+            context_ = nullptr;
+            document_mgr_ = nullptr;
+            thread_mgr_ = nullptr;
+            owner_cookie_ = TF_INVALID_COOKIE;
+            edit_sink_cookie_ = TF_INVALID_COOKIE;
         }
         tsf_host(const tsf_host &) = delete;
         tsf_host &operator=(const tsf_host &) = delete;

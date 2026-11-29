@@ -144,6 +144,12 @@ class real_window_source final
         uia_root_ = root;
     }
 
+    void stop_tsf() noexcept
+    {
+        std::unique_lock<win32::srwlock> lock{tsf_lock_};
+        tsf_.stop();
+    }
+
     void set_caret_rect(RECT caret) noexcept
     {
         std::unique_lock<win32::srwlock> lock{tsf_lock_};
@@ -281,11 +287,7 @@ class real_window_source final
             drain_tsf();
         }
 
-        {
-            std::unique_lock<win32::srwlock> lock{tsf_lock_};
-
-        }
-
+        stop_tsf();
     }
 
     void drain_tsf()

@@ -1219,6 +1219,7 @@ class real_window_app final
         
         renderer_.stop();
         
+        window_.stop_tsf();        
         window_.stop_and_join();
         
     }

@@ -54,6 +54,11 @@ class window_tsf_input final
         return host_.active();
     }
 
+    void stop() noexcept
+    {
+        host_.shutdown();
+    }
+
     window_tsf_input(const window_tsf_input &) = delete;
     window_tsf_input &operator=(const window_tsf_input &) = delete;
 
