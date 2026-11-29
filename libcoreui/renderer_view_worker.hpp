@@ -310,13 +310,13 @@ class renderer_view_worker final
     {
         quads_.begin_frame();
         quads_.append(content_quads_);
+        quads_.append(scrollbar_quads_);
     }
 
     void compose_overlay_quads()
     {
         overlay_quads_.begin_frame();
         overlay_quads_.append(cursor_quads_);
-        overlay_quads_.append(scrollbar_quads_);
         overlay_quads_.set_cursor_alpha(frame_draw_cursor_ ? 1.0f : 0.0f);
     }
 
@@ -634,7 +634,8 @@ class renderer_view_worker final
         {
             const bool base_changed = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
                                       frame_selection_changed_ || frame_focus_changed_ ||
-                                      frame_text_blink_changed_ || frame_redraw_requested_ || frame_changed_;
+                                      frame_text_blink_changed_ || frame_redraw_requested_ || frame_changed_ ||
+                                      frame_scrollbar_visual_changed_;
             const bool full_content = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
                                       frame_selection_changed_ || frame_focus_changed_ ||
                                       frame_text_blink_changed_ || frame_redraw_requested_ ||
