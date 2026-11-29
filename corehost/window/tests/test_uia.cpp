@@ -49,8 +49,8 @@ int main(int argc, char **argv)
     }
 
     std::string narrow_path{argv[1]};
-    std::wstring path(narrow_path.begin(), narrow_path.end());
-    std::wstring command = L"\"" + path + L"\" powershell.exe -NoProfile -Command \"Write-Output UIA-HELLO; Start-Sleep -Seconds 10\"";
+    std::u16string path(narrow_path.begin(), narrow_path.end());
+    std::u16string command = u"\"" + path + u"\" powershell.exe -NoProfile -Command \"Write-Output UIA-HELLO; Start-Sleep -Seconds 10\"";
 
     HWND cache_guard = ::CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPED, 0, 0, 1, 1, nullptr, nullptr,
                                           ::GetModuleHandleW(nullptr), nullptr);
@@ -58,7 +58,7 @@ int main(int argc, char **argv)
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
-    if (::CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) == FALSE)
+    if (::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(command.data()), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) == FALSE)
     {
         std::fprintf(stderr, "CreateProcess failed: %lu\n", ::GetLastError());
         return EXIT_FAILURE;
