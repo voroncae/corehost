@@ -1,6 +1,7 @@
 #include "window_com_server.hpp"
 
 #include "com_server.hpp"
+#include "condrv_handoff.hpp"
 
 #include "com/clsid.hpp"
 #include "com/com_base.hpp"
@@ -30,39 +31,6 @@ namespace corehost::comserver
 
 namespace
 {
-
-coreio::io_msg make_connect_msg(PCCONSOLE_PORTABLE_ATTACH_MSG msg) noexcept
-{
-    coreio::io_msg m{};
-    m.descriptor.Identifier.LowPart = msg->IdLowPart;
-    m.descriptor.Identifier.HighPart = msg->IdHighPart;
-    m.descriptor.Process = static_cast<decltype(m.descriptor.Process)>(msg->Process);
-    m.descriptor.Object = static_cast<decltype(m.descriptor.Object)>(msg->Object);
-    m.descriptor.Function = msg->Function;
-    m.descriptor.InputSize = msg->InputSize;
-    m.descriptor.OutputSize = msg->OutputSize;
-    return m;
-}
-
-void read_input(win32::handle_view server, const coreio::io_msg &msg, ULONG offset, void *buffer, ULONG size)
-{
-    CD_IO_OPERATION op{};
-    op.Identifier = msg.descriptor.Identifier;
-    op.Buffer.Offset = offset;
-    op.Buffer.Data = buffer;
-    op.Buffer.Size = size;
-    DWORD returned = 0;
-    if (!::DeviceIoControl(server.get(), condrv_io::IOCTL_READ_INPUT, &op, sizeof(op), nullptr, 0, &returned, nullptr))
-        win32::throw_last_error();
-}
-
-CONSOLE_SERVER_MSG read_connect_message(win32::handle_view server, PCCONSOLE_PORTABLE_ATTACH_MSG attach_msg)
-{
-    const auto connect_io = make_connect_msg(attach_msg);
-    CONSOLE_SERVER_MSG info{};
-    read_input(server, connect_io, 0, &info, sizeof(info));
-    return info;
-}
 
 struct window_console_handoff final : com::implements<window_console_handoff, IConsoleHandoff, IClassFactory>
 {

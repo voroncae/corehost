@@ -1,7 +1,5 @@
 #include "window_connected_entry.hpp"
 
-#include "window_entry.hpp"
-
 #include "libcoreio/win32_transport.hpp"
 #include "libcorewindow/real_window_app.hpp"
 
@@ -14,7 +12,7 @@ namespace corehost::window
 void window_connected_entry(win32::handle_view server, coreio::io_msg &initial_connect, short width, short height,
                             const corehost_config &config)
 {
-    const auto effective = resolve_window_config(config);
+    const auto &effective = config;
     win32::event server_event{win32::create_tag, true, false};
     win32::event transport_stop{win32::create_tag, true, false};
     coreio::win32_transport transport{server, server_event.view(), transport_stop.view()};

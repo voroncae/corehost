@@ -43,8 +43,8 @@ HKCU\Software\Classes\CLSID\{47A3A1A0-2D3C-4F5E-8B1A-9C3D4E5F6A7B}\LocalServer32
 - `comserver/window_com_server.cpp` is the window-handoff COM path.
 - `window/window_connected_entry.cpp` hosts an existing server/CONNECT and has
   no mode checks.
-- `window_entry.cpp` resolves the window config; `window_connected_entry`
-  reuses that resolver.
+- Window configuration is read from the registry by the launcher; both
+  `window_entry` and `window_connected_entry` receive it directly.
 - Defterm and COM choose their own entry; the shared window session does not
   branch on defterm/COM.
 
@@ -55,7 +55,7 @@ HKCU\Software\Classes\CLSID\{47A3A1A0-2D3C-4F5E-8B1A-9C3D4E5F6A7B}\LocalServer32
 the corehostw window (not Windows Terminal):
 
 ```text
-C:\1\com_window_test.png
+C:\1\com_window_refactored.png
 ```
 
 The temporary registry changes were restored afterward.

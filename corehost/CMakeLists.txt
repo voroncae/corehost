@@ -25,6 +25,7 @@ target_sources(corehost
                 defterm/terminal_handoff.hpp
                 client/client.hpp
                 comserver/com_server.hpp
+                comserver/condrv_handoff.hpp
 )
 
 target_include_directories(corehost PRIVATE
@@ -78,6 +79,7 @@ target_sources(corehostw
                 window/window_entry.hpp
                 window/window_connected_entry.hpp
                 comserver/window_com_server.hpp
+                comserver/condrv_handoff.hpp
 )
 
 target_include_directories(corehostw PRIVATE

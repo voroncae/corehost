@@ -94,6 +94,18 @@ corehost can also be used together with conpty.dll to provide ConPty support for
 
 Finally, corehostw.exe provides a full-featured terminal GUI based on DWrite3, DComposition3, and DirectX12. Built with the most advanced graphics technology on Windows.
 
+corehostw.exe also provides two window startup paths:
+
+- When launched by ConDrv as the console host and no terminal accepts the default-terminal handoff, it displays the existing console session in its own window instead of leaving the client with a broken console.
+- `corehostw.exe --window -Embedding` serves the COM `IConsoleHandoff` class but displays the handed-off console in corehostw's own window instead of handing it to Windows Terminal. To use this mode, register the COM server with `--window`, for example:
+
+  ```text
+  HKCU\Software\Classes\CLSID\{47A3A1A0-2D3C-4F5E-8B1A-9C3D4E5F6A7B}\LocalServer32
+      = C:\path\to\corehostw.exe --window
+  ```
+
+Window configuration is read from `HKCU\Software\Corehost` only. Environment variables such as `COREHOST_BACKDROP`, `COREHOST_OPACITY`, and `COREHOST_CURSOR_BLINK` are no longer read; use the corresponding registry values instead.
+
 Additionally, corehost can be used as a C++ library by third-party terminals, as described below. In this working mode, inter-process communication is completely avoided.
 
 ## Compatibility

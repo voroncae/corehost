@@ -2,6 +2,7 @@
 // -Embedding COM 服务器实现: 接收 inbox conhost 的控制台会话移交。
 
 #include "com_server.hpp"
+#include "condrv_handoff.hpp"
 #include <windows.h>
 #include <objbase.h>
 #include <memory>
@@ -30,61 +31,9 @@ namespace condrv_io = corehost::coreio;
 namespace corehost::comserver
 {
 
-// 从 COM 便携连接消息填充 io_msg 描述符（供 accept_connection 和 read_input 使用）。
-inline condrv_io::io_msg make_connect_msg(PCCONSOLE_PORTABLE_ATTACH_MSG msg) noexcept
-{
-    // m.body 在这里保持为空；portable attach 消息只携带 descriptor 字段。
-    // 需要 CONNECT body 时必须再通过 READ_INPUT 以 Identifier 为键读取。
-    condrv_io::io_msg m{};
-    m.descriptor.Identifier.LowPart = msg->IdLowPart;
-    m.descriptor.Identifier.HighPart = msg->IdHighPart;
-    m.descriptor.Process = static_cast<decltype(m.descriptor.Process)>(msg->Process);
-    m.descriptor.Object = static_cast<decltype(m.descriptor.Object)>(msg->Object);
-    m.descriptor.Function = msg->Function;
-    m.descriptor.InputSize = msg->InputSize;
-    m.descriptor.OutputSize = msg->OutputSize;
-    return m;
-}
-
-// 读取指定 IO 的输入载荷。CONNECT 的 CONSOLE_SERVER_MSG 不一定在
-// read_io 的短包 body 中完整呈现，从驱动按 Identifier 重新取完整载荷。
-inline void read_input(win32::handle_view server, const condrv_io::io_msg &msg, ULONG offset, void *buffer, ULONG size)
-{
-    // op.Identifier 必须来自 READ_IO/portable attach 的同一条请求；ConDrv 用它
-    // 定位原始输入缓冲。offset/size 需落在该输入缓冲范围内。
-    CD_IO_OPERATION op{};
-    op.Identifier = msg.descriptor.Identifier;
-    op.Buffer.Offset = offset;
-    op.Buffer.Data = buffer;
-    op.Buffer.Size = size;
-
-    // r 是 DeviceIoControl 的 bytes-returned。IOCTL_READ_INPUT 不通过该值
-    // 返回 payload 大小，成功条件只看 BOOL。
-    DWORD r = 0;
-    if (!::DeviceIoControl(server.get(), condrv_io::IOCTL_READ_INPUT, &op, sizeof(op), nullptr, 0, &r, nullptr))
-        win32::throw_last_error();
-}
-
 // ============================================================================
 // 终端移交子流程
 // ============================================================================
-
-// 从便携 attach 描述符恢复一条 condrv_io 消息，再按原版 OpenConsole 的做法
-// 使用 IOCTL_CONDRV_READ_INPUT 读取完整的 CONSOLE_SERVER_MSG。COM 传来的
-// PCCONSOLE_PORTABLE_ATTACH_MSG 只保存 CD_IO_DESCRIPTOR 的关键字段，不能
-// 直接包含标题、ShowWindow 等 connect 输入载荷。
-CONSOLE_SERVER_MSG read_connect_message(win32::handle_view condrv_server, PCCONSOLE_PORTABLE_ATTACH_MSG attach_msg)
-{
-    auto connect_io = make_connect_msg(attach_msg);
-
-    // 零初始化让缺失/短读在后续字段校验中表现为安全的默认值；正常情况下
-    // READ_INPUT 会填满整个结构。
-    CONSOLE_SERVER_MSG connect_info{};
-
-    // CONNECT 不需要分段读取；offset=0 表示从 CONSOLE_SERVER_MSG 起始处读取。
-    read_input(condrv_server, connect_io, 0, &connect_info, sizeof(connect_info));
-    return connect_info;
-}
 
 // CONSOLE_SERVER_MSG::TitleLength 是字节数，不是 wchar_t 数量。这里仅做
 // OpenConsole 同等的边界和 NUL 终止校验，失败时返回空标题并让调用方
