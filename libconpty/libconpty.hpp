@@ -161,43 +161,43 @@ LONG OpenConDrvHandle(win32::handle &h, win32::wcstring_view name, win32::handle
                           nullptr, 0ul);
 }
 
-std::wstring FindSystemConhostPath([[maybe_unused]] bool native) noexcept
+std::u16string FindSystemConhostPath([[maybe_unused]] bool native) noexcept
 {
-    constexpr win32::wcstring_view prefix = L"\\\\?\\";
-    constexpr win32::wcstring_view conhost_suffix = L"\\conhost.exe";
-    constexpr win32::wcstring_view system32 = L"\\System32";
+    constexpr std::u16string_view prefix = u"\\\\?\\";
+    constexpr std::u16string_view conhost_suffix = u"\\conhost.exe";
+    constexpr std::u16string_view system32 = u"\\System32";
 #if (_M_X64 || _M_ARM64)
-    win32::wcstring_view system = system32;
+    std::u16string_view system = system32;
 #else
-    constexpr win32::wcstring_view sysnative = L"\\SysNative";
-    win32::wcstring_view system = native ? sysnative : system32;
+    constexpr std::u16string_view sysnative = u"\\SysNative";
+    std::u16string_view system = native ? sysnative : system32;
 #endif
-    std::wstring conhost_path;
+    std::u16string conhost_path;
     auto max_size = prefix.size() + conhost_suffix.size() + system.size() + MAX_PATH;
     conhost_path.reserve(max_size);
-    conhost_path.assign(prefix.data(), prefix.size());
+    conhost_path.assign(prefix);
     conhost_path.resize(max_size);
-    auto length = ::GetWindowsDirectoryW(conhost_path.data() + prefix.size(), MAX_PATH);
+    auto length = ::GetWindowsDirectoryW(reinterpret_cast<wchar_t *>(conhost_path.data() + prefix.size()), MAX_PATH);
     if (length == 0)
         return {};
     conhost_path.resize(prefix.size() + static_cast<std::size_t>(length));
-    conhost_path.append(system.data(), system.size());
-    conhost_path.append(conhost_suffix.data(), conhost_suffix.size());
+    conhost_path.append(system);
+    conhost_path.append(conhost_suffix);
     return conhost_path;
 }
 
-std::wstring FindConsoleHostPath()
+std::u16string FindConsoleHostPath()
 {
 #ifndef USE_INBOX_CONHOST
     const auto module_dir = shell::get_module_dir_path();
     auto module_path = module_dir;
     module_path.append(u"corehost.exe");
     if (shell::file_exists(module_path))
-        return corehost::utility::to_win32(module_path);
+        return module_path;
     module_path.resize(module_dir.size());
     module_path.append(u"OpenConsole.exe");
     if (shell::file_exists(module_path))
-        return corehost::utility::to_win32(module_path);
+        return module_path;
 #endif
 #if (_M_X64 || _M_ARM64)
     return FindSystemConhostPath(false);
@@ -210,23 +210,23 @@ std::wstring FindConsoleHostPath()
 #endif
 }
 
-std::wstring BuildConhostCommandLine(win32::wcstring_view conhostPath, COORD size,
-                                     win32::handle_view signalPipeConhostSide, win32::handle_view serverHandle,
-                                     DWORD dwFlags) noexcept
+std::u16string BuildConhostCommandLine(std::u16string_view conhostPath, COORD size,
+                                       win32::handle_view signalPipeConhostSide, win32::handle_view serverHandle,
+                                       DWORD dwFlags) noexcept
 {
-    const wchar_t *inheritCursor = (dwFlags & PSEUDOCONSOLE_INHERIT_CURSOR) ? L"--inheritcursor " : L"";
-    const wchar_t *ambiguousWide = (dwFlags & PSEUDOCONSOLE_AMBIGUOUS_IS_WIDE) ? L"--ambiguousIsWide " : L"";
-    const wchar_t *textMeasurement = L"";
+    const char16_t *inheritCursor = (dwFlags & PSEUDOCONSOLE_INHERIT_CURSOR) ? u"--inheritcursor " : u"";
+    const char16_t *ambiguousWide = (dwFlags & PSEUDOCONSOLE_AMBIGUOUS_IS_WIDE) ? u"--ambiguousIsWide " : u"";
+    const char16_t *textMeasurement = u"";
     switch (dwFlags & PSEUDOCONSOLE_GLYPH_WIDTH__MASK)
     {
     case 0x08:
-        textMeasurement = L"--textMeasurement graphemes ";
+        textMeasurement = u"--textMeasurement graphemes ";
         break;
     case 0x10:
-        textMeasurement = L"--textMeasurement wcswidth ";
+        textMeasurement = u"--textMeasurement wcswidth ";
         break;
     case 0x18:
-        textMeasurement = L"--textMeasurement console ";
+        textMeasurement = u"--textMeasurement console ";
         break;
     }
 
@@ -243,12 +243,15 @@ std::wstring BuildConhostCommandLine(win32::wcstring_view conhostPath, COORD siz
     //                                ──────
     //                                 161, up to 168
     constexpr size_t kFixedOverhead = 168;
-    std::wstring cmd;
+    std::u16string cmd;
     cmd.reserve(conhostPath.size() + kFixedOverhead);
     cmd.resize(conhostPath.size() + kFixedOverhead);
-    int n = std::swprintf(cmd.data(), cmd.size(),
+    int n = std::swprintf(reinterpret_cast<wchar_t *>(cmd.data()), cmd.size(),
                           L"\"%s\" --headless %s%s%s--width %hd --height %hd --signal 0x%Ix --server 0x%Ix",
-                          conhostPath.data(), inheritCursor, ambiguousWide, textMeasurement, size.X, size.Y,
+                          reinterpret_cast<const wchar_t *>(conhostPath.data()),
+                          reinterpret_cast<const wchar_t *>(inheritCursor),
+                          reinterpret_cast<const wchar_t *>(ambiguousWide),
+                          reinterpret_cast<const wchar_t *>(textMeasurement), size.X, size.Y,
                           reinterpret_cast<std::uintptr_t>(signalPipeConhostSide.get()),
                           reinterpret_cast<std::uintptr_t>(serverHandle.get()));
     if (n <= 0)
@@ -256,7 +259,6 @@ std::wstring BuildConhostCommandLine(win32::wcstring_view conhostPath, COORD siz
     cmd.resize(static_cast<size_t>(n));
     return cmd;
 }
-
 struct pseudo_console
 {
     win32::handle hSignal;
@@ -343,7 +345,8 @@ HRESULT CreatePseudoConsoleImpl(HANDLE hToken, COORD size, HANDLE hInput, HANDLE
         return hr;
 
     win32::process_information pi;
-    if (!::CreateProcessAsUserW(hToken, conhostPath.c_str(), cmd.data(), nullptr, nullptr, TRUE,
+    if (!::CreateProcessAsUserW(hToken, reinterpret_cast<LPCWSTR>(conhostPath.c_str()),
+                                reinterpret_cast<LPWSTR>(cmd.data()), nullptr, nullptr, TRUE,
                                 EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &siEx.StartupInfo,
                                 reinterpret_cast<::PPROCESS_INFORMATION>(&pi)))
         return hresult_from_last_error();
