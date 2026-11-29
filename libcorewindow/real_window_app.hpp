@@ -253,6 +253,8 @@ class real_window_app final
             if (wait == WAIT_OBJECT_0 + 4)
             {
                 const auto grid = renderer_.grid_size();
+                LOG2("app grid event columns=%zu rows=%zu screen=%zux%zu", grid.columns, grid.rows,
+                     kernel_.screen().width(), kernel_.screen().height());
                 const auto columns = grid.columns;
                 const auto rows = grid.rows;
                 if (columns > 1 && rows > 1 &&
@@ -268,6 +270,7 @@ class real_window_app final
                         },
                     });
                     input_event_.set();
+                    (void)pump_.complete_pending();
                     submit_view();
                 }
                 continue;
