@@ -382,16 +382,16 @@ class console_raw_ingress final
         raw_.push_back(static_cast<char8_t>(value));
     }
     consoleinput::line_editor line_;
+    std::u16string line_echo_text_;
+    utility::raw_u16buffer blanks_;
+    coreio::io_msg *pending_message_{};
+    std::size_t line_echo_columns_{};
+    std::int32_t line_start_x_{};
+    std::int32_t line_start_y_{};
     bool eof_{};
     bool read_pending_{};
     bool alerted_{};
-    coreio::io_msg *pending_message_{};
     bool line_started_{};
-    std::int32_t line_start_x_{};
-    std::int32_t line_start_y_{};
-    std::size_t line_echo_columns_{};
-    std::u16string line_echo_text_;
-    utility::raw_u16buffer blanks_;
 };
 
 } // namespace corehost::conpty

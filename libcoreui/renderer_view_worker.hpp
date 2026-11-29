@@ -1658,21 +1658,21 @@ class renderer_view_worker final
     // UI-thread inputs and renderer-thread outputs. grid_size packs columns in
     // the high 32 bits and rows in the low 32 bits so both are observed together.
     std::atomic<std::uint64_t> grid_size_{(static_cast<std::uint64_t>(1) << 32) | 1};
-    std::atomic_bool stop_{};
-    bool scrollbar_animation_active_{};
-    bool force_full_redraw_{};
+    std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
+    std::atomic<std::size_t> current_scroll_row_{};
+    std::atomic<double> pending_scroll_rows_{};
+    double view_scroll_pixels_{};
     text_changed_callback text_changed_callback_{};
     void *text_changed_callback_data_{};
-    std::atomic_bool redraw_requested_{};
-    std::atomic_bool atlas_upload_requested_{};
-    bool transparent_background_{};
-    std::atomic<double> pending_scroll_rows_{};
     std::atomic<int> pending_wheel_delta_{};
     std::atomic<int> pending_drag_pixels_{};
     std::atomic<int> scrollbar_arrow_pressed_{-1};
-    std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
-    double view_scroll_pixels_{};
-    std::atomic<std::size_t> current_scroll_row_{};
+    std::atomic_bool stop_{};
+    std::atomic_bool redraw_requested_{};
+    std::atomic_bool atlas_upload_requested_{};
+    bool transparent_background_{};
+    bool scrollbar_animation_active_{};
+    bool force_full_redraw_{};
     bool view_rows_dirty_{};
     bool scroll_at_top_{};
     bool scroll_at_bottom_{true};

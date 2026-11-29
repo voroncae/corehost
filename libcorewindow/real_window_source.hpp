@@ -513,17 +513,17 @@ class real_window_source final
     IRawElementProviderSimple *uia_root_{};
     uia_factory uia_factory_{};
     void *uia_factory_context_{};
-    short width_{};
-    short height_{};
-    int minimum_track_width_{};
-    int minimum_track_height_{};
-    bool enable_tsf_{};
     HWND hwnd_{};
     window_tsf_input tsf_;
     win32::srwlock tsf_lock_;
     win32::event ready_{win32::create_tag, true, false};
     coreio::source_mailbox<window_input_event> mailbox_;
     win32::basic_thread thread_;
+    short width_{};
+    short height_{};
+    int minimum_track_width_{};
+    int minimum_track_height_{};
+    bool enable_tsf_{};
     bool input_paused_{};
 };
 
