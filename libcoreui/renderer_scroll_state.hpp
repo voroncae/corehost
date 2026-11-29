@@ -37,28 +37,24 @@ class renderer_scroll_state final
     void request_wheel(int delta) noexcept
     {
         pending_wheel_.fetch_add(delta, std::memory_order_relaxed);
-        scroll_requested_.store(true, std::memory_order_relaxed);
         wake_requested_.store(true, std::memory_order_relaxed);
     }
 
     void request_drag(int pixels) noexcept
     {
         pending_drag_.fetch_add(pixels, std::memory_order_relaxed);
-        scroll_requested_.store(true, std::memory_order_relaxed);
         wake_requested_.store(true, std::memory_order_relaxed);
     }
 
     void request_rows(double rows) noexcept
     {
         pending_rows_.fetch_add(rows, std::memory_order_relaxed);
-        scroll_requested_.store(true, std::memory_order_relaxed);
         wake_requested_.store(true, std::memory_order_relaxed);
     }
 
     void request_row(std::size_t history_row) noexcept
     {
         pending_row_.store(history_row, std::memory_order_relaxed);
-        scroll_requested_.store(true, std::memory_order_relaxed);
         wake_requested_.store(true, std::memory_order_relaxed);
     }
 
@@ -148,23 +144,10 @@ class renderer_scroll_state final
         const auto history = view.history_size();
         update_bounds(view, row_height, history);
         const auto pixels = view.scroll_pixels();
-        const bool requested = scroll_requested_.exchange(false, std::memory_order_relaxed);
         const auto changed = resized || first_update_ || std::abs(pixels - pixels_) > 0.01 ||
                              history != history_size_;
         if (!changed)
         {
-            if (requested && pixels > 0.0)
-            {
-                // A clamped wheel request must still refresh the
-                // history-composited rows; otherwise a stale/blank frame can
-                // remain on screen at the top.
-                const auto whole = static_cast<std::size_t>(pixels / row_height);
-                const auto fraction_pixels = pixels - static_cast<double>(whole) * row_height;
-                const bool extra = fraction_pixels > 0.01;
-                rows.prepare_scrolled_rows(view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
-                display_rows_ = rows.scroll_row_count();
-                return true;
-            }
             return false;
         }
         rebuild_scroll_rows(view, rows, row_height, history);
@@ -323,7 +306,6 @@ class renderer_scroll_state final
     std::atomic<int> pending_wheel_{};
     std::atomic<int> pending_drag_{};
     std::atomic<int> arrow_pressed_{-1};
-    std::atomic_bool scroll_requested_{};
     std::atomic_bool wake_requested_{};
     renderer_scrollbar_state scrollbar_;
     bool at_top_{};

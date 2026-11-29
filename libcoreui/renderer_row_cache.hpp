@@ -42,15 +42,6 @@ class renderer_row_cache final
         detail::apply_scrolled_rows(cell_state_, columns, rows, scroll_rows_, graphemes_);
     }
 
-    void copy_all_rows(renderer_view &view)
-    {
-        (void)view.copy_updates(updates_, styles_);
-        graphemes_.clear();
-        detail::apply_row_updates(cell_state_, columns_, updates_.size(), updates_, {}, true, graphemes_);
-        dirty_rows_.clear();
-        dirty_full_ = false;
-    }
-
     std::size_t prepare_updates(renderer_view &view)
     {
         (void)view.copy_updates(updates_, styles_);

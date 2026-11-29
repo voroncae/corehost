@@ -216,23 +216,6 @@ class renderer_view_worker final
         return 0;
     }
 
-    bool sync_all_rows(renderer_view &view)
-    {
-        row_cache_.copy_all_rows(view);
-        return true;
-    }
-
-    bool sync_scrolled_rows(renderer_view &view)
-    {
-        const auto pixels = scroll_.pixels();
-        const auto whole = static_cast<std::size_t>(pixels / frame_row_height_);
-        const auto fraction_pixels = pixels - static_cast<double>(whole) * frame_row_height_;
-        const bool extra = fraction_pixels > 0.01;
-        row_cache_.prepare_scrolled_rows(view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
-        row_cache_.apply_prepared_scrolled_rows(frame_columns_, frame_rows_);
-        return true;
-    }
-
     void build_content_quads(bool force_full)
     {
         const auto grid = grid_size();
@@ -250,14 +233,6 @@ class renderer_view_worker final
         const bool rebuild_all = force_full || row_quads_.size() != grid.rows;
         if (rebuild_all)
         {
-            if (scroll_.pixels() <= 0.0)
-            {
-                (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_all_rows, this));
-            }
-            else
-            {
-                (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_scrolled_rows, this));
-            }
             row_quads_.reset(grid.rows);
         }
         grid_painter_.begin_frame(frame, rebuild_all);
@@ -611,7 +586,7 @@ class renderer_view_worker final
         presenter_.resize(frame_width_, frame_height_);
         scroll_.set_client_size(static_cast<float>(frame_width_), static_cast<float>(frame_height_));
 
-        if (frame_resized_ || frame_scroll_changed_ || scroll_.pixels() > 0.0)
+        if (frame_scroll_changed_)
         {
             row_cache_.apply_prepared_scrolled_rows(frame_columns_, frame_rows_);
         }
