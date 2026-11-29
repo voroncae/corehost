@@ -18,7 +18,8 @@ inline void apply_scrolled_rows(std::vector<screen::cell> &cells, std::size_t co
     for (std::size_t y = 0; y < rows; ++y)
     {
         const auto &row = scroll_rows[y];
-        for (std::size_t x = 0; x < columns; ++x)
+        const auto count = std::min(columns, row.cells.size());
+        for (std::size_t x = 0; x < count; ++x)
         {
             auto value = row.cells[x];
             if (value.has_cluster())
@@ -31,6 +32,10 @@ inline void apply_scrolled_rows(std::vector<screen::cell> &cells, std::size_t co
                 }
             }
             cells[y * columns + x] = value;
+        }
+        for (std::size_t x = count; x < columns; ++x)
+        {
+            cells[y * columns + x] = screen::cell{};
         }
     }
 }
