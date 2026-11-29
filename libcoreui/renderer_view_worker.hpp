@@ -11,6 +11,7 @@
 #include "renderer_row_applier.hpp"
 #include "renderer_row_cache.hpp"
 #include "renderer_quad_cache.hpp"
+#include "renderer_quad_utils.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -39,6 +40,7 @@
 
 namespace corehost::window
 {
+using namespace quad_utils;
 
 // Owns the renderer, text engine and atlas. It samples console damage on
 // compositor clock ticks and presents only when something changed.
@@ -240,36 +242,6 @@ class renderer_view_worker final
         detail::apply_row_updates(row_cache_.cell_state, columns, rows, row_cache_.updates, row_cache_.dirty_rows, row_cache_.dirty_full, row_cache_.graphemes);
     }
 
-    static void set_tint(d3d12ui::text_quad &quad, console_color color, float alpha = 1.0f) noexcept
-    {
-        quad.r = static_cast<float>(color.r) / 255.0f;
-        quad.g = static_cast<float>(color.g) / 255.0f;
-        quad.b = static_cast<float>(color.b) / 255.0f;
-        quad.a = alpha;
-    }
-
-    static bool has_attribute(const screen::text_style &style, screen::text_style_attribute attribute) noexcept
-    {
-        return (style.attributes & screen::text_style_attribute_bit(attribute)) != 0;
-    }
-
-    static void add_line_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, float x, float y, float width,
-                              float height, console_color color, float sample, float alpha) noexcept
-    {
-        d3d12ui::text_quad quad{
-            .x = x,
-            .y = y,
-            .width = width,
-            .height = height,
-            .u0 = sample,
-            .v0 = sample,
-            .u1 = sample,
-            .v1 = sample,
-        };
-        set_tint(quad, color, alpha);
-        quads.push_back(quad);
-    }
-
     struct mask_point final
     {
         float x{};
@@ -387,37 +359,6 @@ class renderer_view_worker final
             }
         }
         return mask;
-    }
-
-    static void add_mask_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, float x, float y, float width,
-                              float height, float u0, float v0, float u1, float v1, console_color color,
-                              float alpha)
-    {
-        d3d12ui::text_quad quad{
-            .x = x,
-            .y = y,
-            .width = width,
-            .height = height,
-            .u0 = u0,
-            .v0 = v0,
-            .u1 = u1,
-            .v1 = v1,
-        };
-        set_tint(quad, color, alpha);
-        quads.push_back(quad);
-    }
-
-    static bool same_selection(const screen::selection_range &left, const screen::selection_range &right) noexcept
-    {
-        return left.active == right.active && left.anchor_x == right.anchor_x &&
-               left.anchor_y == right.anchor_y && left.caret_x == right.caret_x &&
-               left.caret_y == right.caret_y && left.mode == right.mode;
-    }
-
-    static bool same_cursor(const screen::cursor_state &left, const screen::cursor_state &right) noexcept
-    {
-        return left.x == right.x && left.y == right.y && left.visible == right.visible &&
-               left.size == right.size && left.style == right.style;
     }
 
     std::size_t row_nonspace(std::size_t y) const noexcept
