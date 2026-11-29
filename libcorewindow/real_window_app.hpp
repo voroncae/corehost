@@ -1075,8 +1075,12 @@ class real_window_app final
                 click_count_ = 0;
                 return;
             }
-            selection_anchor_x_ = cell_x;
-            selection_anchor_y_ = virtual_y;
+            virtual_selection_ = {.active = true,
+                                  .mode = screen::selection_mode::text,
+                                  .anchor_x = cell_x,
+                                  .anchor_y = virtual_y,
+                                  .caret_x = cell_x,
+                                  .caret_y = virtual_y};
             selecting_ = true;
         }
         if (!event.button_down)
@@ -1093,8 +1097,8 @@ class real_window_app final
         {
             virtual_selection_ = {.active = true,
                                   .mode = screen::selection_mode::text,
-                                  .anchor_x = selection_anchor_x_,
-                                  .anchor_y = selection_anchor_y_,
+                                  .anchor_x = virtual_selection_.anchor_x,
+                                  .anchor_y = virtual_selection_.anchor_y,
                                   .caret_x = cell_x,
                                   .caret_y = virtual_y};
             sync_selection_to_kernel();
@@ -1301,8 +1305,6 @@ class real_window_app final
     std::size_t last_click_y_{};
     std::uint64_t last_click_time_{};
     int click_count_{};
-    std::size_t selection_anchor_x_{};
-    std::size_t selection_anchor_y_{};
     screen::selection_range virtual_selection_{};
     bool selecting_{};
     bool focused_{true};

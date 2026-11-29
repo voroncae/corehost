@@ -161,7 +161,6 @@ class renderer_view final
                           .anchor_y = anchor_y,
                           .caret_x = caret_x,
                           .caret_y = caret_y};
-        state_.set_selection(anchor_x, anchor_y, caret_x, caret_y);
     }
 
     void set_selection(const screen::selection_range &value) noexcept
@@ -348,14 +347,10 @@ class renderer_view final
     if (source.selection().active)
     {
         view.selection_copy = source.selection();
-        view.state().set_selection(source.selection().anchor_x, source.selection().anchor_y,
-                                   source.selection().caret_x, source.selection().caret_y,
-                                   source.selection().mode);
     }
     else
     {
         view.selection_copy = {};
-        view.state().clear_selection();
     }
     view.composition_ = std::u16string{source.ime_composition()};
     view.focused_ = source.has_focus();
@@ -472,16 +467,6 @@ class renderer_view final
     else
     {
         view.selection_copy = {};
-    }
-    if (source.state().selection().active)
-    {
-        view.state().set_selection(source.state().selection().anchor_x, source.state().selection().anchor_y,
-                                   source.state().selection().caret_x, source.state().selection().caret_y,
-                                   source.state().selection().mode);
-    }
-    else
-    {
-        view.state().clear_selection();
     }
     view.composition_ = std::u16string{composition};
     view.focused_ = focused;

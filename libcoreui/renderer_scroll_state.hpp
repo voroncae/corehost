@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <mutex>
 
 namespace corehost::window
 {
@@ -18,6 +19,14 @@ namespace corehost::window
 class renderer_scroll_state final
 {
   public:
+    struct requests final
+    {
+        int wheel{};
+        int drag{};
+        double rows{};
+        std::size_t row{std::numeric_limits<std::size_t>::max()};
+    };
+
     void set_client_size(float width, float height) noexcept
     {
         client_width_ = width;
@@ -34,38 +43,51 @@ class renderer_scroll_state final
         return client_height_;
     }
 
-    void request_wheel(int delta) noexcept
+    void request_wheel(int delta)
     {
-        pending_wheel_.fetch_add(delta, std::memory_order_relaxed);
-        wake_requested_.store(true, std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        pending_.wheel += delta;
+        wake_requested_.store(true, std::memory_order_release);
     }
 
-    void request_drag(int pixels) noexcept
+    void request_drag(int pixels)
     {
-        pending_drag_.fetch_add(pixels, std::memory_order_relaxed);
-        wake_requested_.store(true, std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        pending_.drag += pixels;
+        wake_requested_.store(true, std::memory_order_release);
     }
 
-    void request_rows(double rows) noexcept
+    void request_rows(double rows)
     {
-        pending_rows_.fetch_add(rows, std::memory_order_relaxed);
-        wake_requested_.store(true, std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        pending_.rows += rows;
+        wake_requested_.store(true, std::memory_order_release);
     }
 
-    void request_row(std::size_t history_row) noexcept
+    void request_row(std::size_t history_row)
     {
-        pending_row_.store(history_row, std::memory_order_relaxed);
-        wake_requested_.store(true, std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        pending_.row = history_row;
+        wake_requested_.store(true, std::memory_order_release);
     }
 
-    [[nodiscard]] std::size_t current_row() const noexcept
+    [[nodiscard]] requests take_requests()
     {
-        return current_row_.load(std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        auto result = pending_;
+        pending_ = {};
+        return result;
+    }
+
+    [[nodiscard]] std::size_t current_row() const
+    {
+        std::lock_guard lock{request_mutex_};
+        return current_row_;
     }
 
     [[nodiscard]] bool take_wake_request() noexcept
     {
-        return wake_requested_.exchange(false, std::memory_order_relaxed);
+        return wake_requested_.exchange(false, std::memory_order_acquire);
     }
 
     [[nodiscard]] renderer_scrollbar_state &scrollbar() noexcept
@@ -78,14 +100,16 @@ class renderer_scroll_state final
         return scrollbar_;
     }
 
-    void set_arrow_pressed(int arrow) noexcept
+    void set_arrow_pressed(int arrow)
     {
-        arrow_pressed_.store(arrow, std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        arrow_pressed_ = arrow;
     }
 
-    [[nodiscard]] int arrow_pressed() const noexcept
+    [[nodiscard]] int arrow_pressed() const
     {
-        return arrow_pressed_.load(std::memory_order_relaxed);
+        std::lock_guard lock{request_mutex_};
+        return arrow_pressed_;
     }
 
     [[nodiscard]] double fraction() const noexcept
@@ -134,8 +158,9 @@ class renderer_scroll_state final
                 double row_height, bool resized) noexcept
     {
         prepare_view(view, cell_width, row_height);
-        apply_pending_requests(view, row_height);
-        apply_pending_scroll(view, row_count, row_height);
+        const auto requests = take_requests();
+        apply_pending_requests(view, requests, row_height);
+        apply_pending_scroll(view, requests, row_count, row_height);
         if (view.alternate_active())
         {
             view.set_scroll_pixels(0.0);
@@ -170,10 +195,9 @@ class renderer_scroll_state final
         }
     }
 
-    void apply_pending_requests(renderer_view &view, double row_height) noexcept
+    void apply_pending_requests(renderer_view &view, const requests &pending, double row_height) noexcept
     {
-        const auto target_row =
-            pending_row_.exchange(std::numeric_limits<std::size_t>::max(), std::memory_order_relaxed);
+        const auto target_row = pending.row;
         if (target_row != std::numeric_limits<std::size_t>::max())
         {
             const auto history_rows = view.history_size();
@@ -183,7 +207,7 @@ class renderer_scroll_state final
             at_bottom_ = clamped == 0;
         }
 
-        const auto pending_rows = pending_rows_.exchange(0.0, std::memory_order_relaxed);
+        const auto pending_rows = pending.rows;
         if (pending_rows == 0.0)
         {
             return;
@@ -219,16 +243,17 @@ class renderer_scroll_state final
         }
     }
 
-    void apply_pending_scroll(renderer_view &view, std::size_t row_count, double row_height) noexcept
+    void apply_pending_scroll(renderer_view &view, const requests &pending, std::size_t row_count,
+                              double row_height) noexcept
     {
         const auto history_now = view.history_size();
-        const auto wheel_delta = pending_wheel_.exchange(0, std::memory_order_relaxed);
+        const auto wheel_delta = pending.wheel;
         if (wheel_delta != 0)
         {
             apply_content_delta(view,
                                 static_cast<double>(wheel_delta) / 120.0 * 3.0 * row_height);
         }
-        const auto drag_delta = pending_drag_.exchange(0, std::memory_order_relaxed);
+        const auto drag_delta = pending.drag;
         if (drag_delta == 0 || history_now == 0)
         {
             return;
@@ -286,7 +311,10 @@ class renderer_scroll_state final
         const bool extra = fraction_pixels > 0.01;
         rows.prepare_scrolled_rows(view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
         pixels_ = pixels;
-        current_row_.store(whole, std::memory_order_relaxed);
+        {
+            std::lock_guard lock{request_mutex_};
+            current_row_ = whole;
+        }
         fraction_ = extra ? 1.0 - fraction_pixels / row_height : 0.0;
         first_update_ = false;
         history_size_ = history;
@@ -300,12 +328,10 @@ class renderer_scroll_state final
     double view_pixels_{};
     std::size_t history_size_{};
     std::size_t display_rows_{};
-    std::atomic<std::size_t> current_row_{};
-    std::atomic<std::size_t> pending_row_{std::numeric_limits<std::size_t>::max()};
-    std::atomic<double> pending_rows_{};
-    std::atomic<int> pending_wheel_{};
-    std::atomic<int> pending_drag_{};
-    std::atomic<int> arrow_pressed_{-1};
+    mutable std::mutex request_mutex_;
+    requests pending_;
+    std::size_t current_row_{};
+    int arrow_pressed_{-1};
     std::atomic_bool wake_requested_{};
     renderer_scrollbar_state scrollbar_;
     bool at_top_{};

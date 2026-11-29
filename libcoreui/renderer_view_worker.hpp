@@ -34,6 +34,7 @@
 #include "win32/handle.hpp"
 #include "win32/srwlock.hpp"
 #include <cstdint>
+#include <mutex>
 #include "win32/thread.hpp"
 
 #include <Windows.h>
@@ -150,18 +151,19 @@ class renderer_view_worker final
         std::size_t rows{};
     };
 
-    [[nodiscard]] grid_dimensions grid_size() const noexcept
+    [[nodiscard]] grid_dimensions grid_size() const
     {
-        const auto packed = grid_size_.load(std::memory_order_relaxed);
-        return {static_cast<std::size_t>(packed >> 32), static_cast<std::size_t>(packed & 0xFFFFFFFFu)};
+        std::lock_guard lock{grid_size_mutex_};
+        return {static_cast<std::size_t>(grid_size_value_ >> 32),
+                static_cast<std::size_t>(grid_size_value_ & 0xFFFFFFFFu)};
     }
 
-    [[nodiscard]] std::size_t grid_columns() const noexcept
+    [[nodiscard]] std::size_t grid_columns() const
     {
         return grid_size().columns;
     }
 
-    [[nodiscard]] std::size_t grid_rows() const noexcept
+    [[nodiscard]] std::size_t grid_rows() const
     {
         return grid_size().rows;
     }
@@ -182,13 +184,10 @@ class renderer_view_worker final
         std::size_t history{};
     };
 
-    [[nodiscard]] scroll_snapshot presented_scroll() const noexcept
+    [[nodiscard]] scroll_snapshot presented_scroll() const
     {
-        // Pack history and row into one atomic value so readers cannot
-        // observe a half-updated scroll snapshot.
-        const auto packed = presented_scroll_.load(std::memory_order_acquire);
-        return {.row = static_cast<std::size_t>(packed & 0xffffffffU),
-                .history = static_cast<std::size_t>(packed >> 32U)};
+        std::lock_guard lock{presented_scroll_mutex_};
+        return presented_scroll_;
     }
 
     void submit(renderer_view &&view)
@@ -341,105 +340,6 @@ class renderer_view_worker final
         return wait.abandoned() || (wait.signaled() && wait.index == 0);
     }
 
-    void include_dirty_rect(LONG left, LONG top, LONG right, LONG bottom)
-    {
-        left = std::clamp<LONG>(left, 0, static_cast<LONG>(frame_width_));
-        top = std::clamp<LONG>(top, 0, static_cast<LONG>(frame_height_));
-        right = std::clamp<LONG>(right, 0, static_cast<LONG>(frame_width_));
-        bottom = std::clamp<LONG>(bottom, 0, static_cast<LONG>(frame_height_));
-        if (left >= right || top >= bottom)
-        {
-            return;
-        }
-        if (!frame_dirty_valid_)
-        {
-            frame_dirty_ = RECT{left, top, right, bottom};
-            frame_dirty_valid_ = true;
-            return;
-        }
-        frame_dirty_.left = std::min(frame_dirty_.left, left);
-        frame_dirty_.top = std::min(frame_dirty_.top, top);
-        frame_dirty_.right = std::max(frame_dirty_.right, right);
-        frame_dirty_.bottom = std::max(frame_dirty_.bottom, bottom);
-    }
-
-    void scan_dirty_row(std::size_t y)
-    {
-        if (y >= row_cache_.update_count() || y >= frame_rows_)
-            return;
-        const auto &row = row_cache_.update_row(y);
-        if (row.cells.empty())
-            return;
-        for (std::size_t x = 0; x < frame_columns_; ++x)
-        {
-            if (row.cells[x] != row_cache_.cell_at(x, y, frame_columns_))
-            {
-                include_dirty_rect(0,
-                                   static_cast<LONG>(std::floor(static_cast<float>(y) *
-                                                                 static_cast<float>(frame_row_height_))),
-                                   static_cast<LONG>(frame_width_),
-                                   static_cast<LONG>(std::ceil(static_cast<float>(y + 1) *
-                                                                 static_cast<float>(frame_row_height_))));
-                return;
-            }
-        }
-    }
-
-    void include_cursor_extent(const screen::cursor_state &value)
-    {
-        if (!value.visible || value.x >= frame_columns_ || value.y >= frame_rows_)
-            return;
-        include_dirty_rect(static_cast<LONG>(std::floor(static_cast<float>(value.x) * frame_metrics_.advance)),
-                           static_cast<LONG>(std::floor(static_cast<float>(value.y) *
-                                                         static_cast<float>(frame_row_height_))),
-                           static_cast<LONG>(std::ceil(static_cast<float>(value.x + 1) * frame_metrics_.advance)),
-                           static_cast<LONG>(std::ceil(static_cast<float>(value.y + 1) *
-                                                         static_cast<float>(frame_row_height_))));
-    }
-
-    void compute_dirty_rect()
-    {
-        frame_dirty_valid_ = false;
-        if (scroll_.pixels() > 0.0)
-        {
-            // Scrolled frames can switch between full content and small cursor
-            // updates. Presenting a partial dirty rect can expose the cleared
-            // backbuffer, so keep the whole client dirty until back at bottom.
-            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
-            return;
-        }
-        const bool content_full_dirty = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
-                                        frame_selection_changed_ || frame_focus_changed_ ||
-                                        frame_text_blink_changed_ || frame_redraw_requested_;
-        const bool cursor_dirty = frame_cursor_changed_ || frame_blink_changed_;
-        const bool scrollbar_dirty = frame_scrollbar_visual_changed_;
-        if (content_full_dirty)
-        {
-            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
-        }
-        else if (frame_changed_ && !frame_scroll_changed_)
-        {
-            row_cache_.visit_dirty_rows(frame_rows_,
-                                        std::bind_front(&renderer_view_worker::scan_dirty_row, this));
-        }
-        if (cursor_dirty)
-        {
-            include_cursor_extent(cursor_);
-            include_cursor_extent(frame_cursor_);
-        }
-        if (scrollbar_dirty && !content_full_dirty)
-        {
-            const auto scale = static_cast<float>(dpi_) / 96.0f;
-            const auto bar_width = static_cast<LONG>(std::ceil(scrollbar::default_width * scale));
-            include_dirty_rect(std::max<LONG>(0, static_cast<LONG>(frame_width_) - bar_width), 0,
-                               static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
-        }
-        if (!frame_dirty_valid_)
-        {
-            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
-        }
-    }
-
     bool update_scroll_view(renderer_view &view)
     {
         return scroll_.update(view, row_cache_, frame_rows_, frame_metrics_.advance, frame_row_height_, frame_resized_);
@@ -487,9 +387,11 @@ class renderer_view_worker final
             frame_columns_ = desired_columns;
             frame_rows_ = desired_rows;
             assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
-            grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) |
-                                 static_cast<std::uint64_t>(desired_rows),
-                             std::memory_order_relaxed);
+            {
+                std::lock_guard lock{grid_size_mutex_};
+                grid_size_value_ = (static_cast<std::uint64_t>(desired_columns) << 32) |
+                                   static_cast<std::uint64_t>(desired_rows);
+            }
             thread_host_.notify_grid();
             row_cache_.reset(frame_columns_, frame_rows_);
             frame_resized_ = true;
@@ -626,23 +528,10 @@ class renderer_view_worker final
                  row_cache_.row_nonspace(frame_columns_, frame_rows_ - 1), frame_changed_ ? 1 : 0,
                  snapshot_.primary_at(0, 0), row_cache_.cell_at(0, 0, frame_columns_).primary());
         }
-        std::optional<RECT> dirty;
-        if (frame_dirty_valid_)
-        {
-            dirty = frame_dirty_;
-            LOG2("present dirty=%ld,%ld-%ld,%ld", frame_dirty_.left, frame_dirty_.top, frame_dirty_.right,
-                 frame_dirty_.bottom);
-        }
-        if (scroll_.pixels() > 0.0)
-        {
-            // Partial Present exposes the cleared backbuffer while scrolled;
-            // present the complete frame until back at the bottom.
-            dirty.reset();
-        }
 
         if (frame_only_blink_change_ && quads_.cursor_index() < quads_.text_count())
         {
-            presenter_.present(glyphs_, quads_, dirty, true, frame_draw_cursor_);
+            presenter_.present(glyphs_, quads_, true, frame_draw_cursor_);
         }
         else if (frame_scrollbar_visual_changed_ && !(frame_resized_ ||
                  frame_scroll_changed_ || frame_dpi_changed_ || frame_selection_changed_ ||
@@ -651,7 +540,7 @@ class renderer_view_worker final
         {
             build_scrollbar_quads();
             compose_quads();
-            presenter_.present(glyphs_, quads_, dirty, false, frame_draw_cursor_);
+            presenter_.present(glyphs_, quads_, false, frame_draw_cursor_);
         }
         else
         {
@@ -675,17 +564,16 @@ class renderer_view_worker final
             compose_quads();
             LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
                  scroll_.fraction());
-            presenter_.present(glyphs_, quads_, dirty, false, frame_draw_cursor_);
+            presenter_.present(glyphs_, quads_, false, frame_draw_cursor_);
         }
         LOG2("render done");
         publish_presented_scroll();
     }
 
-    void publish_presented_scroll() noexcept
+    void publish_presented_scroll()
     {
-        const auto row = static_cast<std::uint64_t>(scroll_.current_row() & 0xffffffffU);
-        const auto history = static_cast<std::uint64_t>(scroll_.history_size() & 0xffffffffU);
-        presented_scroll_.store((history << 32U) | row, std::memory_order_release);
+        std::lock_guard lock{presented_scroll_mutex_};
+        presented_scroll_ = {.row = scroll_.current_row(), .history = scroll_.history_size()};
     }
 
     void run()
@@ -740,7 +628,6 @@ class renderer_view_worker final
             sample_frame(cursor_dirty, force_full_redraw);
             force_full_redraw = false;
             commit_frame_state();
-            compute_dirty_rect();
             cursor_dirty = false;
 
             if (!should_present())
@@ -810,11 +697,10 @@ class renderer_view_worker final
     bool frame_text_blink_changed_{};
     bool frame_scrollbar_animating_{};
     bool frame_scrollbar_visual_changed_{};
-    std::atomic<std::uint64_t> presented_scroll_{};
+    mutable std::mutex presented_scroll_mutex_;
+    scroll_snapshot presented_scroll_{};
     bool frame_only_blink_change_{};
     bool frame_draw_cursor_{};
-    bool frame_dirty_valid_{};
-    RECT frame_dirty_{};
 
     renderer_snapshot_state snapshot_;
     HWND window_{};
@@ -848,11 +734,11 @@ class renderer_view_worker final
     bool text_blink_on_{true};
     bool has_blinking_text_{};
     bool draw_cursor_{true};
-    // UI-thread inputs and renderer-thread outputs. grid_size packs columns in
-    // the high 32 bits and rows in the low 32 bits so both are observed together.
+    // UI-thread inputs and renderer-thread outputs.
     // Zero means "not sampled yet"; the first compositor tick must perform a
     // full resize even when the console already has the default grid size.
-    std::atomic<std::uint64_t> grid_size_{0};
+    mutable std::mutex grid_size_mutex_;
+    std::uint64_t grid_size_value_{};
     text_changed_callback text_changed_callback_{};
     void *text_changed_callback_data_{};
     std::atomic_bool redraw_requested_{};
