@@ -67,23 +67,24 @@ class renderer_presenter final
         return renderer_.set_image_texture(image_id, rgba, width, height);
     }
 
-    void present(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, const std::optional<RECT> &dirty,
-                 bool blink_only, bool draw_cursor)
+    void present_base(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, const std::optional<RECT> &dirty)
     {
         if (dirty)
         {
             renderer_.set_present_dirty_rect(*dirty);
         }
-        if (blink_only && quads.cursor_index() < quads.text_count())
-        {
-            quads.set_cursor_alpha(draw_cursor ? 1.0f : 0.0f);
-            quads.submit(renderer_);
-        }
-        else
-        {
-            renderer_atlas_submit::submit(renderer_, glyphs, quads);
-        }
+        renderer_atlas_submit::submit(renderer_, glyphs, quads);
         renderer_.render();
+        if (renderer_.device_lost())
+        {
+            throw winrt::hresult_error{DXGI_ERROR_DEVICE_REMOVED};
+        }
+    }
+
+    void present_overlay(const renderer_quad_cache &quads)
+    {
+        renderer_.set_overlay_text_quads(quads.text_quads());
+        renderer_.render_overlay();
         if (renderer_.device_lost())
         {
             throw winrt::hresult_error{DXGI_ERROR_DEVICE_REMOVED};

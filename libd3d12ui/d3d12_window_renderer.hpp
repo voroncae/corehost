@@ -511,11 +511,94 @@ class d3d12_window_renderer final
         wait_for_gpu();
         backbuffers_[0] = {};
         backbuffers_[1] = {};
+        overlay_backbuffers_[0] = {};
+        overlay_backbuffers_[1] = {};
         winrt::check_hresult(swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0));
+        winrt::check_hresult(overlay_swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0));
         create_rtvs();
         render();
     }
 
+    void set_overlay_text_quads(std::span<const text_quad> quads)
+    {
+        overlay_text_quads_.assign(quads.begin(), quads.end());
+    }
+
+    void render_overlay()
+    {
+        if (!initialized_ || !overlay_swapchain_ || !allocator_ || !command_list_)
+        {
+            return;
+        }
+        wait_for_gpu();
+        winrt::check_hresult(allocator_->Reset());
+        winrt::check_hresult(command_list_->Reset(allocator_.get(), nullptr));
+
+        const auto index = overlay_swapchain_->GetCurrentBackBufferIndex();
+        auto &buffer = overlay_backbuffers_[index];
+        D3D12_RESOURCE_BARRIER to_target{};
+        to_target.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        to_target.Transition.pResource = buffer.get();
+        to_target.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        to_target.Transition.StateBefore = overlay_buffer_initialized_[index] ? D3D12_RESOURCE_STATE_PRESENT
+                                                                            : D3D12_RESOURCE_STATE_COMMON;
+        to_target.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        command_list_->ResourceBarrier(1, &to_target);
+
+        auto rtv = overlay_rtv_heap_->GetCPUDescriptorHandleForHeapStart();
+        rtv.ptr += static_cast<SIZE_T>(index) * rtv_size_;
+        const float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        command_list_->ClearRenderTargetView(rtv, transparent, 0, nullptr);
+
+        if (!overlay_text_quads_.empty() && text_texture_ && texture_width_ != 0 && texture_height_ != 0)
+        {
+            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f,
+                                    1.0f};
+            D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
+            command_list_->RSSetViewports(1, &viewport);
+            command_list_->RSSetScissorRects(1, &scissor);
+            command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+            ID3D12DescriptorHeap *heaps[] = {texture_srv_heap_.get()};
+            command_list_->SetDescriptorHeaps(1, heaps);
+            command_list_->SetGraphicsRootSignature(root_signature_.get());
+            command_list_->SetPipelineState(text_pipeline_.get());
+            command_list_->SetGraphicsRootDescriptorTable(1, texture_srv_heap_->GetGPUDescriptorHandleForHeapStart());
+            const float correction[8] = {gamma_ratios_[0], gamma_ratios_[1], gamma_ratios_[2], gamma_ratios_[3],
+                                         grayscale_enhanced_contrast_, 0.0f, 0.0f, 0.0f};
+            command_list_->SetGraphicsRoot32BitConstants(2, 8, correction, 0);
+            command_list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+            for (const auto &quad : overlay_text_quads_)
+            {
+                const float constants[12] = {
+                    (quad.x / static_cast<float>(width_)) * 2.0f - 1.0f,
+                    1.0f - (quad.y / static_cast<float>(height_)) * 2.0f,
+                    (quad.width / static_cast<float>(width_)) * 2.0f,
+                    -(quad.height / static_cast<float>(height_)) * 2.0f,
+                    quad.u0,
+                    quad.v0,
+                    quad.u1,
+                    quad.v1,
+                    quad.r,
+                    quad.g,
+                    quad.b,
+                    quad.a,
+                };
+                command_list_->SetGraphicsRoot32BitConstants(0, 12, constants, 0);
+                command_list_->DrawInstanced(4, 1, 0, 0);
+            }
+        }
+
+        D3D12_RESOURCE_BARRIER to_present = to_target;
+        to_present.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        to_present.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
+        command_list_->ResourceBarrier(1, &to_present);
+        winrt::check_hresult(command_list_->Close());
+        ID3D12CommandList *lists[] = {command_list_.get()};
+        queue_->ExecuteCommandLists(1, lists);
+        DXGI_PRESENT_PARAMETERS present_parameters{};
+        winrt::check_hresult(overlay_swapchain_->Present1(1, 0, &present_parameters));
+        overlay_buffer_initialized_[index] = true;
+    }
     void render()
     {
         if (!initialized_)
@@ -843,18 +926,29 @@ class d3d12_window_renderer final
         winrt::check_hresult(factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, base.put()));
         swapchain_ = base.as<IDXGISwapChain3>();
 
+        winrt::com_ptr<IDXGISwapChain1> overlay_base;
+        winrt::check_hresult(
+            factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, overlay_base.put()));
+        overlay_swapchain_ = overlay_base.as<IDXGISwapChain3>();
+
         D3D12_DESCRIPTOR_HEAP_DESC heap_desc{};
         heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
         heap_desc.NumDescriptors = 2;
         winrt::check_hresult(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(rtv_heap_.put())));
         rtv_size_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+        winrt::check_hresult(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(overlay_rtv_heap_.put())));
 
         winrt::check_hresult(
             ::DCompositionCreateDevice3(nullptr, __uuidof(IDCompositionDevice), composition_device_.put_void()));
         winrt::check_hresult(composition_device_->CreateTargetForHwnd(window_, TRUE, composition_target_.put()));
+        winrt::check_hresult(composition_device_->CreateVisual(composition_root_visual_.put()));
         winrt::check_hresult(composition_device_->CreateVisual(composition_visual_.put()));
         winrt::check_hresult(composition_visual_->SetContent(swapchain_.get()));
-        winrt::check_hresult(composition_target_->SetRoot(composition_visual_.get()));
+        winrt::check_hresult(composition_root_visual_->AddVisual(composition_visual_.get(), TRUE, nullptr));
+        winrt::check_hresult(composition_device_->CreateVisual(overlay_visual_.put()));
+        winrt::check_hresult(overlay_visual_->SetContent(overlay_swapchain_.get()));
+        winrt::check_hresult(composition_root_visual_->AddVisual(overlay_visual_.get(), TRUE, nullptr));
+        winrt::check_hresult(composition_target_->SetRoot(composition_root_visual_.get()));
         winrt::check_hresult(composition_device_->Commit());
     }
 
@@ -868,6 +962,16 @@ class d3d12_window_renderer final
             device_->CreateRenderTargetView(backbuffers_[index].get(), nullptr, handle);
             handle.ptr += rtv_size_;
             buffer_initialized_[index] = false;
+        }
+        auto overlay_handle = overlay_rtv_heap_->GetCPUDescriptorHandleForHeapStart();
+        for (UINT index = 0; index < 2; ++index)
+        {
+            overlay_backbuffers_[index] = {};
+            winrt::check_hresult(
+                overlay_swapchain_->GetBuffer(index, IID_PPV_ARGS(overlay_backbuffers_[index].put())));
+            device_->CreateRenderTargetView(overlay_backbuffers_[index].get(), nullptr, overlay_handle);
+            overlay_handle.ptr += rtv_size_;
+            overlay_buffer_initialized_[index] = false;
         }
     }
 
@@ -908,7 +1012,14 @@ class d3d12_window_renderer final
     std::vector<image_quad> image_quads_;
     winrt::com_ptr<IDCompositionDevice> composition_device_;
     winrt::com_ptr<IDCompositionTarget> composition_target_;
+    winrt::com_ptr<IDCompositionVisual> composition_root_visual_;
     winrt::com_ptr<IDCompositionVisual> composition_visual_;
+    winrt::com_ptr<IDCompositionVisual> overlay_visual_;
+    winrt::com_ptr<IDXGISwapChain3> overlay_swapchain_;
+    winrt::com_ptr<ID3D12DescriptorHeap> overlay_rtv_heap_;
+    winrt::com_ptr<ID3D12Resource> overlay_backbuffers_[2];
+    bool overlay_buffer_initialized_[2]{};
+    std::vector<text_quad> overlay_text_quads_;
     winrt::com_ptr<ID3D12DescriptorHeap> rtv_heap_;
     winrt::com_ptr<ID3D12CommandAllocator> allocator_;
     winrt::com_ptr<ID3D12GraphicsCommandList> command_list_;
