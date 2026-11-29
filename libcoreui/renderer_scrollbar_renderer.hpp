@@ -11,45 +11,100 @@
 #include <cmath>
 #include <cstddef>
 
-namespace corehost::window
+namespace corehost::window::renderer_scrollbar
 {
-// Draws the scrollbar from its static layout state and visual animation state.
-// It intentionally owns no scrolling state.
-class renderer_scrollbar_renderer final
+namespace detail
 {
-  public:
-    void append(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const console_palette &palette,
-                bool alternate, const scrollbar::state &state, float client_width, float client_height,
-                std::size_t columns, std::size_t rows, float cell_width, float cell_height, unsigned dpi,
-                float atlas_scale, const renderer_scrollbar_state &visual) const;
-
-  private:
-    struct layout final
+inline void append_track(renderer_quad_cache &quads, float width, float scrollbar_width, float height,
+                         float sample, float expand)
+{
+    if (expand == 0.0f)
     {
-        const scrollbar::geometry *geometry{};
-        float sample{};
-        float scale{};
-        float width{};
-        float scrollbar_width{};
-        float thumb_width{};
-        float thumb_x{};
-        float atlas_scale{};
-        float expand{};
-        console_color thumb_color{255, 255, 255};
-    };
+        return;
+    }
+    quads.add_text_line(width - scrollbar_width, 0.0f, scrollbar_width, height,
+                        console_color{255, 255, 255}, sample, scrollbar::track_alpha * expand);
+}
 
-    void append_track(renderer_quad_cache &quads, const layout &value) const;
-    void append_thumb(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const layout &value) const;
-    void append_arrows(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const console_palette &palette,
-                       const layout &value, const renderer_scrollbar_state &visual) const;
-};
+inline void append_thumb(renderer_quad_cache &quads, renderer_glyph_cache &glyphs,
+                         const scrollbar::geometry &geometry, float thumb_x, float thumb_width, float scale,
+                         float atlas_scale, float sample)
+{
+    static const auto thumb_mask = quad_utils::make_thumb_mask();
+    const auto *thumb_region =
+        glyphs.find_mask(scrollbar::thumb_mask_key, scrollbar::mask_size, scrollbar::mask_size, thumb_mask);
+    const auto thumb_color = console_color{255, 255, 255};
+    if (thumb_region == nullptr)
+    {
+        quads.add_text_line(thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color, sample,
+                            scrollbar::thumb_alpha);
+        return;
+    }
+    const auto cap =
+        std::min(scrollbar::expanded_thumb_width * scrollbar::thumb_cap_ratio * scale, geometry.thumb_height * 0.5f);
+    const auto u0 = static_cast<float>(thumb_region->x) * atlas_scale;
+    const auto u1 = static_cast<float>(thumb_region->x + scrollbar::mask_size) * atlas_scale;
+    const auto v0 = static_cast<float>(thumb_region->y) * atlas_scale;
+    const auto v1 = static_cast<float>(thumb_region->y + scrollbar::mask_size) * atlas_scale;
+    const auto vm = static_cast<float>(thumb_region->y + scrollbar::mask_size / 2) * atlas_scale;
+    quads.add_text_mask(thumb_x, geometry.thumb_y, thumb_width, cap, u0, v0, u1, vm, thumb_color,
+                        scrollbar::thumb_alpha);
+    quads.add_text_mask(thumb_x, geometry.thumb_y + cap, thumb_width,
+                        std::max(0.0f, geometry.thumb_height - cap * 2.0f), u0, vm, u1, vm, thumb_color,
+                        scrollbar::thumb_alpha);
+    quads.add_text_mask(thumb_x, geometry.thumb_y + geometry.thumb_height - cap, thumb_width, cap, u0, vm, u1,
+                        v1, thumb_color, scrollbar::thumb_alpha);
+}
 
-inline void renderer_scrollbar_renderer::append(renderer_quad_cache &quads, renderer_glyph_cache &glyphs,
-                                                const console_palette &palette, bool alternate,
-                                                const scrollbar::state &state, float client_width,
-                                                float client_height, std::size_t columns, std::size_t rows,
-                                                float cell_width, float cell_height, unsigned dpi,
-                                                float atlas_scale, const renderer_scrollbar_state &visual) const
+inline void append_arrows(renderer_quad_cache &quads, renderer_glyph_cache &glyphs,
+                          const console_palette &palette, float width, float height, float scale,
+                          float atlas_scale, float expand, int arrow_pressed)
+{
+    static const auto up_mask = quad_utils::make_arrow_mask(false);
+    static const auto down_mask = quad_utils::make_arrow_mask(true);
+    const auto arrow_center = width - scrollbar::arrow_center_from_right * scale;
+    const auto arrow_width = scrollbar::arrow_visual_width * scale;
+    const auto arrow_height = scrollbar::arrow_visual_height * scale;
+    const auto arrow_margin = scrollbar::arrow_visual_margin * scale;
+    const auto background = palette.default_background;
+    const bool dark_theme = (static_cast<unsigned>(background.r) + background.g + background.b) / 3 < 128;
+    const console_color arrow_color = dark_theme ? console_color{255, 255, 255} : palette.default_foreground;
+    const console_color pressed_arrow_color =
+        dark_theme ? console_color{0x63, 0x63, 0x63}
+                   : blend_color(arrow_color, console_color{255, 255, 255}, 0.5f);
+    const auto *up =
+        glyphs.find_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size, up_mask);
+    const auto *down = glyphs.find_mask(scrollbar::arrow_down_mask_key, scrollbar::mask_size,
+                                        scrollbar::mask_size, down_mask);
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto *region = i == 0 ? up : down;
+        if (region == nullptr)
+        {
+            continue;
+        }
+        const bool pressed = arrow_pressed == i;
+        const auto pressed_scale = pressed ? 0.8f : 1.0f;
+        const auto draw_width = arrow_width * pressed_scale;
+        const auto draw_height = arrow_height * pressed_scale;
+        const auto u0 = static_cast<float>(region->x) * atlas_scale;
+        const auto v0 = static_cast<float>(region->y) * atlas_scale;
+        const auto base_y = i == 0 ? arrow_margin : height - arrow_margin - arrow_height;
+        const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
+        const auto color = pressed ? pressed_arrow_color : arrow_color;
+        quads.add_text_mask(std::round(arrow_center - draw_width * 0.5f), std::round(draw_y), draw_width,
+                            draw_height, u0, v0,
+                            static_cast<float>(region->x + scrollbar::mask_size) * atlas_scale,
+                            static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, color,
+                            pressed ? 1.0f : scrollbar::thumb_alpha * expand);
+    }
+}
+} // namespace detail
+
+inline void append(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const console_palette &palette,
+                   bool alternate, const scrollbar::state &state, float client_width, float client_height,
+                   std::size_t columns, std::size_t rows, float cell_width, float cell_height, unsigned dpi,
+                   float atlas_scale, const renderer_scrollbar_state &visual, int arrow_pressed)
 {
     if (alternate || state.visible_rows == 0 || state.total_rows <= state.visible_rows)
     {
@@ -66,119 +121,18 @@ inline void renderer_scrollbar_renderer::append(renderer_quad_cache &quads, rend
     {
         return;
     }
+    const auto sample = 0.5f / static_cast<float>(glyphs.atlas_size());
     const auto expand = visual.expand();
-    layout value{
-        .geometry = &geometry,
-        .sample = 0.5f / static_cast<float>(glyphs.atlas_size()),
-        .scale = scale,
-        .width = width,
-        .scrollbar_width = scrollbar_width,
-        .thumb_width = (scrollbar::thin_thumb_width +
-                        (scrollbar::expanded_thumb_width - scrollbar::thin_thumb_width) * expand) *
-                       scale,
-        .thumb_x = 0.0f,
-        .atlas_scale = atlas_scale,
-        .expand = expand,
-    };
-    value.thumb_x = width - scrollbar::thumb_right_margin * scale - value.thumb_width;
-
-    append_track(quads, value);
-    append_thumb(quads, glyphs, value);
+    const auto thumb_width =
+        (scrollbar::thin_thumb_width +
+         (scrollbar::expanded_thumb_width - scrollbar::thin_thumb_width) * expand) *
+        scale;
+    const auto thumb_x = width - scrollbar::thumb_right_margin * scale - thumb_width;
+    detail::append_track(quads, width, scrollbar_width, height, sample, expand);
+    detail::append_thumb(quads, glyphs, geometry, thumb_x, thumb_width, scale, atlas_scale, sample);
     if (expand > 0.01f)
     {
-        append_arrows(quads, glyphs, palette, value, visual);
+        detail::append_arrows(quads, glyphs, palette, width, height, scale, atlas_scale, expand, arrow_pressed);
     }
 }
-
-inline void renderer_scrollbar_renderer::append_track(renderer_quad_cache &quads, const layout &value) const
-{
-    if (value.expand == 0.0f)
-    {
-        return;
-    }
-    quads.add_text_line(value.width - value.scrollbar_width, 0.0f, value.scrollbar_width,
-                        value.geometry->height, value.thumb_color, value.sample,
-                        scrollbar::track_alpha * value.expand);
-}
-
-inline void renderer_scrollbar_renderer::append_thumb(renderer_quad_cache &quads, renderer_glyph_cache &glyphs,
-                                                      const layout &value) const
-{
-    static const auto thumb_mask = quad_utils::make_thumb_mask();
-    const auto *thumb_region =
-        glyphs.find_mask(scrollbar::thumb_mask_key, scrollbar::mask_size, scrollbar::mask_size, thumb_mask);
-    if (thumb_region == nullptr)
-    {
-        quads.add_text_line(value.thumb_x, value.geometry->thumb_y, value.thumb_width,
-                            value.geometry->thumb_height, value.thumb_color, value.sample,
-                            scrollbar::thumb_alpha);
-        return;
-    }
-    const auto cap = std::min(scrollbar::expanded_thumb_width * scrollbar::thumb_cap_ratio * value.scale,
-                              value.geometry->thumb_height * 0.5f);
-    const auto u0 = static_cast<float>(thumb_region->x) * value.atlas_scale;
-    const auto u1 =
-        static_cast<float>(thumb_region->x + scrollbar::mask_size) * value.atlas_scale;
-    const auto v0 = static_cast<float>(thumb_region->y) * value.atlas_scale;
-    const auto v1 =
-        static_cast<float>(thumb_region->y + scrollbar::mask_size) * value.atlas_scale;
-    const auto vm =
-        static_cast<float>(thumb_region->y + scrollbar::mask_size / 2) * value.atlas_scale;
-    quads.add_text_mask(value.thumb_x, value.geometry->thumb_y, value.thumb_width, cap, u0, v0, u1, vm,
-                        value.thumb_color, scrollbar::thumb_alpha);
-    quads.add_text_mask(value.thumb_x, value.geometry->thumb_y + cap, value.thumb_width,
-                        std::max(0.0f, value.geometry->thumb_height - cap * 2.0f), u0, vm, u1, vm,
-                        value.thumb_color, scrollbar::thumb_alpha);
-    quads.add_text_mask(value.thumb_x,
-                        value.geometry->thumb_y + value.geometry->thumb_height - cap,
-                        value.thumb_width, cap, u0, vm, u1, v1, value.thumb_color,
-                        scrollbar::thumb_alpha);
-}
-
-inline void renderer_scrollbar_renderer::append_arrows(renderer_quad_cache &quads,
-                                                       renderer_glyph_cache &glyphs,
-                                                       const console_palette &palette, const layout &value,
-                                                       const renderer_scrollbar_state &visual) const
-{
-    static const auto up_mask = quad_utils::make_arrow_mask(false);
-    static const auto down_mask = quad_utils::make_arrow_mask(true);
-    const auto arrow_center = value.width - scrollbar::arrow_center_from_right * value.scale;
-    const auto arrow_width = scrollbar::arrow_visual_width * value.scale;
-    const auto arrow_height = scrollbar::arrow_visual_height * value.scale;
-    const auto arrow_margin = scrollbar::arrow_visual_margin * value.scale;
-    const auto background = palette.default_background;
-    const bool dark_theme =
-        (static_cast<unsigned>(background.r) + background.g + background.b) / 3 < 128;
-    const console_color arrow_color =
-        dark_theme ? console_color{255, 255, 255} : palette.default_foreground;
-    const console_color pressed_arrow_color =
-        dark_theme ? console_color{0x63, 0x63, 0x63}
-                   : blend_color(arrow_color, console_color{255, 255, 255}, 0.5f);
-    const auto *up =
-        glyphs.find_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size, up_mask);
-    const auto *down = glyphs.find_mask(scrollbar::arrow_down_mask_key, scrollbar::mask_size,
-                                        scrollbar::mask_size, down_mask);
-    for (int i = 0; i < 2; ++i)
-    {
-        const auto *region = i == 0 ? up : down;
-        if (region == nullptr)
-        {
-            continue;
-        }
-        const bool pressed = visual.arrow_pressed() == i;
-        const auto pressed_scale = pressed ? 0.8f : 1.0f;
-        const auto draw_width = arrow_width * pressed_scale;
-        const auto draw_height = arrow_height * pressed_scale;
-        const auto u0 = static_cast<float>(region->x) * value.atlas_scale;
-        const auto v0 = static_cast<float>(region->y) * value.atlas_scale;
-        const auto base_y = i == 0 ? arrow_margin : value.geometry->height - arrow_margin - arrow_height;
-        const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
-        const auto color = pressed ? pressed_arrow_color : arrow_color;
-        quads.add_text_mask(std::round(arrow_center - draw_width * 0.5f), std::round(draw_y), draw_width,
-                            draw_height, u0, v0,
-                            static_cast<float>(region->x + scrollbar::mask_size) * value.atlas_scale,
-                            static_cast<float>(region->y + scrollbar::mask_size) * value.atlas_scale,
-                            color, pressed ? 1.0f : scrollbar::thumb_alpha * visual.expand());
-    }
-}
-} // namespace corehost::window
+} // namespace corehost::window::renderer_scrollbar

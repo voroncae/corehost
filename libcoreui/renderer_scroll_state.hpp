@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer_row_cache.hpp"
+#include "renderer_scrollbar_state.hpp"
 #include "renderer_view.hpp"
 #include "scrollbar.hpp"
 
@@ -65,6 +66,26 @@ class renderer_scroll_state final
     [[nodiscard]] bool take_wake_request() noexcept
     {
         return wake_requested_.exchange(false, std::memory_order_relaxed);
+    }
+
+    [[nodiscard]] renderer_scrollbar_state &scrollbar() noexcept
+    {
+        return scrollbar_;
+    }
+
+    [[nodiscard]] const renderer_scrollbar_state &scrollbar() const noexcept
+    {
+        return scrollbar_;
+    }
+
+    void set_arrow_pressed(int arrow) noexcept
+    {
+        arrow_pressed_.store(arrow, std::memory_order_relaxed);
+    }
+
+    [[nodiscard]] int arrow_pressed() const noexcept
+    {
+        return arrow_pressed_.load(std::memory_order_relaxed);
     }
 
     [[nodiscard]] double fraction() const noexcept
@@ -284,7 +305,9 @@ class renderer_scroll_state final
     std::atomic<double> pending_rows_{};
     std::atomic<int> pending_wheel_{};
     std::atomic<int> pending_drag_{};
+    std::atomic<int> arrow_pressed_{-1};
     std::atomic_bool wake_requested_{};
+    renderer_scrollbar_state scrollbar_;
     bool at_top_{};
     bool at_bottom_{true};
     bool first_update_{true};

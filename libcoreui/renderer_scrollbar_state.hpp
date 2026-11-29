@@ -1,13 +1,12 @@
 #pragma once
 
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 
 namespace corehost::window
 {
-// Input and animation state owned by the scrollbar visual. Viewport scrolling
-// lives in renderer_scroll_state; this type only decides how the bar looks.
+// Non-atomic visual state for the scrollbar. The owning renderer_scroll_state
+// provides the atomic input state and scroll offset.
 class renderer_scrollbar_state final
 {
   public:
@@ -51,18 +50,7 @@ class renderer_scrollbar_state final
         return expand_;
     }
 
-    void set_arrow_pressed(int arrow) noexcept
-    {
-        arrow_pressed_.store(arrow, std::memory_order_relaxed);
-    }
-
-    [[nodiscard]] int arrow_pressed() const noexcept
-    {
-        return arrow_pressed_.load(std::memory_order_relaxed);
-    }
-
   private:
-    std::atomic<int> arrow_pressed_{-1};
     bool hovered_{};
     bool animation_active_{};
     float expand_{};

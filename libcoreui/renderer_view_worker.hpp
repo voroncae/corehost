@@ -19,7 +19,6 @@
 #include "renderer_thread_host.hpp"
 #include "renderer_scroll_state.hpp"
 #include "renderer_scrollbar_renderer.hpp"
-#include "renderer_scrollbar_state.hpp"
 #include "renderer_overlay_quads.hpp"
 #include "renderer_presenter.hpp"
 #include "renderer_atlas_submit.hpp"
@@ -97,7 +96,7 @@ class renderer_view_worker final
 
     void set_scrollbar_arrow_pressed(int arrow) noexcept
     {
-        scrollbar_visual_.set_arrow_pressed(arrow);
+        scroll_.set_arrow_pressed(arrow);
         request_redraw();
     }
 
@@ -292,11 +291,11 @@ class renderer_view_worker final
         const auto cell_height =
             frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap;
         scrollbar_quads_.begin_frame();
-        scrollbar_renderer_.append(
+        renderer_scrollbar::append(
             scrollbar_quads_, glyphs_, palette(), snapshot_.alternate_active(),
             scroll_.scrollbar_state(grid.rows, cell_height), scroll_.client_width(), scroll_.client_height(),
             grid.columns, grid.rows, frame_metrics_.advance, cell_height, dpi_,
-            1.0f / static_cast<float>(glyphs_.atlas_size()), scrollbar_visual_);
+            1.0f / static_cast<float>(glyphs_.atlas_size()), scroll_.scrollbar(), scroll_.arrow_pressed());
     }
 
     void compose_quads()
@@ -315,7 +314,7 @@ class renderer_view_worker final
 
     bool wait_for_next_frame(DWORD timeout)
     {
-        if (scrollbar_visual_.animation_active())
+        if (scroll_.scrollbar().animation_active())
         {
             // Let the compositor pace animation at the display refresh rate.
             HANDLE waits[] = {thread_host_.stop_event().get(), thread_host_.wake_event().get(),
@@ -524,7 +523,7 @@ class renderer_view_worker final
 
         frame_cursor_changed_ = cursor_dirty || !same_cursor(cursor_, frame_cursor_);
         frame_selection_changed_ = !same_selection(selection_, frame_selection_);
-        frame_hover_changed_ = frame_scrollbar_hovered_ != scrollbar_visual_.hovered();
+        frame_hover_changed_ = frame_scrollbar_hovered_ != scroll_.scrollbar().hovered();
         frame_focus_changed_ = frame_focused_ != focused_;
         frame_redraw_requested_ = redraw_requested_.exchange(false, std::memory_order_relaxed);
         const auto now = ::GetTickCount64();
@@ -549,10 +548,11 @@ class renderer_view_worker final
         composition_x_ = frame_composition_x_;
         composition_y_ = frame_composition_y_;
         focused_ = frame_focused_;
-        scrollbar_visual_.set_hovered(frame_scrollbar_hovered_);
-        const bool scrollbar_was_animating = scrollbar_visual_.animation_active();
+        auto &scrollbar_visual = scroll_.scrollbar();
+        scrollbar_visual.set_hovered(frame_scrollbar_hovered_);
+        const bool scrollbar_was_animating = scrollbar_visual.animation_active();
         frame_scrollbar_animating_ =
-            scrollbar_visual_.animate_expand(config_.accessibility.reduce_motion, scrollbar::expand_frames);
+            scrollbar_visual.animate_expand(config_.accessibility.reduce_motion, scrollbar::expand_frames);
         frame_scrollbar_visual_changed_ =
             frame_hover_changed_ || scrollbar_was_animating || frame_scrollbar_animating_;
         blink_on_ = frame_blink_on_;
@@ -792,8 +792,6 @@ class renderer_view_worker final
     utility::raw_u16buffer fallback_title_;
     renderer_thread_host thread_host_;
     renderer_scroll_state scroll_;
-    renderer_scrollbar_state scrollbar_visual_;
-    renderer_scrollbar_renderer scrollbar_renderer_;
     renderer_row_cache row_cache_;
     renderer_row_quad_cache row_quads_;
     renderer_quad_cache content_quads_;
