@@ -1112,6 +1112,8 @@ class renderer_view_worker final
             if (view_provider_ != nullptr && view_provider_(view_provider_context_, next))
             {
                 view_ = std::move(next);
+                dirty_full_ = view_.dirty_full;
+                dirty_rows_ = view_.dirty_rows;
                 view_rows_dirty_ = true;
                 history_size_ = view_.history_size();
                 cursor_dirty = true;
@@ -1121,6 +1123,8 @@ class renderer_view_worker final
             if (source_.try_pop(next))
             {
                 view_ = std::move(next);
+                dirty_full_ = view_.dirty_full;
+                dirty_rows_ = view_.dirty_rows;
                 view_rows_dirty_ = true;
                 history_size_ = view_.history_size();
                 cursor_dirty = true;
@@ -1427,24 +1431,32 @@ class renderer_view_worker final
                 }
                 else if (changed && !scroll_changed)
                 {
-                    for (std::size_t y = 0; y < updates_.size() && y < rows; ++y)
-                    {
+                    const auto scan_row = [&](std::size_t y) {
+                        if (y >= updates_.size() || y >= rows)
+                            return;
                         const auto &row = updates_[y];
                         if (row.cells.empty())
-                        {
-                            continue;
-                        }
+                            return;
                         for (std::size_t x = 0; x < columns; ++x)
                         {
                             if (row.cells[x] != cell_state_[y * columns + x])
                             {
-                                include(0,
-                                        static_cast<LONG>(std::floor(static_cast<float>(y) * static_cast<float>(row_height_px))),
+                                include(0, static_cast<LONG>(std::floor(static_cast<float>(y) * static_cast<float>(row_height_px))),
                                         static_cast<LONG>(width),
                                         static_cast<LONG>(std::ceil(static_cast<float>(y + 1) * static_cast<float>(row_height_px))));
                                 break;
                             }
                         }
+                    };
+                    if (dirty_full_)
+                    {
+                        for (std::size_t y = 0; y < updates_.size() && y < rows; ++y)
+                            scan_row(y);
+                    }
+                    else
+                    {
+                        for (const auto y : dirty_rows_)
+                            scan_row(y);
                     }
                 }
                 if (cursor_changed || blink_changed)
@@ -1686,6 +1698,8 @@ class renderer_view_worker final
     bool transparent_background_{};
     bool scrollbar_animation_active_{};
     bool force_full_redraw_{};
+    std::vector<std::size_t> dirty_rows_;
+    bool dirty_full_{true};
     bool view_rows_dirty_{};
     bool scroll_at_top_{};
     bool scroll_at_bottom_{true};

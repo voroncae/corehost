@@ -253,6 +253,8 @@ class renderer_view final
     screen::selection_range selection_copy;
     std::u16string title;
     std::u16string composition_;
+    std::vector<std::size_t> dirty_rows;
+    bool dirty_full{true};
     bool focused_{};
     double scroll_pixels_{};
     float cell_width_{1.0f};
@@ -269,6 +271,15 @@ class renderer_view final
 [[nodiscard]] inline renderer_view capture_renderer_view(console &source)
 {
     renderer_view view{source.buffer().width(), source.buffer().height()};
+    view.dirty_full = source.buffer().alternate_active() || source.buffer().has_pending_scroll();
+    if (!view.dirty_full)
+    {
+        for (std::size_t y = 0; y < source.buffer().height(); ++y)
+        {
+            if (source.buffer().damage_begin(y) < source.buffer().damage_end(y))
+                view.dirty_rows.push_back(y);
+        }
+    }
     view.set_alternate_active(source.buffer().alternate_active());
     view.buffer().resize(source.buffer().width(), source.buffer().height(), source.state().default_style, true);
     view.buffer().styles() = source.buffer().styles();
@@ -346,6 +357,15 @@ class renderer_view final
                                                           std::u16string_view composition = {}, bool focused = false)
 {
     renderer_view view{source.screen().width(), source.screen().height()};
+    view.dirty_full = source.screen().alternate_active() || source.screen().has_pending_scroll();
+    if (!view.dirty_full)
+    {
+        for (std::size_t y = 0; y < source.screen().height(); ++y)
+        {
+            if (source.screen().damage_begin(y) < source.screen().damage_end(y))
+                view.dirty_rows.push_back(y);
+        }
+    }
     view.set_alternate_active(source.screen().alternate_active());
     view.buffer().resize(view.width, view.height, source.state().default_style, true);
     view.buffer().styles() = source.screen().styles();
