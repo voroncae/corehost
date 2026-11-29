@@ -63,15 +63,6 @@ class renderer_view final
         return *screen_;
     }
 
-    [[nodiscard]] screen::screen_buffer &normal_buffer() noexcept
-    {
-        if (!normal_)
-        {
-            normal_ = std::make_unique<screen::screen_buffer>(width, height);
-        }
-        return *normal_;
-    }
-
     [[nodiscard]] bool alternate_active() const noexcept
     {
         return alternate_active_;
@@ -205,10 +196,6 @@ class renderer_view final
     void resize(std::size_t new_width, std::size_t new_height)
     {
         screen_->resize(new_width, new_height, state_.default_style, true);
-        if (normal_)
-        {
-            normal_->resize(new_width, new_height, state_.default_style, true);
-        }
         state_.resize(new_width, new_height);
         width = new_width;
         height = new_height;
@@ -234,7 +221,6 @@ class renderer_view final
         const auto history = screen_->history_size();
         const auto start = history - std::min(whole, history);
         const auto output_rows = screen_->height() + extra_rows;
-        const bool show_normal = alternate_active_ && whole != 0 && normal_ != nullptr;
         rows.resize(output_rows);
         for (std::size_t y = 0; y < output_rows; ++y)
         {
@@ -253,7 +239,7 @@ class renderer_view final
                 const auto screen_y = virtual_y - history;
                 if (screen_y < screen_->height())
                 {
-                    rows[y] = show_normal ? normal_->block(screen_y) : screen_->block(screen_y);
+                    rows[y] = screen_->block(screen_y);
                 }
             }
         }
@@ -276,52 +262,9 @@ class renderer_view final
 
   private:
     std::unique_ptr<screen::screen_buffer> screen_;
-    std::unique_ptr<screen::screen_buffer> normal_;
     screen::console_state state_;
     bool alternate_active_{};
 };
-
-inline void capture_normal_buffer(renderer_view &view, const screen::screen_buffer &source)
-{
-    if (!source.alternate_active())
-    {
-        return;
-    }
-    auto &normal = view.normal_buffer();
-    normal.styles() = source.styles();
-    for (std::size_t y = 0; y < source.height(); ++y)
-    {
-        for (std::size_t x = 0; x < source.width(); ++x)
-        {
-            const auto &value = source.main_at(x, y);
-            if (value.has_image())
-            {
-                (void)normal.write_image(x, y, value.image_fragment_id(), value.style(),
-                                         static_cast<screen::cell_width>(value.width()), value.hyperlink(),
-                                         value.flags());
-                continue;
-            }
-            const auto cluster = source.main_cluster_of(y, value);
-            if (!cluster.empty())
-            {
-                (void)normal.write_cluster(x, y, cluster, value.style(),
-                                           static_cast<screen::cell_width>(value.width()), value.hyperlink(),
-                                           value.flags());
-            }
-            else if (!value.is_blank())
-            {
-                (void)normal.write_scalar(x, y, value.primary(), value.style(),
-                                          static_cast<screen::cell_width>(value.width()), value.hyperlink(),
-                                          value.flags());
-            }
-            else
-            {
-                (void)normal.write_scalar(x, y, u' ', value.style(), screen::cell_width::narrow,
-                                          value.hyperlink(), value.flags());
-            }
-        }
-    }
-}
 
 [[nodiscard]] inline renderer_view capture_renderer_view(console &source)
 {
@@ -329,7 +272,6 @@ inline void capture_normal_buffer(renderer_view &view, const screen::screen_buff
     view.set_alternate_active(source.buffer().alternate_active());
     view.buffer().resize(source.buffer().width(), source.buffer().height(), source.state().default_style, true);
     view.buffer().styles() = source.buffer().styles();
-    capture_normal_buffer(view, source.buffer());
     view.buffer().set_history_limit(source.buffer().history_limit());
     for (std::size_t index = 0; index < source.buffer().history_size(); ++index)
     {
@@ -407,7 +349,6 @@ inline void capture_normal_buffer(renderer_view &view, const screen::screen_buff
     view.set_alternate_active(source.screen().alternate_active());
     view.buffer().resize(view.width, view.height, source.state().default_style, true);
     view.buffer().styles() = source.screen().styles();
-    capture_normal_buffer(view, source.screen());
     view.buffer().set_history_limit(source.screen().history_limit());
     for (std::size_t index = 0; index < source.screen().history_size(); ++index)
     {

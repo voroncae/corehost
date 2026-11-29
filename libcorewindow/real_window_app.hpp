@@ -786,7 +786,7 @@ class real_window_app final
         bool hovered = false;
         RECT client{};
         const auto width = (::GetClientRect(window_.handle(), &client) == TRUE) ? client.right - client.left : 0;
-        if (kernel_.screen().history_size() != 0 && width > 0)
+        if (kernel_.screen().history_size() != 0 && !kernel_.screen().alternate_active() && width > 0)
         {
             hovered = event.mouse_x >= 0 && event.mouse_y >= 0 &&
                       event.mouse_x >= width - 20 && event.mouse_y < client.bottom;
@@ -831,6 +831,7 @@ class real_window_app final
     bool handle_scroll_timer()
     {
         if (repeat_action_ == scroll_repeat_action::none ||
+            kernel_.screen().alternate_active() ||
             ::GetTickCount64() - repeat_started_ < 400)
         {
             return false;
@@ -855,7 +856,15 @@ class real_window_app final
     }
 
     bool handle_scrollbar_mouse(const window_input_event &event)
-    {        RECT client{};
+    {
+        if (kernel_.screen().alternate_active())
+        {
+            dragging_scrollbar_ = false;
+            scrollbar_focused_ = false;
+            stop_scroll_repeat();
+            return false;
+        }
+        RECT client{};
         if (::GetClientRect(window_.handle(), &client) == FALSE || client.bottom <= 0 || client.right <= 0)
         {
             dragging_scrollbar_ = false;
@@ -975,7 +984,8 @@ class real_window_app final
 
     bool handle_scrollbar_key(const window_input_event &event)
     {
-        if (!scrollbar_focused_ || event.control || event.alt || kernel_.screen().history_size() == 0)
+        if (!scrollbar_focused_ || event.control || event.alt ||
+            kernel_.screen().history_size() == 0 || kernel_.screen().alternate_active())
         {
             return false;
         }
@@ -1138,6 +1148,16 @@ class real_window_app final
 
     void submit_view()
     {
+        const bool alternate = kernel_.screen().alternate_active();
+        if (alternate != alternate_active_)
+        {
+            alternate_active_ = alternate;
+            renderer_.set_scroll_row(0);
+            scrollbar_hovered_ = false;
+            scrollbar_focused_ = false;
+            dragging_scrollbar_ = false;
+            stop_scroll_repeat();
+        }
         auto view = capture_renderer_view(kernel_, composition_, focused_);
         view.set_scrollbar_hovered(scrollbar_hovered_);
         renderer_.submit(std::move(view));
@@ -1224,6 +1244,7 @@ class real_window_app final
     std::size_t selection_anchor_y_{};
     bool selecting_{};
     bool focused_{true};
+    bool alternate_active_{};
     bool scrollbar_hovered_{};
     bool scrollbar_focused_{};
     bool dragging_scrollbar_{};

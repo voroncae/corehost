@@ -853,7 +853,7 @@ class renderer_view_worker final
             quads_.push_back(cursor_quad);
         }
 
-        if (history_size_ != 0)
+        if (history_size_ != 0 && !view_.alternate_active())
         {
             const auto sample = 0.5f / static_cast<float>(atlas_.size());
             const auto scale = static_cast<float>(dpi_) / 96.0f;
@@ -1265,6 +1265,10 @@ class renderer_view_worker final
                     const auto max_scroll = static_cast<double>(history_now) * row_height_px;
                     const auto content_delta = static_cast<double>(drag_delta) * max_scroll / travel;
                     apply_content_delta(content_delta);
+                }
+                if (view_.alternate_active())
+                {
+                    view_.set_scroll_pixels(0.0);
                 }
                 view_scroll_pixels_ = view_.scroll_pixels();
                 const auto history = view_.history_size();
