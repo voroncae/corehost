@@ -1586,7 +1586,7 @@ class renderer_view_worker final
         {
             const auto &entry = config.family_fallback_list.entries[i];
             result[i] = uitext::font_fallback_entry{
-                win32::wcstring_view{entry.family},
+                entry.family,
                 DWRITE_UNICODE_RANGE{entry.range.first, entry.range.last},
             };
         }

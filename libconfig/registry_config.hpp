@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.hpp"
+#include "utility/abi_string.hpp"
 #include "win32/registry_key.hpp"
 
 #include <Windows.h>
@@ -64,6 +65,17 @@ class reader final
             buffer.pop_back();
         }
         value = std::move(buffer);
+        return true;
+    }
+
+    [[nodiscard]] bool text(std::wstring_view name, std::u16string &value) const noexcept
+    {
+        std::wstring wide;
+        if (!text(name, wide))
+        {
+            return false;
+        }
+        value = utility::from_win32(wide);
         return true;
     }
 
@@ -213,20 +225,20 @@ inline void read_scheme(const reader &source, std::wstring_view prefix, color_sc
     scheme.palette.default_background = scheme.background;
 }
 
-inline void split_fallbacks(std::wstring_view value, font_fallback_list &list) noexcept
+inline void split_fallbacks(std::u16string_view value, font_fallback_list &list) noexcept
 {
     list = {};
     std::size_t start = 0;
     while (start <= value.size() && list.count < max_font_fallbacks)
     {
-        const auto end = value.find(L'|', start);
-        const auto part = value.substr(start, end == std::wstring_view::npos ? value.size() - start : end - start);
+        const auto end = value.find(u'|', start);
+        const auto part = value.substr(start, end == std::u16string_view::npos ? value.size() - start : end - start);
         if (!part.empty())
         {
             auto &entry = list.entries[static_cast<std::size_t>(list.count++)];
             entry.family.assign(part);
         }
-        if (end == std::wstring_view::npos)
+        if (end == std::u16string_view::npos)
         {
             break;
         }
@@ -236,26 +248,24 @@ inline void split_fallbacks(std::wstring_view value, font_fallback_list &list) n
 
 inline void read_fallbacks(const reader &source, const corehost_config &defaults, font_fallback_list &list) noexcept
 {
-    std::wstring text;
+    std::u16string text;
     if (!source.text(L"font.family_fallback_list", text))
     {
         return;
     }
     split_fallbacks(text, list);
-    std::wstring range_key;
-    range_key.reserve(64);
     for (std::uint32_t index = 0; index < list.count; ++index)
     {
         auto &entry = list.entries[static_cast<std::size_t>(index)];
         entry.range = defaults.font.family_fallback_list.entries[0].range;
-        range_key.assign(entry.family);
+        std::wstring range_key = utility::to_win32(entry.family);
         range_key.append(L".range_first");
         std::uint32_t first = 0;
         if (source.dword(range_key, first))
         {
             entry.range.first = first;
         }
-        range_key.assign(entry.family);
+        range_key.resize(entry.family.size());
         range_key.append(L".range_last");
         std::uint32_t last = 0;
         if (source.dword(range_key, last))

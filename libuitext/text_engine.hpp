@@ -1,7 +1,7 @@
 #pragma once
 
 #include "text_options.hpp"
-#include "win32/string.hpp"
+#include "utility/abi_string.hpp"
 
 #include <dwrite.h>
 #include <dwrite_1.h>
@@ -63,7 +63,7 @@ static_assert(sizeof(color_glyph_bitmap) <= 32);
 // for the entire lifetime of text_engine.
 struct font_fallback_entry final
 {
-    win32::wcstring_view family;
+    std::u16string_view family;
     DWRITE_UNICODE_RANGE range{0, 0x10FFFF};
 };
 
@@ -73,11 +73,11 @@ struct font_fallback_entry final
 {
     if (font == font_family::cascadia_mono)
     {
-        return {font_fallback_entry{L"Cascadia Mono"}, font_fallback_entry{L"Cascadia Code"},
-                font_fallback_entry{L"Consolas"}};
+        return {font_fallback_entry{u"Cascadia Mono"}, font_fallback_entry{u"Cascadia Code"},
+                font_fallback_entry{u"Consolas"}};
     }
-    return {font_fallback_entry{L"Cascadia Code"}, font_fallback_entry{L"Cascadia Mono"},
-            font_fallback_entry{L"Consolas"}};
+    return {font_fallback_entry{u"Cascadia Code"}, font_fallback_entry{u"Cascadia Mono"},
+            font_fallback_entry{u"Consolas"}};
 }
 
 // Header-only DirectWrite text layout and glyph-run rasterization.
@@ -138,7 +138,8 @@ class text_engine final
         {
             assert(!entry.family.empty());
             assert(entry.range.first <= entry.range.last);
-            const WCHAR *name = entry.family.c_str();
+            const auto family_name = utility::to_win32(entry.family);
+            const WCHAR *name = family_name.c_str();
             winrt::check_hresult(
                 builder->AddMapping(&entry.range, 1, &name, 1, collection_.get()));
         }
@@ -353,9 +354,10 @@ class text_engine final
     {
         static_assert(sizeof(font_axis) == sizeof(DWRITE_FONT_AXIS_VALUE));
         const auto dwrite_axes = std::bit_cast<std::array<DWRITE_FONT_AXIS_VALUE, 5>>(axes);
+        const auto family_name = utility::to_win32(family.family);
         winrt::com_ptr<IDWriteTextFormat3> format;
         winrt::check_hresult(factory6_->CreateTextFormat(
-            family.family.c_str(), collection_.get(), dwrite_axes.data(),
+            family_name.c_str(), collection_.get(), dwrite_axes.data(),
             static_cast<UINT32>(dwrite_axes.size()), size_, L"", format.put()));
         winrt::check_hresult(format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP));
         auto format1 = format.as<IDWriteTextFormat1>();
@@ -387,7 +389,8 @@ class text_engine final
         {
             UINT32 family_index = 0;
             BOOL exists = FALSE;
-            winrt::check_hresult(collection_->FindFamilyName(family.family.c_str(), &family_index, &exists));
+            const auto family_name = utility::to_win32(family.family);
+            winrt::check_hresult(collection_->FindFamilyName(family_name.c_str(), &family_index, &exists));
             if (exists == FALSE)
             {
                 continue;

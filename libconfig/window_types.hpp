@@ -76,7 +76,7 @@ namespace corehost::window
 
     struct font_fallback final
     {
-        std::wstring family;
+        std::u16string family;
         unicode_range range{0, 0x10FFFF};
     };
 
@@ -91,7 +91,7 @@ namespace corehost::window
     inline font_fallback_list default_font_fallbacks()
     {
         font_fallback_list list;
-        list.entries[0] = font_fallback{L"Cascadia Mono"};
+        list.entries[0] = font_fallback{u"Cascadia Mono"};
         list.count = 1;
         return list;
     }

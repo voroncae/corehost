@@ -169,7 +169,7 @@ struct color_config final
 struct background_config final
 {
     float opacity{1.0f};
-    std::wstring image;
+    std::u16string image;
     float image_opacity{1.0f};
 };
 
@@ -309,10 +309,10 @@ struct progress_config final
 
 struct term_config final
 {
-    std::wstring name{L"corehost"};
-    std::wstring colorterm{L"true"};
-    std::wstring program{L"corehost"};
-    std::wstring program_version{};
+    std::u16string name{u"corehost"};
+    std::u16string colorterm{u"true"};
+    std::u16string program{u"corehost"};
+    std::u16string program_version{};
 };
 
 struct graphics_config final
