@@ -398,10 +398,10 @@ struct vt_mouse_payload
 
 struct vt_private_mode_payload final
 {
-    unsigned short mode{};
-    bool enabled{};
     std::array<unsigned short, 4> modes{};
+    unsigned short mode{};
     unsigned char count{};
+    bool enabled{};
 };
 
 struct vt_hyperlink_payload final

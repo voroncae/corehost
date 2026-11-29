@@ -69,15 +69,17 @@ enum class cursor_style : std::uint8_t
 
 struct cursor_state final
 {
-    std::size_t x{};
-    std::size_t y{};
+    std::uint32_t size{25};
+    cursor_style style{cursor_style::bar};
     bool visible{true};
     bool blinking{true};
     // DECSCUSR 0 表示“恢复终端 profile 的默认光标”，不能折叠成 block/bar。
     bool default_shape{};
-    std::uint32_t size{25};
-    cursor_style style{cursor_style::bar};
+    std::size_t x{};
+    std::size_t y{};
 };
+
+static_assert(sizeof(cursor_state) == 24);
 
 class tab_stop_table final
 {
@@ -287,10 +289,12 @@ class console_state final
 
     struct saved_cursor_state final
     {
-        bool valid{};
         cursor_state cursor;
         cell_style style{default_cell_style};
+        bool valid{};
     };
+
+    static_assert(sizeof(saved_cursor_state) == 32);
 
     saved_cursor_state saved_cursor;
     saved_cursor_state alt_saved_cursor;

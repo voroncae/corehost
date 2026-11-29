@@ -28,11 +28,13 @@ class pty_signal_source final
   public:
     struct message
     {
-        std::uint16_t id{};
         std::array<std::byte, sizeof(std::uint64_t)> payload{};
         std::size_t payload_size{};
+        std::uint16_t id{};
         bool eof{};
     };
+
+    static_assert(sizeof(message) == 24);
 
     explicit pty_signal_source(win32::handle_view pipe)
         : stop_{win32::create_tag, true, false}, consumer_{this}, reader_{pipe, consumer_}

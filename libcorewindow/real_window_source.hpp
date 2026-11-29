@@ -28,7 +28,7 @@ namespace corehost::window
 
 struct window_input_event
 {
-    enum class kind
+    enum class kind : std::uint8_t
     {
         text,
         key,
@@ -41,29 +41,31 @@ struct window_input_event
         close,
     };
 
-    enum class mouse_button
+    enum class mouse_button : std::uint8_t
     {
         left,
         right,
         middle,
     };
 
-    kind type{};
-    mouse_button button{};
-    char16_t character{};
     utility::raw_u16buffer text;
     std::int16_t width{};
     std::int16_t height{};
-    bool focused{};
     std::int16_t mouse_x{};
     std::int16_t mouse_y{};
+    std::int16_t wheel_delta{};
+    bool focused{};
     bool button_down{};
     bool moved{};
-    std::int16_t wheel_delta{};
     bool control{};
     bool shift{};
     bool alt{};
+    char16_t character{};
+    kind type{};
+    mouse_button button{};
 };
+
+static_assert(sizeof(window_input_event) == 48);
 
 // Real-window input source. It owns only the HWND message loop and emits input
 // events; TSF/UIA/clipboard and rendering stay in their own future modules.

@@ -168,10 +168,12 @@ struct color_config final
 
 struct background_config final
 {
-    float opacity{1.0f};
     std::u16string image;
+    float opacity{1.0f};
     float image_opacity{1.0f};
 };
+
+static_assert(sizeof(background_config) == 40);
 
 struct cursor_config final
 {
@@ -183,15 +185,15 @@ struct cursor_config final
 struct font_config final
 {
     font_fallback_list family_fallback_list{default_font_fallbacks()};
-    float size{16.0f};
-    bool ligatures{};
     std::array<uitext::font_axis, 5> variation{uitext::default_font_variation()};
     std::array<uitext::font_axis, 5> variation_bold{uitext::default_font_variation_bold()};
     std::array<uitext::font_axis, 5> variation_italic{uitext::default_font_variation_italic()};
     std::array<uitext::font_axis, 5> variation_bold_italic{uitext::default_font_variation_bold_italic()};
+    float size{16.0f};
+    uitext::font_rendering_mode rendering_mode{uitext::default_rendering_mode};
     font_turning turning{font_turning::gamma_contrast};
     uitext::font_anti_alias anti_alias{uitext::font_anti_alias::grayscale};
-    uitext::font_rendering_mode rendering_mode{uitext::default_rendering_mode};
+    bool ligatures{};
     bool color_emoji{true};
     uitext::text_options text_options{};
 };
@@ -237,16 +239,18 @@ struct mouse_config final
 
 struct clipboard_config final
 {
+    std::uint32_t paste_max_size{};
     clipboard_policy read_policy{clipboard_policy::allow};
     clipboard_policy write_policy{clipboard_policy::allow};
     clipboard_policy selection_policy{clipboard_policy::deny};
-    std::uint32_t paste_max_size{};
     clipboard_format copy_format{clipboard_format::text};
+    copy_line_ending copy_ending{default_copy_line_ending};
     bool large_paste_warning{};
     bool multi_line_paste_confirm{};
     bool bracketed_paste{true};
-    copy_line_ending copy_ending{default_copy_line_ending};
 };
+
+static_assert(sizeof(clipboard_config) == 12);
 
 inline bool clipboard_read_allowed(const clipboard_config &config) noexcept
 {
@@ -334,17 +338,21 @@ struct render_config final
 
 struct ime_config final
 {
-    bool tsf_enabled{true};
     std::uint32_t candidate_offset_cells{2};
+    bool tsf_enabled{true};
     bool message_pump{};
 };
 
+static_assert(sizeof(ime_config) == 8);
+
 struct accessibility_config final
 {
-    bool uia_enable{true};
     std::uint32_t high_contrast{};
+    bool uia_enable{true};
     bool reduce_motion{};
 };
+
+static_assert(sizeof(accessibility_config) == 8);
 
 inline color_scheme campbell_scheme()
 {
