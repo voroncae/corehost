@@ -51,7 +51,7 @@ class renderer_view_worker final
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
                 config.font.rendering_mode},
-          damage_event_{damage_event}, fallback_title_{default_title},
+          damage_event_{damage_event},
           grid_event_{win32::create_tag, false, false}
     {
     }
@@ -1342,9 +1342,9 @@ class renderer_view_worker final
                 if (!view_.alternate_active() && !view_.state().title.empty())
                 {
                     const std::u16string_view shell_title = view_.state().title;
-                    if (fallback_title_ != shell_title)
+                    if (std::u16string_view{fallback_title_.data(), fallback_title_.size()} != shell_title)
                     {
-                        fallback_title_.assign(shell_title);
+                        fallback_title_.assign(shell_title.begin(), shell_title.end());
                     }
                 }
                 if (view_.state().take_title_changed())
@@ -1352,7 +1352,7 @@ class renderer_view_worker final
                     window_title.assign(view_.state().title.begin(), view_.state().title.end());
                     if (window_title.empty())
                     {
-                        window_title = fallback_title_;
+                        window_title.assign(fallback_title_.begin(), fallback_title_.end());
                     }
                     LOG2("window title changed len=%zu", window_title.size());
                     title_changed = true;
@@ -1610,7 +1610,7 @@ class renderer_view_worker final
     std::flat_set<std::uint32_t> visible_images_;
     screen::style_table styles_;
     win32::handle_view damage_event_{};
-    std::u16string fallback_title_;
+    utility::raw_u16buffer fallback_title_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};

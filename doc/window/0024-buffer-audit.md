@@ -63,15 +63,16 @@ Still local by design:
 
 ## wchar_t audit
 
-Product code (excluding the benchmark harness) no longer owns
-`std::wstring`, `std::array<wchar_t>`, `std::vector<wchar_t>`,
-`std::deque<wchar_t>` or wchar-keyed flat maps. Remaining occurrences are:
+No source file (including the benchmark harness) owns `std::wstring`,
+`std::array<wchar_t>`, `std::vector<wchar_t>`, `std::deque<wchar_t>` or
+wchar-keyed flat maps. Remaining occurrences are only borrowed ABI views:
 
-- `common/utility/abi_string.hpp`: intentional ABI conversion helpers;
+- `common/utility/abi_string.hpp`: `as_win32`/`as_u16` reinterpret views;
 - `common/com/bstring.hpp`: borrowed `std::wstring_view` constructor for BSTR.
 
-All core text containers are `char16_t`; conversion happens only at Win32,
-DWrite, TSF and COM boundaries.
+All owned text containers are `char16_t`; conversion happens only at Win32,
+DWrite, TSF and COM boundaries. NUL-terminated parameters use
+`win32::u16cstring_view`.
 
 ## Verification
 

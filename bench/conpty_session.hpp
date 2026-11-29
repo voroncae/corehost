@@ -129,7 +129,7 @@ class pty_reader
 class conpty_session
 {
   public:
-    explicit conpty_session(std::wstring child_command = L"cmd.exe /d /q")
+    explicit conpty_session(std::u16string child_command = u"cmd.exe /d /q")
     {
         SECURITY_ATTRIBUTES inheritable{sizeof(inheritable), nullptr, TRUE};
 
@@ -280,7 +280,7 @@ class conpty_session
     }
 
   private:
-    void start_child(std::wstring command)
+    void start_child(std::u16string command)
     {
         console::proc_thread_attribute_list attributes;
         if (const HRESULT hr = attributes.initialize(1); FAILED(hr))
@@ -299,7 +299,7 @@ class conpty_session
         startup.lpAttributeList = attributes.get();
 
         PROCESS_INFORMATION pi{};
-        if (!::CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE,
+        if (!::CreateProcessW(nullptr, reinterpret_cast<wchar_t *>(command.data()), nullptr, nullptr, FALSE,
                               EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, nullptr, nullptr,
                               &startup.StartupInfo, &pi))
         {

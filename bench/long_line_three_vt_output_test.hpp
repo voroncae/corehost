@@ -16,10 +16,10 @@ namespace bench
     constexpr std::string_view marker = "__CONPTY_BENCH_LONG_LINE_3VT_DONE__";
     constexpr std::string_view ready = "__CONPTY_BENCH_LONG_LINE_3VT_READY__";
     auto trigger_name = unique_event_name();
-    win32::event trigger{win32::create_tag, true, false, trigger_name};
+    win32::event trigger{win32::create_tag, true, false, as_win32_c_str(trigger_name)};
 
-    auto command = quote(current_exe_path()) + L" --emit-long-line-3vt " + std::to_wstring(target_bytes) + L" " +
-                   quote(widen(marker)) + L" " + quote(widen(ready)) + L" " + quote(trigger_name);
+    auto command = quote(current_exe_path()) + u" --emit-long-line-3vt " + to_u16_string(target_bytes) + u" " +
+                   quote(widen(marker)) + u" " + quote(widen(ready)) + u" " + quote(trigger_name);
 
     conpty_session session{std::move(command)};
     if (!session.wait_for(ready, std::chrono::seconds{10}))
