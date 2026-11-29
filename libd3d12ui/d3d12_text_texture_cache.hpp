@@ -1,6 +1,7 @@
 #pragma once
 
 #include "d3d12_pipeline_cache.hpp"
+#include "d3d12_command_context.hpp"
 #include "utility/log.hpp"
 
 #include <Windows.h>
@@ -24,18 +25,17 @@ class d3d12_text_texture_cache final
     d3d12_text_texture_cache(const d3d12_text_texture_cache &) = delete;
     d3d12_text_texture_cache &operator=(const d3d12_text_texture_cache &) = delete;
 
-    device_result upload_text(ID3D12Device *device, ID3D12CommandAllocator *allocator,
-                              ID3D12GraphicsCommandList *command_list, ID3D12CommandQueue *queue,
+    device_result upload_text(ID3D12Device *device, d3d12_command_context &commands,
                               d3d12_pipeline_cache &pipelines, std::span<const std::uint8_t> alpha,
-                              UINT width, UINT height, const std::function<device_result()> &wait)
+                              UINT width, UINT height)
     {
         if (width == 0 || height == 0 ||
             alpha.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height))
         {
             return device_result::failed;
         }
-        const auto result = upload(device, allocator, command_list, queue, DXGI_FORMAT_R8_UNORM, 1, alpha,
-                                   width, height, text_texture_, wait);
+        const auto result = upload(device, commands, DXGI_FORMAT_R8_UNORM, 1, alpha, width, height,
+                                   text_texture_);
         if (result != device_result::success)
         {
             return result;
@@ -46,18 +46,17 @@ class d3d12_text_texture_cache final
         return device_result::success;
     }
 
-    device_result upload_color(ID3D12Device *device, ID3D12CommandAllocator *allocator,
-                               ID3D12GraphicsCommandList *command_list, ID3D12CommandQueue *queue,
+    device_result upload_color(ID3D12Device *device, d3d12_command_context &commands,
                                d3d12_pipeline_cache &pipelines, std::span<const std::uint8_t> rgba,
-                               UINT width, UINT height, const std::function<device_result()> &wait)
+                               UINT width, UINT height)
     {
         if (width == 0 || height == 0 ||
             rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4)
         {
             return device_result::failed;
         }
-        const auto result = upload(device, allocator, command_list, queue, DXGI_FORMAT_R8G8B8A8_UNORM, 4,
-                                   rgba, width, height, color_texture_, wait);
+        const auto result = upload(device, commands, DXGI_FORMAT_R8G8B8A8_UNORM, 4, rgba, width, height,
+                                   color_texture_);
         if (result != device_result::success)
         {
             return result;
@@ -94,11 +93,9 @@ class d3d12_text_texture_cache final
         return classified;
     }
 
-    static device_result upload(ID3D12Device *device, ID3D12CommandAllocator *allocator,
-                                ID3D12GraphicsCommandList *command_list, ID3D12CommandQueue *queue,
+    static device_result upload(ID3D12Device *device, d3d12_command_context &commands,
                                 DXGI_FORMAT format, UINT pixel_bytes, std::span<const std::uint8_t> pixels,
-                                UINT width, UINT height, winrt::com_ptr<ID3D12Resource> &destination,
-                                const std::function<device_result()> &wait)
+                                UINT width, UINT height, winrt::com_ptr<ID3D12Resource> &destination)
     {
         destination = {};
         D3D12_HEAP_PROPERTIES heap{};
@@ -158,16 +155,6 @@ class d3d12_text_texture_cache final
         }
         staging->Unmap(0, nullptr);
 
-        if (const auto result = check_result(allocator->Reset()); result != device_result::success)
-        {
-            return result;
-        }
-        if (const auto result = check_result(command_list->Reset(allocator, nullptr));
-            result != device_result::success)
-        {
-            return result;
-        }
-
         D3D12_TEXTURE_COPY_LOCATION destination_location{};
         destination_location.pResource = destination.get();
         destination_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
@@ -180,22 +167,22 @@ class d3d12_text_texture_cache final
         source_location.PlacedFootprint.Footprint.Height = height;
         source_location.PlacedFootprint.Footprint.Depth = 1;
         source_location.PlacedFootprint.Footprint.RowPitch = row_pitch;
-        command_list->CopyTextureRegion(&destination_location, 0, 0, 0, &source_location, nullptr);
-
-        D3D12_RESOURCE_BARRIER barrier{};
-        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barrier.Transition.pResource = destination.get();
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        command_list->ResourceBarrier(1, &barrier);
-        if (const auto result = check_result(command_list->Close()); result != device_result::success)
+        const auto record_result = commands.record([&](ID3D12GraphicsCommandList *command_list) {
+            command_list->CopyTextureRegion(&destination_location, 0, 0, 0, &source_location, nullptr);
+            D3D12_RESOURCE_BARRIER barrier{};
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition.pResource = destination.get();
+            barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+            barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+            barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            command_list->ResourceBarrier(1, &barrier);
+            return device_result::success;
+        });
+        if (record_result != device_result::success)
         {
-            return result;
+            return record_result;
         }
-        ID3D12CommandList *lists[] = {command_list};
-        queue->ExecuteCommandLists(1, lists);
-        return wait();
+        return commands.wait();
     }
 
     winrt::com_ptr<ID3D12Resource> text_texture_;

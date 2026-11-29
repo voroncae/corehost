@@ -1,6 +1,7 @@
 #pragma once
 
 #include "d3d12_result.hpp"
+#include "d3d12_command_context.hpp"
 
 #include <Windows.h>
 #include <d3d12.h>
@@ -24,11 +25,10 @@ class d3d12_composition_layers final
     d3d12_composition_layers(const d3d12_composition_layers &) = delete;
     d3d12_composition_layers &operator=(const d3d12_composition_layers &) = delete;
 
-    device_result initialize(HWND window, ID3D12Device *device, ID3D12CommandQueue *queue)
+    device_result initialize(HWND window, ID3D12Device *device, d3d12_command_context &commands)
     {
         window_ = window;
         device_.copy_from(device);
-        queue_.copy_from(queue);
 
         winrt::com_ptr<IDXGIFactory2> factory;
         if (const auto result = check_result(CreateDXGIFactory2(0, IID_PPV_ARGS(factory.put())));
@@ -53,11 +53,11 @@ class d3d12_composition_layers final
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
 
-        if (const auto result = create_swapchain(factory.get(), desc, false); result != device_result::success)
+        if (const auto result = create_swapchain(factory.get(), commands, desc, false); result != device_result::success)
         {
             return result;
         }
-        if (const auto result = create_swapchain(factory.get(), desc, true); result != device_result::success)
+        if (const auto result = create_swapchain(factory.get(), commands, desc, true); result != device_result::success)
         {
             return result;
         }
@@ -230,7 +230,6 @@ class d3d12_composition_layers final
         base_visual_ = {};
         target_ = {};
         dcomp_device_ = {};
-        queue_ = {};
         device_ = {};
         rtv_size_ = 0;
         base_initialized_[0] = false;
@@ -250,22 +249,22 @@ class d3d12_composition_layers final
         return classified;
     }
 
-    device_result create_swapchain(IDXGIFactory2 *factory, const DXGI_SWAP_CHAIN_DESC1 &desc, bool overlay)
+    device_result create_swapchain(IDXGIFactory2 *factory, d3d12_command_context &commands,
+                                    const DXGI_SWAP_CHAIN_DESC1 &desc, bool overlay)
     {
-        winrt::com_ptr<IDXGISwapChain1> swapchain;
-        if (const auto result = check_result(
-                factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, swapchain.put()));
+        winrt::com_ptr<IDXGISwapChain3> swapchain;
+        if (const auto result = commands.create_composition_swapchain(desc, swapchain);
             result != device_result::success)
         {
             return result;
         }
         if (overlay)
         {
-            overlay_swapchain_ = swapchain.as<IDXGISwapChain3>();
+            overlay_swapchain_ = swapchain;
         }
         else
         {
-            base_swapchain_ = swapchain.as<IDXGISwapChain3>();
+            base_swapchain_ = swapchain;
         }
         return device_result::success;
     }
@@ -305,7 +304,6 @@ class d3d12_composition_layers final
 
     HWND window_{};
     winrt::com_ptr<ID3D12Device> device_;
-    winrt::com_ptr<ID3D12CommandQueue> queue_;
     winrt::com_ptr<IDXGISwapChain3> base_swapchain_;
     winrt::com_ptr<IDXGISwapChain3> overlay_swapchain_;
     winrt::com_ptr<IDCompositionDevice> dcomp_device_;

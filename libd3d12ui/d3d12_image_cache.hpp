@@ -1,6 +1,7 @@
 #pragma once
 
 #include "d3d12_pipeline_cache.hpp"
+#include "d3d12_command_context.hpp"
 #include "d3d12_quad_types.hpp"
 
 #include <Windows.h>
@@ -29,10 +30,8 @@ class d3d12_image_cache final
         quads_.assign(quads.begin(), quads.end());
     }
 
-    device_result upload(ID3D12Device *device, ID3D12CommandAllocator *allocator,
-                         ID3D12GraphicsCommandList *command_list, ID3D12CommandQueue *queue,
-                         std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height,
-                         const std::function<device_result()> &wait)
+    device_result upload(ID3D12Device *device, d3d12_command_context &commands,
+                         std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height)
     {
         if (width == 0 || height == 0 ||
             rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4)
@@ -139,15 +138,6 @@ class d3d12_image_cache final
         }
         upload->Unmap(0, nullptr);
 
-        if (const auto result = check_result(allocator->Reset()); result != device_result::success)
-        {
-            return result;
-        }
-        if (const auto result = check_result(command_list->Reset(allocator, nullptr));
-            result != device_result::success)
-        {
-            return result;
-        }
         D3D12_TEXTURE_COPY_LOCATION destination_location{};
         destination_location.pResource = texture.get();
         destination_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
@@ -156,21 +146,22 @@ class d3d12_image_cache final
         source_location.pResource = upload.get();
         source_location.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         source_location.PlacedFootprint = footprint;
-        command_list->CopyTextureRegion(&destination_location, 0, 0, 0, &source_location, nullptr);
-        D3D12_RESOURCE_BARRIER barrier{};
-        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barrier.Transition.pResource = texture.get();
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        command_list->ResourceBarrier(1, &barrier);
-        if (const auto result = check_result(command_list->Close()); result != device_result::success)
+        const auto record_result = commands.record([&](ID3D12GraphicsCommandList *command_list) {
+            command_list->CopyTextureRegion(&destination_location, 0, 0, 0, &source_location, nullptr);
+            D3D12_RESOURCE_BARRIER barrier{};
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition.pResource = texture.get();
+            barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+            barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+            barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            command_list->ResourceBarrier(1, &barrier);
+            return device_result::success;
+        });
+        if (record_result != device_result::success)
         {
-            return result;
+            return record_result;
         }
-        ID3D12CommandList *lists[] = {command_list};
-        queue->ExecuteCommandLists(1, lists);
-        if (const auto result = wait(); result != device_result::success)
+        if (const auto result = commands.wait(); result != device_result::success)
         {
             return result;
         }
