@@ -33,6 +33,7 @@
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
 #include "win32/srwlock.hpp"
+#include <cstdint>
 #include "win32/thread.hpp"
 
 #include <Windows.h>
@@ -173,6 +174,21 @@ class renderer_view_worker final
     [[nodiscard]] std::size_t scroll_row() const noexcept
     {
         return scroll_.current_row();
+    }
+
+    struct scroll_snapshot final
+    {
+        std::size_t row{};
+        std::size_t history{};
+    };
+
+    [[nodiscard]] scroll_snapshot presented_scroll() const noexcept
+    {
+        // Pack history and row into one atomic value so readers cannot
+        // observe a half-updated scroll snapshot.
+        const auto packed = presented_scroll_.load(std::memory_order_acquire);
+        return {.row = static_cast<std::size_t>(packed & 0xffffffffU),
+                .history = static_cast<std::size_t>(packed >> 32U)};
     }
 
     void submit(renderer_view &&view)
@@ -617,6 +633,12 @@ class renderer_view_worker final
             LOG2("present dirty=%ld,%ld-%ld,%ld", frame_dirty_.left, frame_dirty_.top, frame_dirty_.right,
                  frame_dirty_.bottom);
         }
+        if (scroll_.pixels() > 0.0)
+        {
+            // Partial Present exposes the cleared backbuffer while scrolled;
+            // present the complete frame until back at the bottom.
+            dirty.reset();
+        }
 
         if (frame_only_blink_change_ && quads_.cursor_index() < quads_.text_count())
         {
@@ -656,6 +678,14 @@ class renderer_view_worker final
             presenter_.present(glyphs_, quads_, dirty, false, frame_draw_cursor_);
         }
         LOG2("render done");
+        publish_presented_scroll();
+    }
+
+    void publish_presented_scroll() noexcept
+    {
+        const auto row = static_cast<std::uint64_t>(scroll_.current_row() & 0xffffffffU);
+        const auto history = static_cast<std::uint64_t>(scroll_.history_size() & 0xffffffffU);
+        presented_scroll_.store((history << 32U) | row, std::memory_order_release);
     }
 
     void run()
@@ -780,6 +810,7 @@ class renderer_view_worker final
     bool frame_text_blink_changed_{};
     bool frame_scrollbar_animating_{};
     bool frame_scrollbar_visual_changed_{};
+    std::atomic<std::uint64_t> presented_scroll_{};
     bool frame_only_blink_change_{};
     bool frame_draw_cursor_{};
     bool frame_dirty_valid_{};

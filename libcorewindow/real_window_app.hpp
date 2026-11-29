@@ -1044,6 +1044,10 @@ class real_window_app final
         const auto rows = kernel_.screen().height();
         const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns / client_width);
         const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows / client_height);
+        const auto presented = renderer_.presented_scroll();
+        const auto scroll_row = std::min(presented.row, presented.history);
+        const auto view_top = presented.history - scroll_row;
+        const auto virtual_y = std::min(presented.history + rows - 1, view_top + cell_y);
 
         if (event.button_down && !event.moved && !selecting_)
         {
@@ -1056,32 +1060,62 @@ class real_window_app final
             last_click_y_ = cell_y;
             if (click_count_ == 2)
             {
-                select_word(cell_x, cell_y);
+                select_word(cell_x, virtual_y);
                 return;
             }
             if (click_count_ >= 3)
             {
-                kernel_.state().set_selection(0, cell_y, columns - 1, cell_y);
+                virtual_selection_ = {.active = true,
+                                      .mode = screen::selection_mode::line,
+                                      .anchor_x = 0,
+                                      .anchor_y = virtual_y,
+                                      .caret_x = columns - 1,
+                                      .caret_y = virtual_y};
+                sync_selection_to_kernel();
                 click_count_ = 0;
                 return;
             }
             selection_anchor_x_ = cell_x;
-            selection_anchor_y_ = cell_y;
+            selection_anchor_y_ = virtual_y;
             selecting_ = true;
         }
         if (!event.button_down)
         {
             selecting_ = false;
-            const auto &selection = kernel_.state().selection();
-            if (selection.active && selection.anchor_x == selection.caret_x &&
-                selection.anchor_y == selection.caret_y)
+            if (virtual_selection_.active && virtual_selection_.anchor_x == virtual_selection_.caret_x &&
+                virtual_selection_.anchor_y == virtual_selection_.caret_y)
             {
-                kernel_.state().clear_selection();
+                virtual_selection_ = {};
+                sync_selection_to_kernel();
             }
         }
         if (selecting_)
         {
-            kernel_.state().set_selection(selection_anchor_x_, selection_anchor_y_, cell_x, cell_y);
+            virtual_selection_ = {.active = true,
+                                  .mode = screen::selection_mode::text,
+                                  .anchor_x = selection_anchor_x_,
+                                  .anchor_y = selection_anchor_y_,
+                                  .caret_x = cell_x,
+                                  .caret_y = virtual_y};
+            sync_selection_to_kernel();
+        }
+    }
+
+    void sync_selection_to_kernel()
+    {
+        const auto history = kernel_.screen().history_size();
+        if (virtual_selection_.active && virtual_selection_.anchor_y >= history &&
+            virtual_selection_.caret_y >= history)
+        {
+            kernel_.state().set_selection(virtual_selection_.anchor_x,
+                                          virtual_selection_.anchor_y - history,
+                                          virtual_selection_.caret_x,
+                                          virtual_selection_.caret_y - history,
+                                          virtual_selection_.mode);
+        }
+        else
+        {
+            kernel_.state().clear_selection();
         }
     }
 
@@ -1095,16 +1129,21 @@ class real_window_app final
         }
     }
 
-    void select_word(std::size_t x, std::size_t y)
+    void select_word(std::size_t x, std::size_t virtual_y)
     {
         const auto columns = kernel_.screen().width();
-        const auto is_word = [&](std::size_t column) {
-            const auto &cell = kernel_.screen().at(column, y);
-            if (cell.is_blank())
+        const auto history = kernel_.screen().history_size();
+        const auto cell_at = [&](std::size_t column) {
+            if (virtual_y < history)
             {
-                return false;
+                const auto line = kernel_.screen().history_line(virtual_y);
+                return column < line.size() ? line[column] : screen::cell::blank(screen::default_cell_style);
             }
-            return cell.primary() != u' ';
+            return kernel_.screen().at(column, virtual_y - history);
+        };
+        const auto is_word = [&](std::size_t column) {
+            const auto cell = cell_at(column);
+            return !cell.is_blank() && cell.primary() != u' ';
         };
         if (!is_word(x))
         {
@@ -1120,7 +1159,13 @@ class real_window_app final
         {
             ++end;
         }
-        kernel_.state().set_selection(begin, y, end, y);
+        virtual_selection_ = {.active = true,
+                              .mode = screen::selection_mode::text,
+                              .anchor_x = begin,
+                              .anchor_y = virtual_y,
+                              .caret_x = end,
+                              .caret_y = virtual_y};
+        sync_selection_to_kernel();
     }
 
     bool copy_selection()
@@ -1169,7 +1214,9 @@ class real_window_app final
             dragging_scrollbar_ = false;
             stop_scroll_repeat();
         }
-        auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_, false);
+        auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()},
+                                          focused_, false,
+                                          virtual_selection_.active ? &virtual_selection_ : nullptr);
         const bool text_changed = view.dirty_full || !view.dirty_rows.empty();
         view.set_scrollbar_hovered(scrollbar_hovered_);
         renderer_.submit(std::move(view));
@@ -1256,6 +1303,7 @@ class real_window_app final
     int click_count_{};
     std::size_t selection_anchor_x_{};
     std::size_t selection_anchor_y_{};
+    screen::selection_range virtual_selection_{};
     bool selecting_{};
     bool focused_{true};
     bool alternate_active_{};

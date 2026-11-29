@@ -80,12 +80,12 @@ class renderer_view final
 
     [[nodiscard]] const screen::selection_range &selection() const noexcept
     {
-        return state_.selection();
+        return selection_copy;
     }
 
     [[nodiscard]] bool selection_contains(std::size_t x, std::size_t y) const noexcept
     {
-        return state_.selection().active && state_.selection().contains(x, y);
+        return selection_copy.active && selection_copy.contains(x, y);
     }
 
     [[nodiscard]] const screen::image_fragment *image_of(const screen::cell &value) const noexcept
@@ -155,7 +155,18 @@ class renderer_view final
 
     void set_selection(std::size_t anchor_x, std::size_t anchor_y, std::size_t caret_x, std::size_t caret_y)
     {
+        selection_copy = {.active = true,
+                          .mode = screen::selection_mode::block,
+                          .anchor_x = anchor_x,
+                          .anchor_y = anchor_y,
+                          .caret_x = caret_x,
+                          .caret_y = caret_y};
         state_.set_selection(anchor_x, anchor_y, caret_x, caret_y);
+    }
+
+    void set_selection(const screen::selection_range &value) noexcept
+    {
+        selection_copy = value;
     }
 
     [[nodiscard]] screen::cell cell_at_virtual(std::size_t y, std::size_t x) const
@@ -336,11 +347,14 @@ class renderer_view final
     view.title = source.state().title;
     if (source.selection().active)
     {
-        view.state().set_selection(source.selection().anchor_x, source.selection().anchor_y, source.selection().caret_x,
-                                   source.selection().caret_y, source.selection().mode);
+        view.selection_copy = source.selection();
+        view.state().set_selection(source.selection().anchor_x, source.selection().anchor_y,
+                                   source.selection().caret_x, source.selection().caret_y,
+                                   source.selection().mode);
     }
     else
     {
+        view.selection_copy = {};
         view.state().clear_selection();
     }
     view.composition_ = std::u16string{source.ime_composition()};
@@ -355,7 +369,8 @@ class renderer_view final
 
 [[nodiscard]] inline renderer_view capture_renderer_view(corehost::console::console_kernel &source,
                                                           std::u16string_view composition = {}, bool focused = false,
-                                                          bool copy_rows = true)
+                                                          bool copy_rows = true,
+                                                          const screen::selection_range *selection_override = nullptr)
 {
     renderer_view view{source.screen().width(), source.screen().height()};
     view.dirty_full = source.screen().alternate_active() || source.screen().has_pending_scroll();
@@ -439,6 +454,25 @@ class renderer_view final
     view.state().title = source.state().title;
     view.state().title_changed = source.state().title_changed;
     view.title = source.state().title;
+    if (selection_override != nullptr && selection_override->active)
+    {
+        view.selection_copy = *selection_override;
+    }
+    else if (source.state().selection().active)
+    {
+        const auto &selection = source.state().selection();
+        const auto history = source.screen().history_size();
+        view.selection_copy = {.active = true,
+                               .mode = selection.mode,
+                               .anchor_x = selection.anchor_x,
+                               .anchor_y = selection.anchor_y + history,
+                               .caret_x = selection.caret_x,
+                               .caret_y = selection.caret_y + history};
+    }
+    else
+    {
+        view.selection_copy = {};
+    }
     if (source.state().selection().active)
     {
         view.state().set_selection(source.state().selection().anchor_x, source.state().selection().anchor_y,
