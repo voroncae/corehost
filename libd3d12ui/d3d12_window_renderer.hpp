@@ -19,6 +19,7 @@
 #include "d3d12_image_cache.hpp"
 #include "d3d12_text_texture_cache.hpp"
 #include "d3d12_command_context.hpp"
+#include "d3d12_frame_composer.hpp"
 
 #include <array>
 #include <cassert>
@@ -100,7 +101,7 @@ class d3d12_window_renderer final
         {
             return device_result::failed;
         }
-        return text_textures_.upload_text(device_.get(), commands_, pipelines_, alpha, width, height);
+        return upload_text_texture(alpha, false, width, height);
     }
 
     device_result set_color_text_texture(std::span<const std::uint8_t> rgba, UINT width, UINT height)
@@ -109,7 +110,7 @@ class d3d12_window_renderer final
         {
             return device_result::failed;
         }
-        return text_textures_.upload_color(device_.get(), commands_, pipelines_, rgba, width, height);
+        return upload_text_texture(rgba, true, width, height);
     }
 
     void set_clear_color(float r, float g, float b, float a) noexcept
@@ -187,35 +188,10 @@ class d3d12_window_renderer final
         {
             return device_result::success;
         }
-
-        UINT index{};
-        D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
-        const auto record_result = commands_.record([&](ID3D12GraphicsCommandList *command_list) {
-            if (const auto result = layers_.begin_frame(true, command_list, rtv, index);
-                result != device_result::success)
-            {
-                return result;
-            }
-            const float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-            command_list->ClearRenderTargetView(rtv, transparent, 0, nullptr);
-
-            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f,
-                                    1.0f};
-            D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
-            command_list->RSSetViewports(1, &viewport);
-            command_list->RSSetScissorRects(1, &scissor);
-            command_list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            text_batch_.draw_overlay(command_list, width_, height_, pipelines_,
-                                     grayscale_enhanced_contrast_, gamma_ratios_);
-            layers_.end_frame(true, command_list, index);
-            return device_result::success;
-        });
-        if (record_result != device_result::success)
-        {
-            return record_result;
-        }
-        return layers_.present(true, index, nullptr);
+        return composer_.render_overlay(commands_, layers_, pipelines_, text_batch_, width_, height_,
+                                        grayscale_enhanced_contrast_, gamma_ratios_);
     }
+
     device_result render()
     {
         if (!initialized_)
@@ -223,49 +199,40 @@ class d3d12_window_renderer final
             return device_result::success;
         }
 
-        UINT index{};
-        D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
-        const auto record_result = commands_.record([&](ID3D12GraphicsCommandList *command_list) {
-            if (const auto result = layers_.begin_frame(false, command_list, rtv, index);
-                result != device_result::success)
-            {
-                return result;
-            }
-            command_list->ClearRenderTargetView(rtv, clear_color_, 0, nullptr);
-
-            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
-            D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
-            command_list->RSSetViewports(1, &viewport);
-            command_list->RSSetScissorRects(1, &scissor);
-            command_list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-
-            text_batch_.draw_text(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_,
-                                  gamma_ratios_);
-            text_batch_.draw_color(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_,
-                                   gamma_ratios_);
-            images_.draw(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_, gamma_ratios_);
-            layers_.end_frame(false, command_list, index);
-            return device_result::success;
-        });
-        if (record_result != device_result::success)
-        {
-            return record_result;
-        }
-
         RECT dirty_rect = dirty_rect_;
         const bool use_dirty_rect = present_dirty_supported_ && has_dirty_rect_ && dirty_rect.left < dirty_rect.right &&
                                     dirty_rect.top < dirty_rect.bottom;
-        const auto present_result = layers_.present(false, index, use_dirty_rect ? &dirty_rect : nullptr);
-        if (present_result != device_result::success)
+        const auto result = composer_.render_base(commands_, layers_, pipelines_, text_batch_, images_, width_, height_,
+                                                  clear_color_, use_dirty_rect ? &dirty_rect : nullptr,
+                                                  grayscale_enhanced_contrast_, gamma_ratios_);
+        if (result == device_result::success)
         {
-            return present_result;
+            has_dirty_rect_ = false;
         }
-        has_dirty_rect_ = false;
-        return device_result::success;
+        return result;
     }
   private:
 
 
+    device_result initialize_modules()
+    {
+        if (const auto result = create_device(); result != device_result::success) return result;
+        if (const auto result = create_text_pipeline(); result != device_result::success) return result;
+        return create_swapchain();
+    }
+
+    device_result upload_text_texture(std::span<const std::uint8_t> pixels, bool color_alpha, UINT width, UINT height)
+    {
+        if (!initialized_)
+        {
+            return device_result::failed;
+        }
+        if (color_alpha)
+        {
+            return text_textures_.upload_color(device_.get(), commands_, pipelines_, pixels, width, height);
+        }
+        return text_textures_.upload_text(device_.get(), commands_, pipelines_, pixels, width, height);
+    }
     device_result wait_for_gpu()
     {
         return commands_.wait();
@@ -305,6 +272,17 @@ class d3d12_window_renderer final
         return layers_.initialize(window_, device_.get(), commands_);
     }
 
+    // GPU resource modules are released in reverse dependency order.
+    winrt::com_ptr<ID3D12Device> device_;
+    d3d12_command_context commands_;
+    d3d12_pipeline_cache pipelines_;
+    d3d12_composition_layers layers_;
+    d3d12_text_quad_batch text_batch_;
+    d3d12_image_cache images_;
+    d3d12_text_texture_cache text_textures_;
+    d3d12_frame_composer composer_;
+
+    // Frame-local presentation state.
     HWND window_{};
     UINT width_{};
     UINT height_{};
@@ -312,40 +290,9 @@ class d3d12_window_renderer final
     RECT dirty_rect_{};
     bool has_dirty_rect_{};
     bool present_dirty_supported_{true};
-
-
-    winrt::com_ptr<ID3D12Device> device_;
-
-    d3d12_composition_layers layers_;
-    d3d12_text_quad_batch text_batch_;
-    d3d12_image_cache images_;
-    d3d12_text_texture_cache text_textures_;
-    d3d12_pipeline_cache pipelines_;
-    d3d12_command_context commands_;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     float clear_color_[4]{0.015f, 0.015f, 0.02f, 1.0f};
     float grayscale_enhanced_contrast_{};
     std::array<float, 4> gamma_ratios_{};
-
-
-
 };
 
 } // namespace corehost::d3d12ui
