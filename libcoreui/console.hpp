@@ -680,18 +680,18 @@ class console final
     screen::selection_range view_selection_;
     screen::cell_hyperlink hovered_hyperlink_{screen::no_cell_hyperlink};
     consoleinput::input_queue input_;
-    bool input_read_{};
-    bool focused_{true};
+    win32::event input_event_{win32::create_tag, true, false};
     HWND window_handle_{};
-    bool copy_crlf_{true};
-    bool trim_block_{false};
-    bool scrollbar_hovered_{};
     double scroll_pixels_{};
     float scroll_row_height_{1.0f};
     float cell_width_{1.0f};
     float cell_height_{1.0f};
-    win32::event input_event_{win32::create_tag, true, false};
     read_termination read_termination_{read_termination::none};
+    bool input_read_{};
+    bool focused_{true};
+    bool copy_crlf_{true};
+    bool trim_block_{false};
+    bool scrollbar_hovered_{};
 };
 
 } // namespace corehost::window
