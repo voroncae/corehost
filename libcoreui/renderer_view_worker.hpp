@@ -92,52 +92,51 @@ class renderer_view_worker final
 
     void set_scrollbar_arrow_pressed(int arrow) noexcept
     {
-        scrollbar_arrow_pressed_.store(arrow, std::memory_order_relaxed);
+        scroll_.set_arrow_pressed(arrow);
         request_redraw();
     }
 
     void scroll_by_wheel(int delta) noexcept
     {
-        pending_wheel_delta_.fetch_add(delta, std::memory_order_relaxed);
-        (void)::SetEvent(thread_host_.wake_event().get());
+        scroll_.request_wheel(delta);
+        thread_host_.wake();
     }
 
     void scroll_by_drag_pixels(int pixels) noexcept
     {
-        pending_drag_pixels_.fetch_add(pixels, std::memory_order_relaxed);
-        (void)::SetEvent(thread_host_.wake_event().get());
+        scroll_.request_drag(pixels);
+        thread_host_.wake();
     }
 
     void scroll_by_rows(double rows) noexcept
     {
-        pending_scroll_rows_.fetch_add(rows, std::memory_order_relaxed);
-        (void)::SetEvent(thread_host_.wake_event().get());
+        scroll_.request_rows(rows);
+        thread_host_.wake();
     }
 
     void set_scroll_row(std::size_t history_row) noexcept
     {
-        pending_scroll_row_.store(history_row, std::memory_order_relaxed);
-        (void)::SetEvent(thread_host_.wake_event().get());
+        scroll_.request_row(history_row);
+        thread_host_.wake();
     }
 
     void request_redraw() noexcept
     {
         redraw_requested_.store(true, std::memory_order_relaxed);
-        (void)::SetEvent(thread_host_.wake_event().get());
+        thread_host_.wake();
     }
 
     void request_atlas_upload() noexcept
     {
         atlas_upload_requested_.store(true, std::memory_order_relaxed);
-        (void)::SetEvent(thread_host_.wake_event().get());
+        thread_host_.wake();
     }
 
 
 
     void set_view_provider(renderer_snapshot_state::view_provider provider, void *context) noexcept
     {
-        snapshot_.provider = provider;
-        snapshot_.provider_context = context;
+        snapshot_.set_provider(provider, context);
     }
 
     struct grid_dimensions final
@@ -164,17 +163,17 @@ class renderer_view_worker final
 
     [[nodiscard]] win32::handle_view grid_event() noexcept
     {
-        return thread_host_.grid_event().view();
+        return thread_host_.grid_view();
     }
 
     [[nodiscard]] std::size_t scroll_row() const noexcept
     {
-        return scroll_.current_row.load(std::memory_order_relaxed);
+        return scroll_.current_row();
     }
 
     void submit(renderer_view &&view)
     {
-        snapshot_.source.submit(std::move(view));
+        snapshot_.submit(std::move(view));
     }
 
     void start(HWND window)
@@ -222,7 +221,7 @@ class renderer_view_worker final
         const auto cell_width = metrics.advance;
         const auto cell_height = metrics.ascent + metrics.descent + metrics.line_gap;
         const auto atlas_scale = 1.0f / static_cast<float>(glyphs_.atlas_size());
-        const auto scroll_shift = -static_cast<float>(scroll_.fraction) * cell_height;
+        const auto scroll_shift = -static_cast<float>(scroll_.fraction()) * cell_height;
 
         glyphs_.begin_images();
         composition_cells_.clear();
@@ -319,22 +318,21 @@ class renderer_view_worker final
                 {
                     const auto composition_color =
                         blend_color(palette().default_foreground, palette().default_background, 0.25f);
-                    quads_.add_text_line( static_cast<float>(x) * cell_width,
+                    quads_.add_text_line(static_cast<float>(x) * cell_width,
                                   static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
                                   cell_height, composition_color, sample, 1.0f);
                 }
 
                 if (selection_.active)
                 {
-                    const auto view_top = static_cast<double>(scroll_.history_size) -
-                                          scroll_.pixels / static_cast<double>(cell_height);
+                    const auto view_top = scroll_.view_top(static_cast<double>(cell_height));
                     const auto virtual_row =
                         static_cast<std::size_t>(std::max(0.0, std::floor(view_top + static_cast<double>(y))));
-                    if (snapshot_.view.selection_contains(x, virtual_row))
+                    if (snapshot_.selection_contains(x, virtual_row))
                     {
                         const auto selection_color =
                             blend_color(palette().default_foreground, palette().default_background, 0.35f);
-                        quads_.add_text_line( static_cast<float>(x) * cell_width,
+                        quads_.add_text_line(static_cast<float>(x) * cell_width,
                                       static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
                                       cell_height, selection_color, sample, 1.0f);
                     }
@@ -354,7 +352,7 @@ class renderer_view_worker final
                     const auto width = cell_width * cell_span;
                     const auto top = static_cast<float>(y) * cell_height + metrics.ascent + 1.0f + scroll_shift;
                     const auto solid = [&](float line_top) {
-                        quads_.add_text_line( left, line_top, width, 1.0f, line_color, sample, text_alpha);
+                        quads_.add_text_line(left, line_top, width, 1.0f, line_color, sample, text_alpha);
                     };
                     switch (config_.text.underline)
                     {
@@ -365,14 +363,14 @@ class renderer_view_worker final
                     case text_underline_style::dotted:
                         for (float offset = 0.0f; offset < width; offset += 4.0f)
                         {
-                            quads_.add_text_line( left + offset, top, std::min(2.0f, width - offset), 1.0f,
+                            quads_.add_text_line(left + offset, top, std::min(2.0f, width - offset), 1.0f,
                                           line_color, sample, text_alpha);
                         }
                         break;
                     case text_underline_style::dashed:
                         for (float offset = 0.0f; offset < width; offset += 7.0f)
                         {
-                            quads_.add_text_line( left + offset, top, std::min(4.0f, width - offset), 1.0f,
+                            quads_.add_text_line(left + offset, top, std::min(4.0f, width - offset), 1.0f,
                                           line_color, sample, text_alpha);
                         }
                         break;
@@ -389,16 +387,16 @@ class renderer_view_worker final
                     const auto left = static_cast<float>(x) * cell_width;
                     const auto width = cell_width * cell_span;
                     const auto top = static_cast<float>(y) * cell_height + metrics.ascent * 0.5f + scroll_shift;
-                    quads_.add_text_line( left, top, width, 1.0f, line_color, sample, text_alpha);
+                    quads_.add_text_line(left, top, width, 1.0f, line_color, sample, text_alpha);
                     if (config_.text.strikethrough == text_strikethrough_style::double_underline)
                     {
-                        quads_.add_text_line( left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
+                        quads_.add_text_line(left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
                     }
                 }
 
                 if (hovered_hyperlink_ != screen::no_cell_hyperlink && cell.hyperlink() == hovered_hyperlink_)
                 {
-                    quads_.add_text_line( static_cast<float>(x) * cell_width,
+                    quads_.add_text_line(static_cast<float>(x) * cell_width,
                                   static_cast<float>(y) * cell_height + metrics.ascent + 2.0f + scroll_shift,
                                   cell_width * cell_span, 1.0f, foreground, sample, 1.0f);
                 }
@@ -406,8 +404,8 @@ class renderer_view_worker final
                 if (cell.has_image())
                 {
                     LOG2("image cell x=%zu y=%zu", x, y);
-                    const auto *fragment = snapshot_.view.buffer().image_of(cell);
-                    const auto *pixels = fragment ? snapshot_.view.buffer().images().pixels(fragment->image_id) : nullptr;
+                    const auto *fragment = snapshot_.image_of(cell);
+                    const auto *pixels = fragment ? snapshot_.image_pixels(fragment->image_id) : nullptr;
                     LOG2("image data fragment=%p pixels=%p id=%u", fragment, pixels,
                          fragment ? fragment->image_id : 0);
                     if (config_.graphics.sixel && fragment != nullptr && pixels != nullptr && pixels->width != 0 && pixels->height != 0)
@@ -417,7 +415,7 @@ class renderer_view_worker final
                         if (!glyphs_.image_drawn(image_id))
                         {
                             glyphs_.mark_image_drawn(image_id);
-                            const auto generation = snapshot_.view.buffer().images().generation(image_id);
+                            const auto generation = snapshot_.image_generation(image_id);
                             if (glyphs_.image_generation(image_id) != generation)
                             {
                                 if (renderer_.set_image_texture(image_id, pixels->rgba, pixels->width, pixels->height))
@@ -552,103 +550,8 @@ class renderer_view_worker final
                                         columns, rows, cell_width, cell_height, scheme_, palette(),
                                         static_cast<float>(glyphs_.atlas_size()));
 
-        if (scroll_.history_size != 0 && !snapshot_.view.alternate_active())
-        {
-            const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
-            const auto scale = static_cast<float>(dpi_) / 96.0f;
-            const auto scrollbar_width = scrollbar::default_width * scale;
-            const auto client_width = scroll_.client_width > 0.0f ? scroll_.client_width
-                                                             : static_cast<float>(columns) * cell_width;
-            const auto client_height = scroll_.client_height > 0.0f ? scroll_.client_height
-                                                               : static_cast<float>(rows) * cell_height;
-            const auto fractional_top = static_cast<double>(scroll_.history_size) -
-                                        scroll_.pixels / static_cast<double>(cell_height);
-            const auto top = std::max(0.0, fractional_top);
-            const scrollbar::state scroll_state{scroll_.history_size + rows, rows, top};
-            const auto geometry = scrollbar::compute(client_width - scrollbar_width, 0.0f, scrollbar_width,
-                                                     client_height, scroll_state,
-                                                     scrollbar::track_inset * scale);
-            if (geometry.visible)
-            {
-                const auto expand = scroll_.scrollbar_expand;
-                const console_color thumb_color{255, 255, 255};
-                const auto thumb_width = (scrollbar::thin_thumb_width + (scrollbar::expanded_thumb_width - scrollbar::thin_thumb_width) * expand) * scale;
-                const auto thumb_x = client_width - scrollbar::thumb_right_margin * scale - thumb_width;
-                if (expand > 0.0f)
-                {
-                    quads_.add_text_line( client_width - scrollbar_width, 0.0f, scrollbar_width, client_height,
-                                  thumb_color, sample, scrollbar::track_alpha * expand);
-                }
-                static const auto thumb_mask = make_thumb_mask();
-                const auto *thumb_region = glyphs_.find_mask(scrollbar::thumb_mask_key, static_cast<std::uint32_t>(scrollbar::mask_size), static_cast<std::uint32_t>(scrollbar::mask_size), thumb_mask);
-                if (thumb_region == nullptr)
-                {
-                    quads_.add_text_line( thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color,
-                                  sample, scrollbar::thumb_alpha);
-                }
-                else
-                {
-                    const auto cap = std::min(scrollbar::expanded_thumb_width * scrollbar::thumb_cap_ratio * scale,
-                                             geometry.thumb_height * 0.5f);
-                    const auto u0 = static_cast<float>(thumb_region->x) * atlas_scale;
-                    const auto u1 = static_cast<float>(thumb_region->x + scrollbar::mask_size) * atlas_scale;
-                    const auto v0 = static_cast<float>(thumb_region->y) * atlas_scale;
-                    const auto v1 = static_cast<float>(thumb_region->y + scrollbar::mask_size) * atlas_scale;
-                    const auto vm = static_cast<float>(thumb_region->y + scrollbar::mask_size / 2) * atlas_scale;
-                    quads_.add_text_mask( thumb_x, geometry.thumb_y, thumb_width, cap, u0, v0, u1, vm, thumb_color,
-                                  scrollbar::thumb_alpha);
-                    quads_.add_text_mask( thumb_x, geometry.thumb_y + cap, thumb_width,
-                                  std::max(0.0f, geometry.thumb_height - cap * 2.0f), u0, vm, u1, vm, thumb_color,
-                                  scrollbar::thumb_alpha);
-                    quads_.add_text_mask( thumb_x, geometry.thumb_y + geometry.thumb_height - cap, thumb_width, cap,
-                                  u0, vm, u1, v1, thumb_color, scrollbar::thumb_alpha);
-                }
-
-                if (expand > 0.01f)
-                {
-                    static const auto up_mask = make_arrow_mask(false);
-                    static const auto down_mask = make_arrow_mask(true);
-                    const auto arrow_center = client_width - scrollbar::arrow_center_from_right * scale;
-                    const auto arrow_width = scrollbar::arrow_visual_width * scale;
-                    const auto arrow_height = scrollbar::arrow_visual_height * scale;
-                    const auto arrow_margin = scrollbar::arrow_visual_margin * scale;
-                    const auto background = palette().default_background;
-                    const bool dark_theme = (static_cast<unsigned>(background.r) + background.g + background.b) / 3 < 128;
-                    const console_color arrow_color = dark_theme ? console_color{255, 255, 255}
-                                                                  : palette().default_foreground;
-                    const console_color pressed_arrow_color =
-                        dark_theme ? console_color{0x63, 0x63, 0x63}
-                                   : blend_color(arrow_color, console_color{255, 255, 255}, 0.5f);
-                    const auto *up = glyphs_.find_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size,
-                                                             up_mask);
-                    const auto *down = glyphs_.find_mask(scrollbar::arrow_down_mask_key, scrollbar::mask_size, scrollbar::mask_size,
-                                                               down_mask);
-                    for (int i = 0; i < 2; ++i)
-                    {
-                        const auto *region = i == 0 ? up : down;
-                        if (region == nullptr)
-                        {
-                            continue;
-                        }
-                        const bool pressed = scrollbar_arrow_pressed_.load(std::memory_order_relaxed) == i;
-                        const auto pressed_scale = pressed ? 0.8f : 1.0f;
-                        const auto draw_width = arrow_width * pressed_scale;
-                        const auto draw_height = arrow_height * pressed_scale;
-                        const auto u0 = static_cast<float>(region->x) * atlas_scale;
-                        const auto v0 = static_cast<float>(region->y) * atlas_scale;
-                        const auto base_y = i == 0 ? arrow_margin
-                                                   : client_height - arrow_margin - arrow_height;
-                        const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
-                        const auto color = pressed ? pressed_arrow_color : arrow_color;
-                        quads_.add_text_mask( std::round(arrow_center - draw_width * 0.5f),
-                                      std::round(draw_y), draw_width, draw_height, u0, v0,
-                                      static_cast<float>(region->x + scrollbar::mask_size) * atlas_scale,
-                                      static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, color,
-                                      pressed ? 1.0f : scrollbar::thumb_alpha * expand);
-                    }
-                }
-            }
-        }
+        scroll_.append_scrollbar(quads_, glyphs_, palette(), snapshot_.alternate_active(), columns, rows,
+                                 cell_width, cell_height, dpi_, atlas_scale);
 
         renderer_atlas_submit::submit(renderer_, glyphs_, quads_);
     }
@@ -663,7 +566,7 @@ class renderer_view_worker final
     DWORD wait_timeout() const noexcept
     {
         return renderer_wait::blink_timeout(config_, has_blinking_text_, focused_, cursor_, selection_, composition_,
-                                            scroll_.pixels);
+                                            scroll_.pixels());
     }
 
     void run()
@@ -689,20 +592,18 @@ class renderer_view_worker final
                 break;
             }
 
-            if (snapshot_.provider != nullptr && snapshot_.provider(snapshot_.provider_context, next))
+            if (snapshot_.poll(next))
             {
-                snapshot_.view = std::move(next);
-                view_rows_dirty_ = true;
-                scroll_.history_size = snapshot_.view.history_size();
+                snapshot_.adopt(std::move(next));
+                scroll_.mark_view_rows_dirty();
                 cursor_dirty = true;
                 first_frame = true;
             }
 
-            if (snapshot_.source.try_pop(next))
+            if (snapshot_.try_pop(next))
             {
-                snapshot_.view = std::move(next);
-                view_rows_dirty_ = true;
-                scroll_.history_size = snapshot_.view.history_size();
+                snapshot_.adopt(std::move(next));
+                scroll_.mark_view_rows_dirty();
                 cursor_dirty = true;
                 first_frame = true;
             }
@@ -711,7 +612,6 @@ class renderer_view_worker final
             {
                 columns = 0;
                 rows = 0;
-                scroll_.history_size = snapshot_.view.history_size();
                 force_full_redraw_ = false;
             }
 
@@ -722,12 +622,12 @@ class renderer_view_worker final
                 first_frame = false;
             }
 
-            if (scroll_.scrollbar_animation_active)
+            if (scroll_.scrollbar_animation_active())
             {
                 // Let the compositor pace animation at the display refresh rate,
                 // including high-refresh displays. Handle indexes are
                 // WAIT_OBJECT_0 + n; a compositor tick is WAIT_OBJECT_0 + count.
-                HANDLE waits[] = {thread_host_.stop_event().get(), thread_host_.wake_event().get(), snapshot_.source.ready_event().get()};
+                HANDLE waits[] = {thread_host_.stop_event().get(), thread_host_.wake_event().get(), snapshot_.ready_event().get()};
                 const auto result = ::DCompositionWaitForCompositorClock(3, waits, INFINITE);
                 if (result == WAIT_FAILED)
                 {
@@ -740,7 +640,7 @@ class renderer_view_worker final
             }
             else
             {
-                const auto wait = win32::wait_any(thread_host_.stop_event(), thread_host_.wake_event(), snapshot_.source.ready_event(), timeout);
+                const auto wait = win32::wait_any(thread_host_.stop_event(), thread_host_.wake_event(), snapshot_.ready_event(), timeout);
                 if (wait.abandoned() || (wait.signaled() && wait.index == 0))
                 {
                     break;
@@ -788,162 +688,52 @@ class renderer_view_worker final
                 if (desired_columns != columns || desired_rows != rows)
                 {
                     LOG2("console resize old=%zux%zu new=%zux%zu", columns, rows, desired_columns, desired_rows);
-                    snapshot_.view.resize(desired_columns, desired_rows);
+                    snapshot_.resize(desired_columns, desired_rows);
                     columns = desired_columns;
                     rows = desired_rows;
                     assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
                     grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) | static_cast<std::uint64_t>(desired_rows), std::memory_order_relaxed);
-                    thread_host_.grid_event().set();
+                    thread_host_.notify_grid();
                     row_cache_.reset(columns, rows);
                     resized = true;
                 }
 
-                snapshot_.view.set_scroll_row_height(static_cast<float>(row_height_px));
-                snapshot_.view.set_cell_metrics(metrics.advance, static_cast<float>(row_height_px));
-                if (scroll_.view_pixels != 0.0)
+                scroll_changed = snapshot_.with_view([&](renderer_view &view) {
+                    return scroll_.update(view, row_cache_, rows, metrics.advance, row_height_px, resized);
+                });
+                if (!scroll_changed)
                 {
-                    snapshot_.view.set_scroll_pixels(scroll_.view_pixels);
-                }
-                const auto target_row = pending_scroll_row_.exchange(std::numeric_limits<std::size_t>::max(),
-                                                                     std::memory_order_relaxed);
-                if (target_row != std::numeric_limits<std::size_t>::max())
-                {
-                    const auto history_rows = snapshot_.view.history_size();
-                    const auto clamped = std::min(target_row, history_rows);
-                    snapshot_.view.set_scroll_pixels(static_cast<double>(clamped) * row_height_px);
-                    scroll_.at_top = history_rows != 0 && clamped >= history_rows;
-                    scroll_.at_bottom = clamped == 0;
-                }
-                const auto pending_rows = pending_scroll_rows_.exchange(0, std::memory_order_relaxed);
-                if (pending_rows != 0.0)
-                {
-                    if (!((pending_rows > 0.0 && scroll_.at_top) || (pending_rows < 0.0 && scroll_.at_bottom)))
-                    {
-                        snapshot_.view.scroll_by_pixels(pending_rows * row_height_px);
-                    }
-                    if (pending_rows < 0.0)
-                    {
-                        scroll_.at_top = false;
-                    }
-                    else if (pending_rows > 0.0)
-                    {
-                        scroll_.at_bottom = false;
-                    }
-                }
-                const auto history_now = snapshot_.view.history_size();
-                const auto apply_content_delta = [&](double delta) {
-                    if (delta == 0.0 ||
-                        (delta > 0.0 && scroll_.at_top) || (delta < 0.0 && scroll_.at_bottom))
-                    {
-                        return;
-                    }
-                    snapshot_.view.scroll_by_pixels(delta);
-                    if (delta < 0.0)
-                    {
-                        scroll_.at_top = false;
-                    }
-                    else
-                    {
-                        scroll_.at_bottom = false;
-                    }
-                };
-                const auto wheel_delta = pending_wheel_delta_.exchange(0, std::memory_order_relaxed);
-                if (wheel_delta != 0)
-                {
-                    apply_content_delta(static_cast<double>(wheel_delta) / 120.0 * 3.0 * row_height_px);
-                }
-                const auto drag_delta = pending_drag_pixels_.exchange(0, std::memory_order_relaxed);
-                if (drag_delta != 0 && history_now != 0)
-                {
-                    const auto client_height = scroll_.client_height > 0.0f
-                                                   ? static_cast<double>(scroll_.client_height)
-                                                   : static_cast<double>(rows) * row_height_px;
-                    const auto track_height = std::max(1.0, client_height - 48.0);
-                    const auto thumb_height = std::clamp(track_height * static_cast<double>(rows) /
-                                                             static_cast<double>(history_now + rows),
-                                                         std::min(24.0, track_height), track_height);
-                    const auto travel = std::max(1.0, track_height - thumb_height);
-                    const auto max_scroll = static_cast<double>(history_now) * row_height_px;
-                    const auto content_delta = static_cast<double>(drag_delta) * max_scroll / travel;
-                    apply_content_delta(content_delta);
-                }
-                if (snapshot_.view.alternate_active())
-                {
-                    snapshot_.view.set_scroll_pixels(0.0);
-                }
-                scroll_.view_pixels = snapshot_.view.scroll_pixels();
-                const auto history = snapshot_.view.history_size();
-                auto pixels = snapshot_.view.scroll_pixels();
-                if (pixels > 0.0 && history > scroll_.history_size)
-                {
-                    // Keep the viewed history row fixed when new output is appended.
-                    snapshot_.view.scroll_by_pixels(static_cast<double>(history - scroll_.history_size) *
-                                              row_height_px);
-                    pixels = snapshot_.view.scroll_pixels();
-                    scroll_.view_pixels = pixels;
-                }
-                const auto max_scroll = static_cast<double>(history) * row_height_px;
-                if (history == 0)
-                {
-                    scroll_.at_top = false;
-                    scroll_.at_bottom = true;
+                    changed = snapshot_.with_view(
+                        [&](renderer_view &view) { return row_cache_.prepare_updates(view) != 0; });
                 }
                 else
                 {
-                    if (!scroll_.at_top)
-                    {
-                        scroll_.at_top = pixels >= max_scroll - 0.5;
-                    }
-                    if (!scroll_.at_bottom)
-                    {
-                        scroll_.at_bottom = pixels <= 0.5;
-                    }
-                }
-                scroll_changed = resized || view_rows_dirty_ || std::abs(pixels - scroll_.pixels) > 0.01 ||
-                                 history != scroll_.history_size;
-                if (scroll_changed)
-                {
-                    const auto whole = static_cast<std::size_t>(pixels / row_height_px);
-                    const auto fraction_pixels =
-                        pixels - static_cast<double>(whole) * row_height_px;
-                    const bool extra = fraction_pixels > 0.01;
-                    row_cache_.prepare_scrolled_rows(snapshot_.view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
-                    scroll_.pixels = pixels;
-                    scroll_.current_row.store(whole, std::memory_order_relaxed);
-                    scroll_.fraction = extra ? 1.0 - fraction_pixels / row_height_px : 0.0;
-                    view_rows_dirty_ = false;
-                    scroll_.history_size = history;
-                    scroll_.display_rows = row_cache_.scroll_row_count();
                     changed = true;
                 }
-                else
-                {
-                    changed = row_cache_.prepare_updates(snapshot_.view) != 0;
-                }
 
-                cursor = snapshot_.view.state().cursor();
-                selection = snapshot_.view.selection();
-                ime_composition = snapshot_.view.ime_composition();
+                cursor = snapshot_.cursor();
+                selection = snapshot_.selection();
+                ime_composition = snapshot_.ime_composition();
                 ime_composition_x = cursor.x;
                 ime_composition_y = cursor.y;
-                focused = snapshot_.view.has_focus();
-                scrollbar_hovered = snapshot_.view.scrollbar_hovered();
-                if (config_.bell.mode != bell_mode_full::none && snapshot_.view.state().bell_count != bell_count_)
+                focused = snapshot_.has_focus();
+                scrollbar_hovered = snapshot_.scrollbar_hovered();
+                if (config_.bell.mode != bell_mode_full::none && snapshot_.bell_count() != bell_count_)
                 {
-                    bell_count_ = snapshot_.view.state().bell_count;
+                    bell_count_ = snapshot_.bell_count();
                     (void)::PostMessageW(window_, WM_APP + 0x102, 0, 0);
                 }
-                if (!snapshot_.view.alternate_active() && !snapshot_.view.state().title.empty())
+                if (!snapshot_.alternate_active() && !snapshot_.title().empty())
                 {
-                    const std::u16string_view shell_title = snapshot_.view.state().title;
+                    const std::u16string_view shell_title = snapshot_.title();
                     if (std::u16string_view{fallback_title_.data(), fallback_title_.size()} != shell_title)
                     {
                         fallback_title_.assign(shell_title.begin(), shell_title.end());
                     }
                 }
-                if (snapshot_.view.state().take_title_changed())
+                if (snapshot_.take_title_changed())
                 {
-                    window_title.assign(snapshot_.view.state().title.begin(), snapshot_.view.state().title.end());
+                    window_title.assign(snapshot_.title().begin(), snapshot_.title().end());
                     if (window_title.empty())
                     {
                         window_title.assign(fallback_title_.begin(), fallback_title_.end());
@@ -960,7 +750,7 @@ class renderer_view_worker final
 
             const bool cursor_changed = cursor_dirty || !same_cursor(cursor_, cursor);
             const bool selection_changed = !same_selection(selection_, selection);
-            const bool hover_changed = scrollbar_hovered != scroll_.scrollbar_hovered;
+            const bool hover_changed = scrollbar_hovered != scroll_.hovered();
             const bool focus_changed = focused != focused_;
             const auto now = ::GetTickCount64();
             const bool redraw_requested = redraw_requested_.exchange(false, std::memory_order_relaxed);
@@ -1000,7 +790,7 @@ class renderer_view_worker final
                     }
                 };
                 const bool full_dirty = scroll_changed || dpi_changed || selection_changed || hover_changed ||
-                                        focus_changed || text_blink_changed || scroll_.scrollbar_animation_active || redraw_requested;
+                                        focus_changed || text_blink_changed || scroll_.scrollbar_animation_active() || redraw_requested;
                 if (full_dirty)
                 {
                     include(0, 0, static_cast<LONG>(width), static_cast<LONG>(height));
@@ -1053,26 +843,12 @@ class renderer_view_worker final
             composition_x_ = ime_composition_x;
             composition_y_ = ime_composition_y;
             focused_ = focused;
-            scroll_.scrollbar_hovered = scrollbar_hovered;
-            bool scrollbar_animating = false;
-            {
-                const auto target = scroll_.scrollbar_hovered ? 1.0f : 0.0f;
-                if (config_.accessibility.reduce_motion)
-                {
-                    scroll_.scrollbar_expand = target;
-                }
-                else if (scroll_.scrollbar_expand != target)
-                {
-                    constexpr float step = 1.0f / static_cast<float>(scrollbar::expand_frames);
-                    scroll_.scrollbar_expand = target > scroll_.scrollbar_expand ? std::min(target, scroll_.scrollbar_expand + step)
-                                                                   : std::max(target, scroll_.scrollbar_expand - step);
-                    scrollbar_animating = true;
-                }
-            }
-            scroll_.scrollbar_animation_active = scrollbar_animating;
+            scroll_.set_hovered(scrollbar_hovered);
+            const bool scrollbar_animating =
+                scroll_.animate_expand(config_.accessibility.reduce_motion, scrollbar::expand_frames);
             blink_on_ = blink_on;
             text_blink_on_ = text_blink_on;
-            draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels == 0.0 && !selection_.active && composition_.empty() &&
+            draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 && !selection_.active && composition_.empty() &&
                            (cursor_.blinking ? blink_on_ : true);
             cursor_dirty = false;
             const bool only_blink_change =
@@ -1081,13 +857,12 @@ class renderer_view_worker final
             try
             {
                 renderer_.resize(width, height);
-                scroll_.client_width = static_cast<float>(width);
-                scroll_.client_height = static_cast<float>(height);
+                scroll_.set_client_size(static_cast<float>(width), static_cast<float>(height));
 
                 if (changed || cursor_changed || selection_changed || hover_changed || scrollbar_animating ||
                     focus_changed || blink_changed || text_blink_changed || redraw_requested || dpi_changed)
                 {
-                    if (scroll_changed || scroll_.pixels > 0.0)
+                    if (scroll_changed || scroll_.pixels() > 0.0)
                     {
                         row_cache_.apply_prepared_scrolled_rows(columns, rows);
                     }
@@ -1109,7 +884,7 @@ class renderer_view_worker final
                              row_cache_.row_nonspace(columns, 0), row_cache_.row_nonspace(columns, 1),
                              row_cache_.row_nonspace(columns, 2), row_cache_.row_nonspace(columns, 3),
                              row_cache_.row_nonspace(columns, rows - 1), changed ? 1 : 0,
-                             snapshot_.view.buffer().at(0, 0).primary(),
+                             snapshot_.primary_at(0, 0),
                              row_cache_.cell_at(0, 0, columns).primary());
                     }
                     if (dirty_valid)
@@ -1127,7 +902,7 @@ class renderer_view_worker final
                     {
                         build_quads();
                         renderer_.set_text_texture(glyphs_.atlas_pixels(), glyphs_.atlas_size(), glyphs_.atlas_size());
-                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(), scroll_.fraction);
+                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(), scroll_.fraction());
                         renderer_.render();
                     }
                     if (renderer_.device_lost())
@@ -1201,19 +976,13 @@ class renderer_view_worker final
     // UI-thread inputs and renderer-thread outputs. grid_size packs columns in
     // the high 32 bits and rows in the low 32 bits so both are observed together.
     std::atomic<std::uint64_t> grid_size_{(static_cast<std::uint64_t>(1) << 32) | 1};
-    std::atomic<std::size_t> pending_scroll_row_{std::numeric_limits<std::size_t>::max()};
-    std::atomic<double> pending_scroll_rows_{};
     text_changed_callback text_changed_callback_{};
     void *text_changed_callback_data_{};
-    std::atomic<int> pending_wheel_delta_{};
-    std::atomic<int> pending_drag_pixels_{};
-    std::atomic<int> scrollbar_arrow_pressed_{-1};
     std::atomic_bool stop_{};
     std::atomic_bool redraw_requested_{};
     std::atomic_bool atlas_upload_requested_{};
     bool transparent_background_{};
     bool force_full_redraw_{};
-    bool view_rows_dirty_{};
 };
 
 } // namespace corehost::window

@@ -51,6 +51,21 @@ class renderer_thread_host final
         stop_event_.set();
     }
 
+    void wake() noexcept
+    {
+        wake_event_.set();
+    }
+
+    void notify_grid() noexcept
+    {
+        grid_event_.set();
+    }
+
+    [[nodiscard]] win32::handle_view grid_view() noexcept
+    {
+        return grid_event_.view();
+    }
+
     [[nodiscard]] win32::event &stop_event() noexcept
     {
         return stop_event_;
