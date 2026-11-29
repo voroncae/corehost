@@ -119,8 +119,9 @@ class real_window_app final
         {
             return;
         }
-        const auto columns = renderer_.grid_columns();
-        const auto rows = renderer_.grid_rows();
+        const auto grid = renderer_.grid_size();
+        const auto columns = grid.columns;
+        const auto rows = grid.rows;
         const auto client_width = client.right - client.left;
         const auto client_height = client.bottom - client.top;
         if (columns < 2 || rows < 2 || client_width <= 0 || client_height <= 0)
@@ -158,10 +159,11 @@ class real_window_app final
         submit_view();
         renderer_.start(window_.handle());
         (void)::WaitForSingleObject(renderer_.grid_event().get(), 1000);
-        if (renderer_.grid_columns() > 1 && renderer_.grid_rows() > 1)
+        const auto initial_grid = renderer_.grid_size();
+        if (initial_grid.columns > 1 && initial_grid.rows > 1)
         {
-            kernel_ingress_.apply_resize(static_cast<std::uint16_t>(renderer_.grid_columns()),
-                                         static_cast<std::uint16_t>(renderer_.grid_rows()));
+            kernel_ingress_.apply_resize(static_cast<std::uint16_t>(initial_grid.columns),
+                                         static_cast<std::uint16_t>(initial_grid.rows));
             update_minimum_window_size();
         }
         LOG2("app server start");
@@ -250,8 +252,9 @@ class real_window_app final
             }
             if (wait == WAIT_OBJECT_0 + 4)
             {
-                const auto columns = renderer_.grid_columns();
-                const auto rows = renderer_.grid_rows();
+                const auto grid = renderer_.grid_size();
+                const auto columns = grid.columns;
+                const auto rows = grid.rows;
                 if (columns > 1 && rows > 1 &&
                     (kernel_.screen().width() != columns || kernel_.screen().height() != rows))
                 {

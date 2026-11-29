@@ -21,6 +21,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <cassert>
 #include <functional>
 #include <limits>
 #include <array>
@@ -126,14 +127,26 @@ class renderer_view_worker final
         view_provider_context_ = context;
     }
 
+    struct grid_dimensions final
+    {
+        std::size_t columns{};
+        std::size_t rows{};
+    };
+
+    [[nodiscard]] grid_dimensions grid_size() const noexcept
+    {
+        const auto packed = grid_size_.load(std::memory_order_relaxed);
+        return {static_cast<std::size_t>(packed >> 32), static_cast<std::size_t>(packed & 0xFFFFFFFFu)};
+    }
+
     [[nodiscard]] std::size_t grid_columns() const noexcept
     {
-        return grid_columns_.load(std::memory_order_relaxed);
+        return grid_size().columns;
     }
 
     [[nodiscard]] std::size_t grid_rows() const noexcept
     {
-        return grid_rows_.load(std::memory_order_relaxed);
+        return grid_size().rows;
     }
 
     [[nodiscard]] win32::handle_view grid_event() const noexcept
@@ -1197,8 +1210,8 @@ class renderer_view_worker final
                     view_.resize(desired_columns, desired_rows);
                     columns = desired_columns;
                     rows = desired_rows;
-                    grid_columns_.store(desired_columns, std::memory_order_relaxed);
-                    grid_rows_.store(desired_rows, std::memory_order_relaxed);
+                    assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
+                    grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) | static_cast<std::uint64_t>(desired_rows), std::memory_order_relaxed);
                     grid_event_.set();
                     cell_state_.assign(columns * (rows + 1), screen::cell{});
                     resized = true;
@@ -1642,8 +1655,7 @@ class renderer_view_worker final
     win32::event stop_event_{win32::create_tag, true, false};
     win32::event wake_event_{win32::create_tag, false, false};
     win32::event grid_event_{win32::create_tag, false, false};
-    std::atomic<std::size_t> grid_columns_{1};
-    std::atomic<std::size_t> grid_rows_{1};
+    std::atomic<std::uint64_t> grid_size_{(static_cast<std::uint64_t>(1) << 32) | 1};
     std::atomic_bool stop_{};
     bool scrollbar_animation_active_{};
     bool force_full_redraw_{};
