@@ -222,6 +222,17 @@ class renderer_view_worker final
         return true;
     }
 
+    bool sync_scrolled_rows(renderer_view &view)
+    {
+        const auto pixels = scroll_.pixels();
+        const auto whole = static_cast<std::size_t>(pixels / frame_row_height_);
+        const auto fraction_pixels = pixels - static_cast<double>(whole) * frame_row_height_;
+        const bool extra = fraction_pixels > 0.01;
+        row_cache_.prepare_scrolled_rows(view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
+        row_cache_.apply_prepared_scrolled_rows(frame_columns_, frame_rows_);
+        return true;
+    }
+
     void build_content_quads(bool force_full)
     {
         const auto grid = grid_size();
@@ -239,11 +250,13 @@ class renderer_view_worker final
         const bool rebuild_all = force_full || row_quads_.size() != grid.rows;
         if (rebuild_all)
         {
-            // While scrolled, row_cache already holds rows copied from history.
-            // Syncing the viewport here would overwrite them with the live screen.
             if (scroll_.pixels() <= 0.0)
             {
                 (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_all_rows, this));
+            }
+            else
+            {
+                (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_scrolled_rows, this));
             }
             row_quads_.reset(grid.rows);
         }
@@ -396,6 +409,14 @@ class renderer_view_worker final
     void compute_dirty_rect()
     {
         frame_dirty_valid_ = false;
+        if (scroll_.pixels() > 0.0)
+        {
+            // Scrolled frames can switch between full content and small cursor
+            // updates. Presenting a partial dirty rect can expose the cleared
+            // backbuffer, so keep the whole client dirty until back at bottom.
+            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+            return;
+        }
         const bool content_full_dirty = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
                                         frame_selection_changed_ || frame_focus_changed_ ||
                                         frame_text_blink_changed_ || frame_redraw_requested_;
