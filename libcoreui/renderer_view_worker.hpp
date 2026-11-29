@@ -18,6 +18,7 @@
 #include "renderer_scroll_state.hpp"
 #include "renderer_overlay_quads.hpp"
 #include "renderer_atlas_submit.hpp"
+#include "renderer_device_recovery.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -701,28 +702,6 @@ class renderer_view_worker final
         renderer_atlas_submit::submit(renderer_, glyphs_, quads_);
     }
 
-    void apply_text_correction()
-    {
-        float contrast = 0.0f;
-        std::array<float, 4> gamma_ratios{};
-        if (font_turning_contrast(config_.font.turning))
-        {
-            contrast = text_.grayscale_enhanced_contrast();
-        }
-        if (font_turning_gamma(config_.font.turning))
-        {
-            gamma_ratios = text_.gamma_ratios();
-        }
-        renderer_.set_text_correction(contrast, gamma_ratios);
-    }
-
-    static bool is_device_lost_error(const winrt::hresult_error &error) noexcept
-    {
-        const auto result = static_cast<HRESULT>(error.code());
-        return result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET ||
-               result == DXGI_ERROR_DEVICE_HUNG || result == DXGI_ERROR_DRIVER_INTERNAL_ERROR;
-    }
-
     bool recover_renderer()
     {
         static constexpr std::array<DWORD, 4> retry_delays{0, 500, 2000, 8000};
@@ -742,7 +721,7 @@ class renderer_view_worker final
             {
                 renderer_.reset();
                 renderer_.initialize(window_);
-                apply_text_correction();
+                renderer_device_recovery::apply_text_correction(renderer_, text_, config_.font);
                 const auto &clear = palette().default_background;
                 renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f,
                                           static_cast<float>(clear.g) / 255.0f,
@@ -790,7 +769,7 @@ class renderer_view_worker final
         LOG2("render thread start");
         renderer_.initialize(window_);
         LOG2("render initialized");
-        apply_text_correction();
+        renderer_device_recovery::apply_text_correction(renderer_, text_, config_.font);
         const auto &clear = palette().default_background;
         renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
                                   static_cast<float>(clear.b) / 255.0f,
@@ -1269,7 +1248,7 @@ class renderer_view_worker final
             }
             catch (const winrt::hresult_error &error)
             {
-                if (!is_device_lost_error(error))
+                if (!renderer_device_recovery::is_device_lost_error(error))
                 {
                     throw;
                 }
