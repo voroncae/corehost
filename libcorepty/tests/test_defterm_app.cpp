@@ -22,7 +22,8 @@ int main()
     win32::event transport_stop{win32::create_tag, true, false};
     corehost::coreio::win32_transport transport{server.view(), server_event.view(), transport_stop.view()};
 
-    corehost::conpty::defterm_app app{transport, server.view(), nullptr, 20, 2, transport_stop.view()};
+    corehost::conpty::defterm_app app{transport, server.view(), nullptr, 20, 2,
+                                          corehost::screen::text_measurement::graphemes, true, transport_stop.view()};
     std::thread worker{[&app] { app.run(); }};
     app.request_stop();
     worker.join();

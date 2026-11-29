@@ -16,7 +16,7 @@ struct conpty_session_config final
     short width{};
     short height{};
     bool inherit_cursor{};
-    screen::text_measurement text_measurement{screen::text_measurement::graphemes};
+    screen::text_measurement text_measurement{screen::default_text_measurement};
     bool ambiguous_is_wide{};
     unsigned long attached_process_id{};
 };
@@ -36,8 +36,9 @@ inline void run_conpty_session(win32::handle_view server, win32::handle_view eve
     win32::event transport_stop{win32::create_tag, true, false};
     coreio::win32_transport transport{server, event, transport_stop.view()};
     conpty::conpty_app app{transport, vt_in, vt_out, signal_pipe, server,
-                   static_cast<short>(width), static_cast<short>(height),
-                   config.attached_process_id, config.inherit_cursor, transport_stop.view()};
+                           static_cast<short>(width), static_cast<short>(height),
+                           config.text_measurement, config.ambiguous_is_wide,
+                           config.attached_process_id, config.inherit_cursor, transport_stop.view()};
     app.run();
 }
 

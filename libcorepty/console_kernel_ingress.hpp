@@ -22,10 +22,13 @@ namespace corehost::console
 class console_kernel_ingress final
 {
   public:
-    explicit console_kernel_ingress(console_kernel &kernel) noexcept : kernel_{kernel}, parser_{raw_}
+    explicit console_kernel_ingress(console_kernel &kernel,
+                                    screen::text_measurement measurement = screen::default_text_measurement,
+                                    bool ambiguous_is_wide = false) noexcept
+        : kernel_{kernel}, parser_{raw_}
     {
-        kernel_.state().measurement = screen::text_measurement::graphemes;
-        kernel_.state().ambiguous_is_wide = false;
+        kernel_.state().measurement = measurement;
+        kernel_.state().ambiguous_is_wide = ambiguous_is_wide;
         kernel_.api().set_text_writer(&console_kernel_ingress::write_text_callback, this);
     }
 

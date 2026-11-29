@@ -33,10 +33,11 @@ class conpty_app final
   public:
     conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out,
                win32::handle_view signal, win32::handle_view server, short width, short height,
+               screen::text_measurement text_measurement, bool ambiguous_is_wide,
                unsigned long attached_process_id = 0, bool inherit_cursor = false,
                win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
-          kernel_ingress_{kernel_},
+          kernel_ingress_{kernel_, text_measurement, ambiguous_is_wide},
           connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
           raw_{kernel_},
           server_ingress_{connection_, kernel_ingress_, raw_, server},
@@ -45,8 +46,6 @@ class conpty_app final
           transport_stop_{transport_stop}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
-        kernel_.state().measurement = screen::text_measurement::graphemes;
-        kernel_.state().ambiguous_is_wide = true;
         if (attached_process_id != 0)
         {
             kernel_.processes().add(attached_process_id);

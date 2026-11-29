@@ -38,7 +38,8 @@ int main()
     }
 
     corehost::conpty::conpty_app app{transport, win32::handle_view{input_read}, win32::handle_view{output_write},
-                                     win32::handle_view{signal_read}, server.view(), 20, 2, 0, false,
+                                     win32::handle_view{signal_read}, server.view(), 20, 2,
+                                     corehost::screen::text_measurement::graphemes, true, 0, false,
                                      transport_stop.view()};
     std::thread worker{[&app] { app.run(); }};
     app.request_stop();
