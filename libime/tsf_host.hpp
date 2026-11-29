@@ -348,7 +348,7 @@ namespace corehost::window
             winrt::check_hresult(session_result);
         }
 
-        static void append_range_text(TfEditCookie cookie, ITfRange *range, utility::raw_u16string &target)
+        static void append_range_text(TfEditCookie cookie, ITfRange *range, utility::raw_u16buffer &target)
         {
             std::array<char16_t, 256> buffer{};
             for (;;)
@@ -360,7 +360,7 @@ namespace corehost::window
                 {
                     break;
                 }
-                target.append(buffer.data(), length);
+                target.insert(target.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(length));
                 if (length < std::size(buffer))
                 {
                     break;
@@ -454,11 +454,11 @@ namespace corehost::window
 
                 if (!finalized_buffer_.empty())
                 {
-                    std::u16string_view pending = finalized_buffer_;
-                    if (finalized_buffer_.size() > committed_text_.size() &&
-                        finalized_buffer_.compare(0, committed_text_.size(), committed_text_) == 0)
+                    std::u16string_view pending{finalized_buffer_.data(), finalized_buffer_.size()};
+                    if (finalized_buffer_.size() >= committed_text_.size() &&
+                        std::equal(committed_text_.begin(), committed_text_.end(), finalized_buffer_.begin()))
                     {
-                        pending = std::u16string_view{finalized_buffer_}.substr(committed_text_.size());
+                        pending = std::u16string_view{finalized_buffer_.data(), finalized_buffer_.size()}.substr(committed_text_.size());
                     }
                     assert(callbacks_.commit);
                     if (!pending.empty())
@@ -481,7 +481,7 @@ namespace corehost::window
                 }
 
                 assert(callbacks_.composition);
-                callbacks_.composition(callbacks_.context, composing_buffer_);
+                callbacks_.composition(callbacks_.context, std::u16string_view{composing_buffer_.data(), composing_buffer_.size()});
             }
 
         [[nodiscard]] RECT screen_rect() const noexcept
@@ -513,9 +513,9 @@ namespace corehost::window
         read_session edit_session_;
         winrt::com_ptr<ITfContextOwnerCompositionServices> composition_services_;
         winrt::com_ptr<ITfSource> context_source_;
-        utility::raw_u16string committed_text_;
-        utility::raw_u16string finalized_buffer_;
-        utility::raw_u16string composing_buffer_;
+        utility::raw_u16buffer committed_text_;
+        utility::raw_u16buffer finalized_buffer_;
+        utility::raw_u16buffer composing_buffer_;
         ULONG references_{1};
         bool composition_active_{};
     };

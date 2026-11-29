@@ -11,7 +11,7 @@ trivially copyable values; non-trivial values keep the standard allocator.
 | Use | Decision |
 | --- | --- |
 | Console kernel title/input/history (`utility::raw_u16string`) | raw, persistent members |
-| TSF committed/finalized/composing buffers | raw u16 members |
+| TSF committed/finalized/composing buffers | raw u16 byte vectors; no c_str() needed |
 | Window title, composition, command-line/parser, config, registry, shell, paths | std u16; allocation happens once per process/config change |
 | Win32 ABI conversion | `utility::as_win32` / `as_win32_c_str` / `as_u16`; pure reinterpret, no temporary strings |
 
