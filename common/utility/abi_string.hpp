@@ -2,6 +2,7 @@
 
 #include <string>
 #include <string_view>
+#include "win32/string.hpp"
 #include <type_traits>
 
 namespace corehost::utility
@@ -20,7 +21,7 @@ static_assert(alignof(wchar_t) == alignof(char16_t), "Win32 wchar_t and char16_t
     return {reinterpret_cast<const wchar_t *>(text.data()), text.size()};
 }
 
-[[nodiscard]] inline const wchar_t *as_win32_c_str(std::u16string_view text) noexcept
+[[nodiscard]] inline const wchar_t *as_win32_c_str(win32::u16cstring_view text) noexcept
 {
     return text.empty() ? L"" : reinterpret_cast<const wchar_t *>(text.data());
 }

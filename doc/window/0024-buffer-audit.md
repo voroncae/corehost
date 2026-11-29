@@ -13,7 +13,7 @@ trivially copyable values; non-trivial values keep the standard allocator.
 | Console kernel title/input/history (`utility::raw_u16string`) | raw, persistent members |
 | TSF committed/finalized/composing buffers | raw u16 byte vectors; no c_str() needed |
 | Window title, composition, command-line/parser, config, registry, shell, paths | std u16; allocation happens once per process/config change |
-| Win32 ABI conversion | `utility::as_win32` / `as_win32_c_str` / `as_u16`; pure reinterpret, no temporary strings |
+| Win32 ABI conversion | `utility::as_win32` / `as_win32_c_str` / `as_u16`; pure reinterpret, no temporary strings. NUL-terminated parameters use `win32::u16cstring_view`, non-NUL slices use `std::u16string_view`. |
 
 `command_line_view` only needs a writable data pointer, not `c_str()`, so its
 parsed-argument storage is a `std::vector<char16_t>`. Buffers that must remain

@@ -8,12 +8,13 @@
 #include <string_view>
 
 #include "utility/abi_string.hpp"
+#include "win32/string.hpp"
 
 namespace shell
 {
 struct get_shell_result
 {
-    std::u16string_view name;
+    win32::u16cstring_view name;
     std::u16string path;
 };
 
@@ -59,7 +60,7 @@ class known_folder_path
 } // namespace details
 
 // Windows 商店应用的别名是一种特殊的重分析点
-inline bool file_exists(std::u16string_view file_path) noexcept
+inline bool file_exists(win32::u16cstring_view file_path) noexcept
 {
     HANDLE hFile = ::CreateFileW(corehost::utility::as_win32_c_str(file_path), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                  FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);

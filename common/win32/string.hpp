@@ -7,4 +7,5 @@
 namespace win32
 {
 using wcstring_view = beman::cstring_view::wcstring_view;
+using u16cstring_view = beman::cstring_view::u16cstring_view;
 } // namespace win32

@@ -61,7 +61,7 @@ namespace
     return u"\\\\?\\" + path;
 }
 } // namespace
-window_client_process::window_client_process(win32::handle_view server, std::u16string_view title,
+window_client_process::window_client_process(win32::handle_view server, win32::u16cstring_view title,
                                              std::u16string_view command_line, const corehost_config &config)
 {
     
@@ -92,7 +92,7 @@ window_client_process::window_client_process(win32::handle_view server, std::u16
     startup.StartupInfo.hStdError = error.get();
     if (!title.empty())
     {
-        startup.StartupInfo.lpTitle = const_cast<wchar_t *>(reinterpret_cast<const wchar_t *>(title.data()));
+        startup.StartupInfo.lpTitle = const_cast<wchar_t *>(reinterpret_cast<const wchar_t *>(title.c_str()));
     }
 
     SIZE_T attribute_size = 0;

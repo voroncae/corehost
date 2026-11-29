@@ -3,6 +3,7 @@
 #include "config.hpp"
 #include "utility/abi_string.hpp"
 #include "win32/registry_key.hpp"
+#include "win32/string.hpp"
 
 #include <Windows.h>
 
@@ -29,7 +30,7 @@ class reader final
     {
     }
 
-    [[nodiscard]] bool dword(std::u16string_view name, std::uint32_t &value) const noexcept
+    [[nodiscard]] bool dword(win32::u16cstring_view name, std::uint32_t &value) const noexcept
     {
         DWORD type = 0;
         DWORD size = sizeof(DWORD);
@@ -43,7 +44,7 @@ class reader final
         return true;
     }
 
-    [[nodiscard]] bool text(std::u16string_view name, std::u16string &value) const noexcept
+    [[nodiscard]] bool text(win32::u16cstring_view name, std::u16string &value) const noexcept
     {
         DWORD type = 0;
         DWORD size = 0;
@@ -68,7 +69,7 @@ class reader final
         return true;
     }
 
-    [[nodiscard]] bool boolean(std::u16string_view name, bool &value) const noexcept
+    [[nodiscard]] bool boolean(win32::u16cstring_view name, bool &value) const noexcept
     {
         std::uint32_t raw = 0;
         if (!dword(name, raw))
@@ -79,7 +80,7 @@ class reader final
         return true;
     }
 
-    [[nodiscard]] bool float32(std::u16string_view name, float &value) const noexcept
+    [[nodiscard]] bool float32(win32::u16cstring_view name, float &value) const noexcept
     {
         std::uint32_t raw = 0;
         if (!dword(name, raw))
@@ -91,7 +92,7 @@ class reader final
     }
 
     template <typename E, std::size_t N>
-    [[nodiscard]] bool enumeration(std::u16string_view name,
+    [[nodiscard]] bool enumeration(win32::u16cstring_view name,
                                    const std::array<std::pair<std::u16string_view, E>, N> &values,
                                    E &value) const noexcept
     {
@@ -123,14 +124,14 @@ class reader final
     }
 
   private:
-    [[nodiscard]] const wchar_t *wide_name(std::u16string_view name) const noexcept
+    [[nodiscard]] const wchar_t *wide_name(win32::u16cstring_view name) const noexcept
     {
         return utility::as_win32_c_str(name);
     }
 
     HKEY key_{};
 };
-inline bool read_signed(const reader &source, std::u16string_view name, std::int32_t &target) noexcept
+inline bool read_signed(const reader &source, win32::u16cstring_view name, std::int32_t &target) noexcept
 {
     std::uint32_t bits = 0;
     if (!source.dword(name, bits))
@@ -141,7 +142,7 @@ inline bool read_signed(const reader &source, std::u16string_view name, std::int
     return true;
 }
 
-inline void copy_color(const reader &source, std::u16string_view name, console_color &target) noexcept
+inline void copy_color(const reader &source, win32::u16cstring_view name, console_color &target) noexcept
 {
     std::uint32_t raw = 0;
     if (!source.dword(name, raw))
@@ -152,7 +153,7 @@ inline void copy_color(const reader &source, std::u16string_view name, console_c
                            static_cast<std::uint8_t>(raw & 0xFF)};
 }
 
-inline void read_axes(const reader &source, std::u16string_view prefix,
+inline void read_axes(const reader &source, win32::u16cstring_view prefix,
                       std::array<uitext::font_axis, 5> &axes) noexcept
 {
     static constexpr std::array<std::u16string_view, 5> names{u"weight", u"width", u"italic", u"slant",
@@ -169,11 +170,11 @@ inline void read_axes(const reader &source, std::u16string_view prefix,
     }
 }
 
-inline void read_scheme(const reader &source, std::u16string_view prefix, color_scheme &scheme) noexcept
+inline void read_scheme(const reader &source, win32::u16cstring_view prefix, color_scheme &scheme) noexcept
 {
     std::u16string key{prefix};
     key.reserve(prefix.size() + 32);
-    const auto make_key = [&](std::u16string_view suffix) -> std::u16string_view {
+    const auto make_key = [&](win32::u16cstring_view suffix) -> win32::u16cstring_view {
         key.resize(prefix.size());
         key.append(suffix);
         return key;

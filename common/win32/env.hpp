@@ -9,11 +9,12 @@
 
 #include "utility/abi_string.hpp"
 #include "win32/error.hpp"
+#include "win32/string.hpp"
 
 namespace win32
 {
 
-[[nodiscard]] inline std::u16string read_environment(std::u16string_view name)
+[[nodiscard]] inline std::u16string read_environment(win32::u16cstring_view name)
 {
     const DWORD required = ::GetEnvironmentVariableW(utility::as_win32_c_str(name), nullptr, 0);
     if (required == 0)

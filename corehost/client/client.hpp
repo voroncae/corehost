@@ -20,10 +20,10 @@
 namespace corehost::client
 {
 
-inline void client_entry(std::u16string_view title, std::u16string client_command_line)
+inline void client_entry(win32::u16cstring_view title, std::u16string client_command_line)
 {
     STARTUPINFOW si{sizeof(si)};
-    si.lpTitle = title.empty() ? nullptr : const_cast<LPWSTR>(reinterpret_cast<const wchar_t *>(title.data()));
+    si.lpTitle = title.empty() ? nullptr : const_cast<LPWSTR>(reinterpret_cast<const wchar_t *>(title.c_str()));
     // 返回后 pi 析构 → CloseHandle(hThread) + CloseHandle(hProcess) → 进程退出
     win32::process_information pi{};
     // lpApplicationName=NULL, lpCommandLine=full command line

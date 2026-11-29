@@ -2,6 +2,7 @@
 
 #include "text_options.hpp"
 #include "utility/abi_string.hpp"
+#include "win32/string.hpp"
 
 #include <dwrite.h>
 #include <dwrite_1.h>
@@ -63,7 +64,7 @@ static_assert(sizeof(color_glyph_bitmap) <= 32);
 // for the entire lifetime of text_engine.
 struct font_fallback_entry final
 {
-    std::u16string_view family;
+    win32::u16cstring_view family;
     DWRITE_UNICODE_RANGE range{0, 0x10FFFF};
 };
 
@@ -138,7 +139,7 @@ class text_engine final
         {
             assert(!entry.family.empty());
             assert(entry.range.first <= entry.range.last);
-            const WCHAR *name = utility::as_win32_c_str(entry.family);
+            const WCHAR *name = reinterpret_cast<const wchar_t *>(entry.family.c_str());
             winrt::check_hresult(
                 builder->AddMapping(&entry.range, 1, &name, 1, collection_.get()));
         }
@@ -355,7 +356,7 @@ class text_engine final
         const auto dwrite_axes = std::bit_cast<std::array<DWRITE_FONT_AXIS_VALUE, 5>>(axes);
         winrt::com_ptr<IDWriteTextFormat3> format;
         winrt::check_hresult(factory6_->CreateTextFormat(
-            utility::as_win32_c_str(family.family), collection_.get(), dwrite_axes.data(),
+            reinterpret_cast<const wchar_t *>(family.family.c_str()), collection_.get(), dwrite_axes.data(),
             static_cast<UINT32>(dwrite_axes.size()), size_, L"", format.put()));
         winrt::check_hresult(format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP));
         auto format1 = format.as<IDWriteTextFormat1>();
@@ -387,7 +388,7 @@ class text_engine final
         {
             UINT32 family_index = 0;
             BOOL exists = FALSE;
-            winrt::check_hresult(collection_->FindFamilyName(utility::as_win32_c_str(family.family), &family_index, &exists));
+            winrt::check_hresult(collection_->FindFamilyName(reinterpret_cast<const wchar_t *>(family.family.c_str()), &family_index, &exists));
             if (exists == FALSE)
             {
                 continue;
