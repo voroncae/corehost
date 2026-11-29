@@ -691,7 +691,15 @@ class renderer_view_worker final
     void run()
     {
         LOG2("render thread start");
-        presenter_.initialize(window_, text_, config_.font, palette());
+        if (presenter_.initialize(window_, text_, config_.font, palette()) !=
+            d3d12ui::device_result::success)
+        {
+            LOG2("renderer initialization failed; closing window");
+            thread_host_.request_stop();
+            thread_host_.stop_event().set();
+            (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
+            return;
+        }
         LOG2("render initialized");
         LOG2("render first frame");
         bool cursor_dirty = true;
@@ -759,11 +767,18 @@ class renderer_view_worker final
                     (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
                     break;
                 }
-                LOG2("device lost detected hr=%08x; closing window", static_cast<unsigned>(present_result));
-                thread_host_.request_stop();
-                thread_host_.stop_event().set();
-                (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
-                break;
+                LOG2("device lost detected hr=%08x", static_cast<unsigned>(present_result));
+                if (!presenter_.recover_device(window_, text_, glyphs_, config_.font, palette(),
+                                               thread_host_.stop_event()))
+                {
+                    LOG2("device lost recovery exhausted; closing window");
+                    thread_host_.request_stop();
+                    thread_host_.stop_event().set();
+                    (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
+                    break;
+                }
+                cursor_dirty = true;
+                first_frame = true;
             }
         }
 

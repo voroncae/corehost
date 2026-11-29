@@ -11,6 +11,7 @@
 #include "color_ps.hpp"
 #include "text_ps.hpp"
 #include "text_vs.hpp"
+#include "d3d12_result.hpp"
 
 #include <array>
 #include <cassert>
@@ -19,6 +20,9 @@
 #include <flat_map>
 #include <span>
 #include <vector>
+
+#define COREHOST_D3D_CHECK_VOID(expr) do { pending_result_ = check_result((expr)); if (pending_result_ != device_result::success) return; } while (false)
+#define COREHOST_D3D_CHECK_RESULT(expr) do { const auto _d3d_result = check_result((expr)); if (_d3d_result != device_result::success) return _d3d_result; } while (false)
 
 namespace corehost::d3d12ui
 {
@@ -66,10 +70,11 @@ class d3d12_window_renderer final
     d3d12_window_renderer(const d3d12_window_renderer &) = delete;
     d3d12_window_renderer &operator=(const d3d12_window_renderer &) = delete;
 
-    void initialize(HWND window)
+    device_result initialize(HWND window)
     {
         assert(window != nullptr);
         assert(!initialized_);
+        pending_result_ = device_result::success;
 
         window_ = window;
         fence_event_ = win32::event{win32::create_tag, false, false};
@@ -83,14 +88,20 @@ class d3d12_window_renderer final
         height_ = static_cast<UINT>(client.bottom - client.top);
 
         create_device();
+        if (pending_result_ != device_result::success) return pending_result_;
         create_text_pipeline();
+        if (pending_result_ != device_result::success) return pending_result_;
         create_swapchain();
+        if (pending_result_ != device_result::success) return pending_result_;
         create_rtvs();
+        if (pending_result_ != device_result::success) return pending_result_;
         initialized_ = true;
+        return device_result::success;
     }
 
     void reset() noexcept
     {
+        pending_result_ = device_result::success;
         initialized_ = false;
         backbuffers_[0] = {};
         backbuffers_[1] = {};
@@ -115,8 +126,14 @@ class d3d12_window_renderer final
         texture_width_ = 0;
         texture_height_ = 0;
         composition_visual_ = {};
+        composition_root_visual_ = {};
         composition_target_ = {};
         composition_device_ = {};
+        overlay_visual_ = {};
+        overlay_swapchain_ = {};
+        overlay_rtv_heap_ = {};
+        overlay_backbuffers_[0] = {};
+        overlay_backbuffers_[1] = {};
         swapchain_ = {};
         queue_ = {};
         device_ = {};
@@ -156,9 +173,9 @@ class d3d12_window_renderer final
         desc.Format = DXGI_FORMAT_R8_UNORM;
         desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-        winrt::check_hresult(device_->CreateCommittedResource(
+        COREHOST_D3D_CHECK_VOID((device_->CreateCommittedResource(
             &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-            IID_PPV_ARGS(text_texture_.put())));
+            IID_PPV_ARGS(text_texture_.put()))));
 
         const auto row_pitch = (width + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
                                ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
@@ -176,12 +193,12 @@ class d3d12_window_renderer final
         upload_desc.SampleDesc.Count = 1;
         upload_desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         winrt::com_ptr<ID3D12Resource> upload;
-        winrt::check_hresult(device_->CreateCommittedResource(
+        COREHOST_D3D_CHECK_VOID((device_->CreateCommittedResource(
             &upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(upload.put())));
+            IID_PPV_ARGS(upload.put()))));
 
         void *mapped = nullptr;
-        winrt::check_hresult(upload->Map(0, nullptr, &mapped));
+        COREHOST_D3D_CHECK_VOID((upload->Map(0, nullptr, &mapped)));
         for (UINT row = 0; row < height; ++row)
         {
             std::memcpy(static_cast<std::uint8_t *>(mapped) + static_cast<std::size_t>(row) * row_pitch,
@@ -189,8 +206,8 @@ class d3d12_window_renderer final
         }
         upload->Unmap(0, nullptr);
 
-        winrt::check_hresult(allocator_->Reset());
-        winrt::check_hresult(command_list_->Reset(allocator_.get(), nullptr));
+        COREHOST_D3D_CHECK_VOID((allocator_->Reset()));
+        COREHOST_D3D_CHECK_VOID((command_list_->Reset(allocator_.get(), nullptr)));
 
         D3D12_TEXTURE_COPY_LOCATION destination{};
         destination.pResource = text_texture_.get();
@@ -213,7 +230,7 @@ class d3d12_window_renderer final
         barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
         barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         command_list_->ResourceBarrier(1, &barrier);
-        winrt::check_hresult(command_list_->Close());
+        COREHOST_D3D_CHECK_VOID((command_list_->Close()));
         ID3D12CommandList *lists[] = {command_list_.get()};
         queue_->ExecuteCommandLists(1, lists);
         wait_for_gpu();
@@ -250,9 +267,9 @@ class d3d12_window_renderer final
         desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-        winrt::check_hresult(device_->CreateCommittedResource(
+        COREHOST_D3D_CHECK_VOID((device_->CreateCommittedResource(
             &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-            IID_PPV_ARGS(color_text_texture_.put())));
+            IID_PPV_ARGS(color_text_texture_.put()))));
 
         const auto row_bytes = static_cast<UINT>(width) * 4;
         const auto row_pitch = (row_bytes + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
@@ -271,12 +288,12 @@ class d3d12_window_renderer final
         upload_desc.SampleDesc.Count = 1;
         upload_desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         winrt::com_ptr<ID3D12Resource> upload;
-        winrt::check_hresult(device_->CreateCommittedResource(
+        COREHOST_D3D_CHECK_VOID((device_->CreateCommittedResource(
             &upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(upload.put())));
+            IID_PPV_ARGS(upload.put()))));
 
         void *mapped = nullptr;
-        winrt::check_hresult(upload->Map(0, nullptr, &mapped));
+        COREHOST_D3D_CHECK_VOID((upload->Map(0, nullptr, &mapped)));
         for (UINT row = 0; row < height; ++row)
         {
             std::memcpy(static_cast<std::uint8_t *>(mapped) + static_cast<std::size_t>(row) * row_pitch,
@@ -284,8 +301,8 @@ class d3d12_window_renderer final
         }
         upload->Unmap(0, nullptr);
 
-        winrt::check_hresult(allocator_->Reset());
-        winrt::check_hresult(command_list_->Reset(allocator_.get(), nullptr));
+        COREHOST_D3D_CHECK_VOID((allocator_->Reset()));
+        COREHOST_D3D_CHECK_VOID((command_list_->Reset(allocator_.get(), nullptr)));
 
         D3D12_TEXTURE_COPY_LOCATION destination{};
         destination.pResource = color_text_texture_.get();
@@ -308,7 +325,7 @@ class d3d12_window_renderer final
         barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
         barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         command_list_->ResourceBarrier(1, &barrier);
-        winrt::check_hresult(command_list_->Close());
+        COREHOST_D3D_CHECK_VOID((command_list_->Close()));
         ID3D12CommandList *lists[] = {command_list_.get()};
         queue_->ExecuteCommandLists(1, lists);
         wait_for_gpu();
@@ -352,12 +369,12 @@ class d3d12_window_renderer final
         image_quads_.assign(quads.begin(), quads.end());
     }
 
-    bool set_image_texture(std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height)
+    device_result set_image_texture(std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height)
     {
         if (!initialized_ || width == 0 || height == 0 ||
             rgba.size() < static_cast<std::size_t>(width) * height * 4)
         {
-            return false;
+            return device_result::failed;
         }
 
         wait_for_gpu();
@@ -367,7 +384,7 @@ class d3d12_window_renderer final
             heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
             heap_desc.NumDescriptors = image_srv_capacity;
             heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-            winrt::check_hresult(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(image_srv_heap_.put())));
+            COREHOST_D3D_CHECK_RESULT((device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(image_srv_heap_.put()))));
             image_srv_size_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         }
 
@@ -392,7 +409,7 @@ class d3d12_window_renderer final
             else
             {
                 LOG2("image texture atlas full");
-                return false;
+                return device_result::failed;
             }
         }
 
@@ -407,9 +424,9 @@ class d3d12_window_renderer final
         resource_desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         resource_desc.SampleDesc.Count = 1;
         winrt::com_ptr<ID3D12Resource> texture;
-        winrt::check_hresult(device_->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &resource_desc,
+        COREHOST_D3D_CHECK_RESULT((device_->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &resource_desc,
                                                               D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                                              IID_PPV_ARGS(texture.put())));
+                                                              IID_PPV_ARGS(texture.put()))));
 
         const auto row_pitch = static_cast<UINT>(width) * 4;
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
@@ -429,12 +446,12 @@ class d3d12_window_renderer final
         D3D12_HEAP_PROPERTIES upload_heap{};
         upload_heap.Type = D3D12_HEAP_TYPE_UPLOAD;
         winrt::com_ptr<ID3D12Resource> upload;
-        winrt::check_hresult(device_->CreateCommittedResource(&upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc,
+        COREHOST_D3D_CHECK_RESULT((device_->CreateCommittedResource(&upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc,
                                                               D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                              IID_PPV_ARGS(upload.put())));
+                                                              IID_PPV_ARGS(upload.put()))));
 
         void *mapped{};
-        winrt::check_hresult(upload->Map(0, nullptr, &mapped));
+        COREHOST_D3D_CHECK_RESULT((upload->Map(0, nullptr, &mapped)));
         const auto *source = rgba.data();
         auto *destination = static_cast<std::uint8_t *>(mapped);
         for (UINT row = 0; row < height; ++row)
@@ -444,8 +461,8 @@ class d3d12_window_renderer final
         }
         upload->Unmap(0, nullptr);
 
-        winrt::check_hresult(allocator_->Reset());
-        winrt::check_hresult(command_list_->Reset(allocator_.get(), nullptr));
+        COREHOST_D3D_CHECK_RESULT((allocator_->Reset()));
+        COREHOST_D3D_CHECK_RESULT((command_list_->Reset(allocator_.get(), nullptr)));
         D3D12_TEXTURE_COPY_LOCATION destination_location{};
         destination_location.pResource = texture.get();
         destination_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
@@ -462,7 +479,7 @@ class d3d12_window_renderer final
         barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
         barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         command_list_->ResourceBarrier(1, &barrier);
-        winrt::check_hresult(command_list_->Close());
+        COREHOST_D3D_CHECK_RESULT((command_list_->Close()));
         ID3D12CommandList *lists[] = {command_list_.get()};
         queue_->ExecuteCommandLists(1, lists);
         wait_for_gpu();
@@ -478,7 +495,7 @@ class d3d12_window_renderer final
 
         image_textures_.insert_or_assign(texture_id,
                                          image_texture{std::move(texture), width, height, descriptor_index});
-        return true;
+        return device_result::success;
     }
 
     void remove_image_texture(std::uint32_t texture_id)
@@ -513,8 +530,8 @@ class d3d12_window_renderer final
         backbuffers_[1] = {};
         overlay_backbuffers_[0] = {};
         overlay_backbuffers_[1] = {};
-        winrt::check_hresult(swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0));
-        winrt::check_hresult(overlay_swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0));
+        COREHOST_D3D_CHECK_VOID((swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0)));
+        COREHOST_D3D_CHECK_VOID((overlay_swapchain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0)));
         create_rtvs();
         render();
     }
@@ -821,6 +838,22 @@ class d3d12_window_renderer final
     }
 
   private:
+    device_result pending_result_{device_result::success};
+
+    device_result check_result(HRESULT result)
+    {
+        if (SUCCEEDED(result))
+        {
+            return device_result::success;
+        }
+        const auto classified = classify_result(result);
+        if (classified == device_result::device_lost)
+        {
+            pending_result_ = device_result::device_lost;
+            return device_result::device_lost;
+        }
+        winrt::throw_hresult(result);
+    }
     struct image_texture final
     {
         winrt::com_ptr<ID3D12Resource> texture;
@@ -831,19 +864,19 @@ class d3d12_window_renderer final
 
     void create_device()
     {
-        winrt::check_hresult(::D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(device_.put())));
+        COREHOST_D3D_CHECK_VOID((::D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(device_.put()))));
 
         D3D12_COMMAND_QUEUE_DESC queue_desc{};
         queue_desc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-        winrt::check_hresult(device_->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(queue_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(queue_.put()))));
 
-        winrt::check_hresult(
-            device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator_.put())));
-        winrt::check_hresult(device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator_.get(), nullptr,
-                                                        IID_PPV_ARGS(command_list_.put())));
-        winrt::check_hresult(command_list_->Close());
+        COREHOST_D3D_CHECK_VOID((
+            device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator_.put()))));
+        COREHOST_D3D_CHECK_VOID((device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator_.get(), nullptr,
+                                                        IID_PPV_ARGS(command_list_.put()))));
+        COREHOST_D3D_CHECK_VOID((command_list_->Close()));
 
-        winrt::check_hresult(device_->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(fence_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(fence_.put()))));
     }
 
     void create_text_pipeline()
@@ -894,11 +927,11 @@ class d3d12_window_renderer final
 
         winrt::com_ptr<ID3DBlob> signature;
         winrt::com_ptr<ID3DBlob> error;
-        winrt::check_hresult(::D3D12SerializeRootSignature(&signature_desc, D3D_ROOT_SIGNATURE_VERSION_1,
-                                                           signature.put(), error.put()));
-        winrt::check_hresult(device_->CreateRootSignature(0, signature->GetBufferPointer(),
+        COREHOST_D3D_CHECK_VOID((::D3D12SerializeRootSignature(&signature_desc, D3D_ROOT_SIGNATURE_VERSION_1,
+                                                           signature.put(), error.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateRootSignature(0, signature->GetBufferPointer(),
                                                           signature->GetBufferSize(),
-                                                          IID_PPV_ARGS(root_signature_.put())));
+                                                          IID_PPV_ARGS(root_signature_.put()))));
 
         D3D12_GRAPHICS_PIPELINE_STATE_DESC pipeline_desc{};
         pipeline_desc.pRootSignature = root_signature_.get();
@@ -922,30 +955,30 @@ class d3d12_window_renderer final
         pipeline_desc.NumRenderTargets = 1;
         pipeline_desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
         pipeline_desc.SampleDesc.Count = 1;
-        winrt::check_hresult(device_->CreateGraphicsPipelineState(&pipeline_desc, IID_PPV_ARGS(text_pipeline_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateGraphicsPipelineState(&pipeline_desc, IID_PPV_ARGS(text_pipeline_.put()))));
 
         D3D12_DESCRIPTOR_HEAP_DESC heap_desc{};
         heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         heap_desc.NumDescriptors = 1;
         heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        winrt::check_hresult(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(texture_srv_heap_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(texture_srv_heap_.put()))));
 
         D3D12_GRAPHICS_PIPELINE_STATE_DESC color_pipeline_desc = pipeline_desc;
         color_pipeline_desc.PS = {color_pixel_shader, sizeof(color_pixel_shader)};
-        winrt::check_hresult(
-            device_->CreateGraphicsPipelineState(&color_pipeline_desc, IID_PPV_ARGS(color_pipeline_.put())));
+        COREHOST_D3D_CHECK_VOID((
+            device_->CreateGraphicsPipelineState(&color_pipeline_desc, IID_PPV_ARGS(color_pipeline_.put()))));
 
         D3D12_DESCRIPTOR_HEAP_DESC color_heap_desc{};
         color_heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         color_heap_desc.NumDescriptors = 1;
         color_heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        winrt::check_hresult(device_->CreateDescriptorHeap(&color_heap_desc, IID_PPV_ARGS(color_srv_heap_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateDescriptorHeap(&color_heap_desc, IID_PPV_ARGS(color_srv_heap_.put()))));
     }
 
     void create_swapchain()
     {
         winrt::com_ptr<IDXGIFactory2> factory;
-        winrt::check_hresult(::CreateDXGIFactory2(0, IID_PPV_ARGS(factory.put())));
+        COREHOST_D3D_CHECK_VOID((::CreateDXGIFactory2(0, IID_PPV_ARGS(factory.put()))));
 
         DXGI_SWAP_CHAIN_DESC1 desc{};
         desc.Width = width_;
@@ -959,33 +992,33 @@ class d3d12_window_renderer final
         desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
 
         winrt::com_ptr<IDXGISwapChain1> base;
-        winrt::check_hresult(factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, base.put()));
+        COREHOST_D3D_CHECK_VOID((factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, base.put())));
         swapchain_ = base.as<IDXGISwapChain3>();
 
         winrt::com_ptr<IDXGISwapChain1> overlay_base;
-        winrt::check_hresult(
-            factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, overlay_base.put()));
+        COREHOST_D3D_CHECK_VOID((
+            factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, overlay_base.put())));
         overlay_swapchain_ = overlay_base.as<IDXGISwapChain3>();
 
         D3D12_DESCRIPTOR_HEAP_DESC heap_desc{};
         heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
         heap_desc.NumDescriptors = 2;
-        winrt::check_hresult(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(rtv_heap_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(rtv_heap_.put()))));
         rtv_size_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-        winrt::check_hresult(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(overlay_rtv_heap_.put())));
+        COREHOST_D3D_CHECK_VOID((device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(overlay_rtv_heap_.put()))));
 
-        winrt::check_hresult(
-            ::DCompositionCreateDevice3(nullptr, __uuidof(IDCompositionDevice), composition_device_.put_void()));
-        winrt::check_hresult(composition_device_->CreateTargetForHwnd(window_, TRUE, composition_target_.put()));
-        winrt::check_hresult(composition_device_->CreateVisual(composition_root_visual_.put()));
-        winrt::check_hresult(composition_device_->CreateVisual(composition_visual_.put()));
-        winrt::check_hresult(composition_visual_->SetContent(swapchain_.get()));
-        winrt::check_hresult(composition_root_visual_->AddVisual(composition_visual_.get(), TRUE, nullptr));
-        winrt::check_hresult(composition_device_->CreateVisual(overlay_visual_.put()));
-        winrt::check_hresult(overlay_visual_->SetContent(overlay_swapchain_.get()));
-        winrt::check_hresult(composition_root_visual_->AddVisual(overlay_visual_.get(), TRUE, nullptr));
-        winrt::check_hresult(composition_target_->SetRoot(composition_root_visual_.get()));
-        winrt::check_hresult(composition_device_->Commit());
+        COREHOST_D3D_CHECK_VOID((
+            ::DCompositionCreateDevice3(nullptr, __uuidof(IDCompositionDevice), composition_device_.put_void())));
+        COREHOST_D3D_CHECK_VOID((composition_device_->CreateTargetForHwnd(window_, TRUE, composition_target_.put())));
+        COREHOST_D3D_CHECK_VOID((composition_device_->CreateVisual(composition_root_visual_.put())));
+        COREHOST_D3D_CHECK_VOID((composition_device_->CreateVisual(composition_visual_.put())));
+        COREHOST_D3D_CHECK_VOID((composition_visual_->SetContent(swapchain_.get())));
+        COREHOST_D3D_CHECK_VOID((composition_root_visual_->AddVisual(composition_visual_.get(), TRUE, nullptr)));
+        COREHOST_D3D_CHECK_VOID((composition_device_->CreateVisual(overlay_visual_.put())));
+        COREHOST_D3D_CHECK_VOID((overlay_visual_->SetContent(overlay_swapchain_.get())));
+        COREHOST_D3D_CHECK_VOID((composition_root_visual_->AddVisual(overlay_visual_.get(), TRUE, nullptr)));
+        COREHOST_D3D_CHECK_VOID((composition_target_->SetRoot(composition_root_visual_.get())));
+        COREHOST_D3D_CHECK_VOID((composition_device_->Commit()));
     }
 
     void create_rtvs()
@@ -994,7 +1027,7 @@ class d3d12_window_renderer final
         for (UINT index = 0; index < 2; ++index)
         {
             backbuffers_[index] = {};
-            winrt::check_hresult(swapchain_->GetBuffer(index, IID_PPV_ARGS(backbuffers_[index].put())));
+            COREHOST_D3D_CHECK_VOID((swapchain_->GetBuffer(index, IID_PPV_ARGS(backbuffers_[index].put()))));
             device_->CreateRenderTargetView(backbuffers_[index].get(), nullptr, handle);
             handle.ptr += rtv_size_;
             buffer_initialized_[index] = false;
@@ -1003,8 +1036,8 @@ class d3d12_window_renderer final
         for (UINT index = 0; index < 2; ++index)
         {
             overlay_backbuffers_[index] = {};
-            winrt::check_hresult(
-                overlay_swapchain_->GetBuffer(index, IID_PPV_ARGS(overlay_backbuffers_[index].put())));
+            COREHOST_D3D_CHECK_VOID((
+                overlay_swapchain_->GetBuffer(index, IID_PPV_ARGS(overlay_backbuffers_[index].put()))));
             device_->CreateRenderTargetView(overlay_backbuffers_[index].get(), nullptr, overlay_handle);
             overlay_handle.ptr += rtv_size_;
             overlay_buffer_initialized_[index] = false;

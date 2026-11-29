@@ -40,4 +40,42 @@ inline bool is_device_lost_error(const winrt::hresult_error &error) noexcept
 {
     return is_device_lost_result(static_cast<HRESULT>(error.code()));
 }
+
+inline bool recover_renderer(d3d12ui::d3d12_window_renderer &renderer, HWND window, uitext::text_engine &text,
+                             renderer_glyph_cache &glyphs, const font_config &font, const console_palette &palette,
+                             bool transparent, bool &force_full, win32::event &stop_event)
+{
+    static constexpr std::array<DWORD, 4> retry_delays{0, 500, 2000, 8000};
+    for (const auto delay : retry_delays)
+    {
+        if (delay != 0)
+        {
+            const auto wait = win32::wait_one(stop_event, delay);
+            if (wait.signaled() || wait.abandoned())
+            {
+                return false;
+            }
+        }
+
+        LOG2("device lost recovery attempt delay=%u", static_cast<unsigned>(delay));
+        renderer.reset();
+        const auto init_result = renderer.initialize(window);
+        if (init_result != d3d12ui::device_result::success)
+        {
+            LOG2("device lost recovery failed delay=%u result=%u", static_cast<unsigned>(delay),
+                 static_cast<unsigned>(init_result));
+            continue;
+        }
+        apply_text_correction(renderer, text, font);
+        const auto &clear = palette.default_background;
+        renderer.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
+                                 static_cast<float>(clear.b) / 255.0f, transparent ? 0.0f : 1.0f);
+        glyphs.reset();
+        glyphs.mark_dirty();
+        force_full = true;
+        LOG2("device lost recovery succeeded delay=%u", static_cast<unsigned>(delay));
+        return true;
+    }
+    return false;
+}
 } // namespace corehost::window::renderer_device_recovery

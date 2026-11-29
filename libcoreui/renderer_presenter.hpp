@@ -29,13 +29,18 @@ class renderer_presenter final
     renderer_presenter(const renderer_presenter &) = delete;
     renderer_presenter &operator=(const renderer_presenter &) = delete;
 
-    void initialize(HWND window, uitext::text_engine &text, const font_config &font,
-                    const console_palette &palette)
+    d3d12ui::device_result initialize(HWND window, uitext::text_engine &text, const font_config &font,
+                                      const console_palette &palette)
     {
-        renderer_.initialize(window);
+        const auto result = renderer_.initialize(window);
+        if (result != d3d12ui::device_result::success)
+        {
+            return result;
+        }
         renderer_device_recovery::apply_text_correction(renderer_, text, font);
         apply_clear_color(palette);
-        renderer_.render();
+        (void)renderer_.render();
+        return d3d12ui::device_result::success;
     }
 
     void set_transparent(bool transparent) noexcept
@@ -64,7 +69,7 @@ class renderer_presenter final
     [[nodiscard]] bool upload_image(std::uint32_t image_id, std::span<const std::uint8_t> rgba, std::uint32_t width,
                                     std::uint32_t height)
     {
-        return renderer_.set_image_texture(image_id, rgba, width, height);
+        return renderer_.set_image_texture(image_id, rgba, width, height) == d3d12ui::device_result::success;
     }
 
     HRESULT present_base(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, const std::optional<RECT> &dirty)
@@ -81,6 +86,14 @@ class renderer_presenter final
     {
         renderer_.set_overlay_text_quads(quads.text_quads());
         return renderer_.render_overlay();
+    }
+
+    [[nodiscard]] bool recover_device(HWND window, uitext::text_engine &text, renderer_glyph_cache &glyphs,
+                                      const font_config &font, const console_palette &palette,
+                                      win32::event &stop_event)
+    {
+        return renderer_device_recovery::recover_renderer(renderer_, window, text, glyphs, font, palette, transparent_,
+                                                          full_redraw_, stop_event);
     }
 
     [[nodiscard]] bool take_full_redraw() noexcept
