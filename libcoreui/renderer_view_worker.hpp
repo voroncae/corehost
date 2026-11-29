@@ -15,6 +15,7 @@
 #include "renderer_config.hpp"
 #include "renderer_glyph_cache.hpp"
 #include "renderer_thread_host.hpp"
+#include "renderer_overlay_quads.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -593,68 +594,9 @@ class renderer_view_worker final
         }
 
         if (draw_cursor_)
-        {
-            const auto cell_left = static_cast<float>(cursor_.x) * cell_width;
-            const auto cell_top = static_cast<float>(cursor_.y) * cell_height;
-            auto cursor_left = cell_left;
-            auto cursor_top = cell_top;
-            auto cursor_width = cell_width;
-            auto cursor_height = cell_height;
-            auto cursor_style = cursor_.style;
-            switch (config_.cursor.style)
-            {
-            case cursor_style::beam:
-                cursor_style = screen::cursor_style::bar;
-                break;
-            case cursor_style::block:
-                cursor_style = screen::cursor_style::block;
-                break;
-            case cursor_style::underline:
-            case cursor_style::double_underline:
-                cursor_style = screen::cursor_style::underline;
-                break;
-            case cursor_style::hollow_block:
-            case cursor_style::vintage:
-            case cursor_style::automatic:
-                break;
-            }
-            switch (cursor_style)
-            {
-            case screen::cursor_style::underline:
-                cursor_height = std::max(1.0f, cell_height * static_cast<float>(cursor_.size) / 100.0f);
-                cursor_top = cell_top + cell_height - cursor_height;
-                break;
-            case screen::cursor_style::bar:
-                cursor_width =
-                    std::max(1.0f, std::floor(cell_width * static_cast<float>(cursor_.size) / 200.0f));
-                break;
-            case screen::cursor_style::block:
-            default:
-                break;
-            }
-
-            const auto sample = 0.5f / static_cast<float>(glyphs_.atlas.size());
-            console_color cursor_color = scheme_.cursor;
-            if (cursor_.x < columns && cursor_.y < rows)
-            {
-                cursor_color = foreground_color(row_cache_.styles.at(row_cache_.cell_state[cursor_.y * columns + cursor_.x].style()),
-                                                palette());
-            }
-
-            d3d12ui::text_quad cursor_quad{
-                .x = cursor_left,
-                .y = cursor_top,
-                .width = cursor_width,
-                .height = cursor_height,
-                .u0 = sample,
-                .v0 = sample,
-                .u1 = sample,
-                .v1 = sample,
-            };
-            set_tint(cursor_quad, cursor_color);
-            quads_.cursor_index = quads_.text.size();
-            quads_.text.push_back(cursor_quad);
-        }
+            overlay::append_cursor_quad(quads_, cursor_, config_.cursor, row_cache_.cell_state, row_cache_.styles,
+                                        columns, rows, cell_width, cell_height, scheme_, palette(),
+                                        static_cast<float>(glyphs_.atlas.size()));
 
         if (history_size_ != 0 && !view_.alternate_active())
         {
