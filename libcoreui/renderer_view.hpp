@@ -319,7 +319,7 @@ class renderer_view final
     }
 
     view.cursor = source.state().cursor();
-    view.state().set_cursor(view.cursor.x, view.cursor.y);
+    view.state().cursor() = view.cursor;
     view.state().title = source.state().title;
     view.state().title_changed = source.state().title_changed;
     view.title = source.state().title;
@@ -409,7 +409,7 @@ class renderer_view final
     }
 
     view.cursor = source.state().cursor();
-    view.state().set_cursor(view.cursor.x, view.cursor.y);
+    view.state().cursor() = view.cursor;
     view.state().title = source.state().title;
     view.state().title_changed = source.state().title_changed;
     view.title = source.state().title;
