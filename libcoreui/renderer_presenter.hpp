@@ -80,13 +80,13 @@ class renderer_presenter final
             renderer_.set_present_dirty_rect(*dirty);
         }
         renderer_atlas_submit::submit(renderer_, glyphs, quads);
-        return d3d12ui::checked_result(renderer_.render());
+        return renderer_.render();
     }
 
     d3d12ui::device_result present_overlay(const renderer_quad_cache &quads)
     {
         renderer_.set_overlay_text_quads(quads.text_quads());
-        return d3d12ui::checked_result(renderer_.render_overlay());
+        return renderer_.render_overlay();
     }
 
     [[nodiscard]] bool recover_device(HWND window, uitext::text_engine &text, renderer_glyph_cache &glyphs,
