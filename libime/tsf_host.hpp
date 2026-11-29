@@ -4,10 +4,12 @@
 // to the caller; this class only owns TSF objects and its edit-session buffers.
 
 #include <Windows.h>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <msctf.h>
 #include <winrt/base.h>
+#include "utility/abi_string.hpp"
 #include "utility/log.hpp"
 
 #include <string>
@@ -18,7 +20,7 @@ namespace corehost::window
     class tsf_host final : public ITfContextOwner, public ITfContextOwnerCompositionSink, public ITfTextEditSink
     {
       public:
-        using text_callback = void (*)(void *context, std::wstring_view text) noexcept;
+        using text_callback = void (*)(void *context, std::u16string_view text) noexcept;
         using caret_callback = RECT (*)(void *context) noexcept;
 
         struct callbacks final
@@ -345,19 +347,19 @@ namespace corehost::window
             winrt::check_hresult(session_result);
         }
 
-        static void append_range_text(TfEditCookie cookie, ITfRange *range, std::wstring &target)
+        static void append_range_text(TfEditCookie cookie, ITfRange *range, std::u16string &target)
         {
-            wchar_t buffer[256]{};
+            std::array<char16_t, 256> buffer{};
             for (;;)
             {
                 ULONG length = 0;
-                winrt::check_hresult(range->GetText(cookie, TF_TF_MOVESTART, buffer,
+                winrt::check_hresult(range->GetText(cookie, TF_TF_MOVESTART, reinterpret_cast<wchar_t *>(buffer.data()),
                                                     static_cast<ULONG>(std::size(buffer)), &length));
                 if (length == 0)
                 {
                     break;
                 }
-                target.append(buffer, length);
+                target.append(buffer.data(), length);
                 if (length < std::size(buffer))
                 {
                     break;
@@ -451,11 +453,11 @@ namespace corehost::window
 
                 if (!finalized_buffer_.empty())
                 {
-                    std::wstring_view pending = finalized_buffer_;
+                    std::u16string_view pending = finalized_buffer_;
                     if (finalized_buffer_.size() > committed_text_.size() &&
                         finalized_buffer_.compare(0, committed_text_.size(), committed_text_) == 0)
                     {
-                        pending = std::wstring_view{finalized_buffer_}.substr(committed_text_.size());
+                        pending = std::u16string_view{finalized_buffer_}.substr(committed_text_.size());
                     }
                     assert(callbacks_.commit);
                     if (!pending.empty())
@@ -510,9 +512,9 @@ namespace corehost::window
         read_session edit_session_;
         winrt::com_ptr<ITfContextOwnerCompositionServices> composition_services_;
         winrt::com_ptr<ITfSource> context_source_;
-        std::wstring committed_text_;
-        std::wstring finalized_buffer_;
-        std::wstring composing_buffer_;
+        std::u16string committed_text_;
+        std::u16string finalized_buffer_;
+        std::u16string composing_buffer_;
         ULONG references_{1};
         bool composition_active_{};
     };

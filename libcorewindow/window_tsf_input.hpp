@@ -60,12 +60,12 @@ class window_tsf_input final
     }
 
   private:
-    static void on_commit(void *context, std::wstring_view text) noexcept
+    static void on_commit(void *context, std::u16string_view text) noexcept
     {
         static_cast<window_tsf_input *>(context)->push(event::kind::commit, text);
     }
 
-    static void on_composition(void *context, std::wstring_view text) noexcept
+    static void on_composition(void *context, std::u16string_view text) noexcept
     {
         static_cast<window_tsf_input *>(context)->push(event::kind::composition, text);
     }
@@ -77,11 +77,11 @@ class window_tsf_input final
         return self->caret_;
     }
 
-    void push(event::kind kind, std::wstring_view text)
+    void push(event::kind kind, std::u16string_view text)
     {
         event value;
         value.type = kind;
-        value.text.assign(reinterpret_cast<const char16_t *>(text.data()), text.size());
+        value.text.assign(text);
         (void)mailbox_.try_push(std::move(value));
     }
 
