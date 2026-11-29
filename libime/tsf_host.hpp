@@ -95,10 +95,7 @@ namespace corehost::window
         {
             return window_ != nullptr;
         }
-        ~tsf_host() noexcept
-        {
-            shutdown();
-        }
+        ~tsf_host() noexcept = default;
 
         void shutdown() noexcept
         {
@@ -126,16 +123,8 @@ namespace corehost::window
             (void)document_mgr_->Pop(TF_POPF_ALL);
             (void)thread_mgr_->Deactivate();
 
-            window_ = nullptr;
-            thread_ex_ = nullptr;
-            composition_services_ = nullptr;
-            context_source_ = nullptr;
-            context_ = nullptr;
-            document_mgr_ = nullptr;
-            thread_mgr_ = nullptr;
-            owner_cookie_ = TF_INVALID_COOKIE;
-            edit_sink_cookie_ = TF_INVALID_COOKIE;
         }
+
         tsf_host(const tsf_host &) = delete;
         tsf_host &operator=(const tsf_host &) = delete;
 

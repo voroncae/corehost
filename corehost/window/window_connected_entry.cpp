@@ -17,11 +17,11 @@ void window_connected_entry(win32::handle_view server, coreio::io_msg &initial_c
     win32::event server_event{win32::create_tag, true, false};
     win32::event transport_stop{win32::create_tag, true, false};
     coreio::win32_transport transport{server, server_event.view(), transport_stop.view()};
+    win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
     real_window_app<coreio::win32_transport> app{transport, server, &initial_connect,
                                                  static_cast<short>(width > 0 ? width : effective.console.initial_cols),
                                                  static_cast<short>(height > 0 ? height : effective.console.initial_rows),
                                                  effective, transport_stop.view()};
-    win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
     LOG2("window connected entry start");
     app.start();
     app.wait();
