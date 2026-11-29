@@ -2029,18 +2029,8 @@ class console_api final
         {
             state_.original_title = title;
         }
-        LOG2("set_title len=%zu", title.size());
         state_.title = title;
         state_.title_changed = true;
-
-#ifdef COREPTY_TESTING
-        if (window_handle_ != 0)
-#endif
-        {
-            assert(window_handle_ != 0);
-            static_assert(sizeof(wchar_t) == sizeof(char16_t));
-            ::SetWindowTextW(reinterpret_cast<HWND>(window_handle_), reinterpret_cast<LPCWSTR>(title.c_str()));
-        }
         coreio::prepare_completion(message);
         return true;
     }
