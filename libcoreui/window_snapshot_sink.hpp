@@ -4,6 +4,7 @@
 #include "source_mailbox.hpp"
 
 #include "screen_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +18,7 @@ namespace corehost::window
 struct snapshot_cell
 {
     screen::cell value;
-    std::u16string cluster;
+    utility::raw_u16buffer cluster;
 };
 
 struct snapshot_row
@@ -35,7 +36,7 @@ struct window_snapshot
     std::uint64_t sequence{};
     screen::cursor_state cursor;
     screen::selection_range selection;
-    std::u16string title;
+    utility::raw_u16buffer title;
     bool full{};
     std::vector<snapshot_row> rows;
 };
@@ -67,7 +68,7 @@ class window_snapshot_sink final
         {
             snapshot.cursor = output.state->cursor();
             snapshot.selection = output.state->selection();
-            snapshot.title = output.state->title;
+            snapshot.title.assign(output.state->title.begin(), output.state->title.end());
         }
         snapshot.full = output.alternate_changed || output.viewport_changed || output.scroll_lines != 0;
 
