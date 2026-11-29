@@ -14,6 +14,8 @@
 #include "d3d12_result.hpp"
 #include "d3d12_composition_layers.hpp"
 #include "d3d12_pipeline_cache.hpp"
+#include "d3d12_quad_types.hpp"
+#include "d3d12_text_quad_batch.hpp"
 
 #include <array>
 #include <cassert>
@@ -26,28 +28,6 @@
 
 namespace corehost::d3d12ui
 {
-
-struct text_quad final
-{
-    float x{};
-    float y{};
-    float width{};
-    float height{};
-    float u0{};
-    float v0{};
-    float u1{};
-    float v1{};
-    float r{1.0f};
-    float g{1.0f};
-    float b{1.0f};
-    float a{1.0f};
-};
-
-struct image_quad final
-{
-    std::uint32_t texture_id{};
-    text_quad quad;
-};
 
 // Header-only owner of the top-level window's D3D12 device and composition
 // swapchain. The renderer is stored directly in the window host; it is never
@@ -101,8 +81,7 @@ class d3d12_window_renderer final
         fence_ = {};
         text_texture_ = {};
         color_text_texture_ = {};
-        text_quads_.clear();
-        color_text_quads_.clear();
+        text_batch_.reset();
         image_quads_.clear();
         image_textures_.clear();
         free_image_descriptors_.clear();
@@ -320,12 +299,12 @@ class d3d12_window_renderer final
 
     void set_text_quads(std::span<const text_quad> quads)
     {
-        text_quads_.assign(quads.begin(), quads.end());
+        text_batch_.set_text(quads);
     }
 
     void set_color_text_quads(std::span<const text_quad> quads)
     {
-        color_text_quads_.assign(quads.begin(), quads.end());
+        text_batch_.set_color(quads);
     }
 
     void set_image_quads(std::span<const image_quad> quads)
@@ -497,7 +476,7 @@ class d3d12_window_renderer final
 
     void set_overlay_text_quads(std::span<const text_quad> quads)
     {
-        overlay_text_quads_.assign(quads.begin(), quads.end());
+        text_batch_.set_overlay(quads);
     }
 
     device_result render_overlay()
@@ -518,7 +497,7 @@ class d3d12_window_renderer final
         const float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         command_list_->ClearRenderTargetView(rtv, transparent, 0, nullptr);
 
-        if (!overlay_text_quads_.empty() && text_texture_ && texture_width_ != 0 && texture_height_ != 0)
+        if (text_texture_ && texture_width_ != 0 && texture_height_ != 0)
         {
             D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f,
                                     1.0f};
@@ -526,26 +505,8 @@ class d3d12_window_renderer final
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            pipelines_.bind_text(command_list_.get(), grayscale_enhanced_contrast_, gamma_ratios_);
-            for (const auto &quad : overlay_text_quads_)
-            {
-                const float constants[12] = {
-                    (quad.x / static_cast<float>(width_)) * 2.0f - 1.0f,
-                    1.0f - (quad.y / static_cast<float>(height_)) * 2.0f,
-                    (quad.width / static_cast<float>(width_)) * 2.0f,
-                    -(quad.height / static_cast<float>(height_)) * 2.0f,
-                    quad.u0,
-                    quad.v0,
-                    quad.u1,
-                    quad.v1,
-                    quad.r,
-                    quad.g,
-                    quad.b,
-                    quad.a,
-                };
-                command_list_->SetGraphicsRoot32BitConstants(0, 12, constants, 0);
-                command_list_->DrawInstanced(4, 1, 0, 0);
-            }
+            text_batch_.draw_overlay(command_list_.get(), width_, height_, pipelines_,
+                                     grayscale_enhanced_contrast_, gamma_ratios_);
         }
 
         layers_.end_frame(true, command_list_.get(), index);
@@ -580,58 +541,21 @@ class d3d12_window_renderer final
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            pipelines_.bind_text(command_list_.get(), grayscale_enhanced_contrast_, gamma_ratios_);
-            for (const auto &quad : text_quads_)
-            {
-                const float constants[12] = {
-                    (quad.x / static_cast<float>(width_)) * 2.0f - 1.0f,
-                    1.0f - (quad.y / static_cast<float>(height_)) * 2.0f,
-                    (quad.width / static_cast<float>(width_)) * 2.0f,
-                    -(quad.height / static_cast<float>(height_)) * 2.0f,
-                    quad.u0,
-                    quad.v0,
-                    quad.u1,
-                    quad.v1,
-                    quad.r,
-                    quad.g,
-                    quad.b,
-                    quad.a,
-                };
-                command_list_->SetGraphicsRoot32BitConstants(0, 12, constants, 0);
-                command_list_->DrawInstanced(4, 1, 0, 0);
-            }
+            text_batch_.draw_text(command_list_.get(), width_, height_, pipelines_,
+                                  grayscale_enhanced_contrast_, gamma_ratios_);
         }
 
-        if (color_text_texture_ && color_texture_width_ != 0 && color_texture_height_ != 0 &&
-            !color_text_quads_.empty())
+        if (color_text_texture_ && color_texture_width_ != 0 && color_texture_height_ != 0)
         {
             D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
             D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            pipelines_.bind_color(command_list_.get(), grayscale_enhanced_contrast_, gamma_ratios_);
-
-            for (const auto &quad : color_text_quads_)
-            {
-                const float constants[12] = {
-                    (quad.x / static_cast<float>(width_)) * 2.0f - 1.0f,
-                    1.0f - (quad.y / static_cast<float>(height_)) * 2.0f,
-                    (quad.width / static_cast<float>(width_)) * 2.0f,
-                    -(quad.height / static_cast<float>(height_)) * 2.0f,
-                    quad.u0,
-                    quad.v0,
-                    quad.u1,
-                    quad.v1,
-                    quad.r,
-                    quad.g,
-                    quad.b,
-                    quad.a,
-                };
-                command_list_->SetGraphicsRoot32BitConstants(0, 12, constants, 0);
-                command_list_->DrawInstanced(4, 1, 0, 0);
-            }
+            text_batch_.draw_color(command_list_.get(), width_, height_, pipelines_,
+                                   grayscale_enhanced_contrast_, gamma_ratios_);
         }
+
         if (image_srv_heap_ && !image_quads_.empty())
         {
             D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
@@ -784,6 +708,7 @@ class d3d12_window_renderer final
     std::flat_map<std::uint32_t, image_texture> image_textures_;
     std::vector<image_quad> image_quads_;
     d3d12_composition_layers layers_;
+    d3d12_text_quad_batch text_batch_;
     d3d12_pipeline_cache pipelines_;
 
 
@@ -795,7 +720,7 @@ class d3d12_window_renderer final
 
 
 
-    std::vector<text_quad> overlay_text_quads_;
+
 
     winrt::com_ptr<ID3D12CommandAllocator> allocator_;
     winrt::com_ptr<ID3D12GraphicsCommandList> command_list_;
@@ -815,8 +740,8 @@ class d3d12_window_renderer final
     float clear_color_[4]{0.015f, 0.015f, 0.02f, 1.0f};
     float grayscale_enhanced_contrast_{};
     std::array<float, 4> gamma_ratios_{};
-    std::vector<text_quad> text_quads_;
-    std::vector<text_quad> color_text_quads_;
+
+
     win32::event fence_event_;
     std::uint64_t fence_value_{};
 
