@@ -146,11 +146,6 @@ class d3d12_command_context final
         queue_ = {};
     }
 
-    [[nodiscard]] bool initialized() const noexcept
-    {
-        return queue_ != nullptr;
-    }
-
   private:
     static device_result check_result(HRESULT result)
     {
