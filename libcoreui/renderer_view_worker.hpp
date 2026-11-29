@@ -487,8 +487,13 @@ class renderer_view_worker final
             snapshot_.with_view(std::bind_front(&renderer_view_worker::update_scroll_view, this));
         if (!frame_scroll_changed_)
         {
-            frame_changed_ =
-                snapshot_.with_view(std::bind_front(&renderer_view_worker::prepare_row_updates, this));
+            // While scrolled, row_cache contains history-composited rows. Live
+            // viewport updates would overwrite those rows and make the content
+            // jump back to the bottom.
+            frame_changed_ = scroll_.pixels() > 0.0
+                                 ? false
+                                 : snapshot_.with_view(
+                                       std::bind_front(&renderer_view_worker::prepare_row_updates, this));
         }
         else
         {
