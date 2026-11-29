@@ -2029,6 +2029,7 @@ class console_api final
         {
             state_.original_title = title;
         }
+        LOG2("set_title len=%zu", title.size());
         state_.title = title;
         state_.title_changed = true;
 

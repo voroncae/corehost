@@ -46,7 +46,7 @@ class real_window_app final
           raw_{kernel_}, server_ingress_{connection_, kernel_ingress_, raw_, server},
           server_{transport_}, pump_{server_ingress_}, server_handle_{server}, transport_stop_{transport_stop},
           window_{static_cast<short>(width * 8), static_cast<short>(height * 16)}, config_{config},
-          clipboard_{config.clipboard}, renderer_{config_, damage_event_}
+          clipboard_{config.clipboard}, renderer_{config_, damage_event_, L"corehost"}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
         LOG2("app console text_measurement=%d ambiguous_is_wide=%d",
