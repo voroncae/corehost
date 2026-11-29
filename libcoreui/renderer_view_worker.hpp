@@ -16,6 +16,7 @@
 #include "renderer_glyph_cache.hpp"
 #include "renderer_thread_host.hpp"
 #include "renderer_overlay_quads.hpp"
+#include "renderer_atlas_submit.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -696,34 +697,7 @@ class renderer_view_worker final
             }
         }
 
-        if (glyphs_.atlas.dirty())
-        {
-            renderer_.set_text_texture(glyphs_.atlas.pixels(), glyphs_.atlas.size(), glyphs_.atlas.size());
-            glyphs_.atlas.clear_dirty();
-        }
-        renderer_.set_text_quads(quads_.text);
-
-        if (glyphs_.color_atlas.dirty())
-        {
-            renderer_.set_color_text_texture(glyphs_.color_atlas.pixels(), glyphs_.color_atlas.size(), glyphs_.color_atlas.size());
-            glyphs_.color_atlas.clear_dirty();
-        }
-        renderer_.set_color_text_quads(quads_.color);
-
-        for (auto it = glyphs_.image_generations.begin(); it != glyphs_.image_generations.end();)
-        {
-            if (!visible_images.contains(it->first))
-            {
-                renderer_.remove_image_texture(it->first);
-                it = glyphs_.image_generations.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
-        LOG2("image cache textures=%zu quads=%zu", glyphs_.image_generations.size(), quads_.image.size());
-        renderer_.set_image_quads(quads_.image);
+        renderer_atlas_submit::submit(renderer_, glyphs_, quads_);
     }
 
     void apply_text_correction()
