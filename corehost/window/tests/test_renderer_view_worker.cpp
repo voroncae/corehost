@@ -20,7 +20,7 @@ int main()
     auto view = corehost::window::capture_renderer_view(console);
     corehost::window::config config{};
     win32::event damage{win32::create_tag, false, false};
-    corehost::window::renderer_view_worker worker{config, damage.view()};
+    corehost::window::renderer_view_worker worker{config};
     worker.submit(std::move(view));
     std::printf("renderer view worker test passed\n");
     return 0;

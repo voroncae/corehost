@@ -43,7 +43,7 @@ class renderer_view_worker final
 {
   public:
     renderer_view_worker(const corehost_config &config,
-                  win32::handle_view damage_event, std::u16string_view default_title = u"corehost")
+                  std::u16string_view default_title = u"corehost")
         : columns{1}, rows{1},
           config_{config}, scheme_{select_scheme(config.color, true)},
           fallback_families_{make_fallback_families(config.font)},
@@ -52,7 +52,6 @@ class renderer_view_worker final
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
                 config.font.rendering_mode},
-          damage_event_{damage_event},
           grid_event_{win32::create_tag, false, false}
     {
     }
@@ -1146,8 +1145,8 @@ class renderer_view_worker final
                 // Let the compositor pace animation at the display refresh rate,
                 // including high-refresh displays. Handle indexes are
                 // WAIT_OBJECT_0 + n; a compositor tick is WAIT_OBJECT_0 + count.
-                HANDLE waits[] = {stop_event_.get(), damage_event_.get(), wake_event_.get(), source_.ready_event().get()};
-                const auto result = ::DCompositionWaitForCompositorClock(4, waits, INFINITE);
+                HANDLE waits[] = {stop_event_.get(), wake_event_.get(), source_.ready_event().get()};
+                const auto result = ::DCompositionWaitForCompositorClock(3, waits, INFINITE);
                 if (result == WAIT_FAILED)
                 {
                     win32::throw_last_error();
@@ -1159,7 +1158,7 @@ class renderer_view_worker final
             }
             else
             {
-                const auto wait = win32::wait_any(stop_event_, damage_event_, wake_event_, source_.ready_event(), timeout);
+                const auto wait = win32::wait_any(stop_event_, wake_event_, source_.ready_event(), timeout);
                 if (wait.abandoned() || (wait.signaled() && wait.index == 0))
                 {
                     break;
@@ -1622,7 +1621,6 @@ class renderer_view_worker final
     std::flat_set<std::uint32_t> drawn_images_;
     std::flat_set<std::uint32_t> visible_images_;
     screen::style_table styles_;
-    win32::handle_view damage_event_{};
     utility::raw_u16buffer fallback_title_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};

@@ -26,7 +26,7 @@ int main()
 
     corehost::window::config config{};
     win32::event damage{win32::create_tag, false, false};
-    corehost::window::renderer_view_worker worker{config, damage.view()};
+    corehost::window::renderer_view_worker worker{config};
     worker.submit(std::move(view));
     worker.start(source.handle());
     ::Sleep(200);

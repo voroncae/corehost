@@ -25,7 +25,7 @@ int main()
     (void)console.buffer().write_scalar(0, 0, u'A', corehost::screen::cell_style{});
     corehost::window::config config{};
     win32::event damage{win32::create_tag, false, false};
-    corehost::window::renderer_view_worker worker{config, damage.view()};
+    corehost::window::renderer_view_worker worker{config};
     worker.submit(corehost::window::capture_renderer_view(console));
     worker.start(source.handle());
     ::Sleep(200);
