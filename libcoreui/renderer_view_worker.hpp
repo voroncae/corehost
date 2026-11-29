@@ -233,10 +233,9 @@ class renderer_view_worker final
 
     void build_content_quads(bool force_full)
     {
-        const auto grid = grid_size();
         const renderer_grid_painter::frame frame{
-            .columns = grid.columns,
-            .rows = grid.rows,
+            .columns = frame_columns_,
+            .rows = frame_rows_,
             .hovered_hyperlink = hovered_hyperlink_,
             .composition = {composition_.data(), composition_.size()},
             .composition_x = composition_x_,
@@ -245,16 +244,16 @@ class renderer_view_worker final
             .metrics = frame_metrics_,
         };
         const bool previous_blinking = has_blinking_text_;
-        const bool rebuild_all = force_full || row_quads_.size() != grid.rows;
+        const bool rebuild_all = force_full || row_quads_.size() != frame_rows_;
         if (rebuild_all)
         {
-            row_quads_.reset(grid.rows);
+            row_quads_.reset(frame_rows_);
         }
         grid_painter_.begin_frame(frame, rebuild_all);
         bool any_blinking = false;
         if (rebuild_all)
         {
-            for (std::size_t y = 0; y < grid.rows; ++y)
+            for (std::size_t y = 0; y < frame_rows_; ++y)
             {
                 auto &row = row_quads_.prepare(y);
                 any_blinking |= grid_painter_.paint_row(row, y);
@@ -264,7 +263,7 @@ class renderer_view_worker final
         {
             for (const auto y : row_cache_.dirty_rows())
             {
-                if (y < grid.rows)
+                if (y < frame_rows_)
                 {
                     any_blinking |= grid_painter_.paint_row(row_quads_.prepare(y), y);
                 }
@@ -272,7 +271,7 @@ class renderer_view_worker final
         }
         row_quads_.compose(content_quads_);
         LOG2("content quads full=%d rows=%zu rowquads=%zu dirty=%zu dirtyfull=%d changed=%d content=%zu view0=%04x",
-             rebuild_all ? 1 : 0, grid.rows, row_quads_.size(), row_cache_.dirty_rows().size(),
+             rebuild_all ? 1 : 0, frame_rows_, row_quads_.size(), row_cache_.dirty_rows().size(),
              row_cache_.dirty_full() ? 1 : 0, frame_changed_ ? 1 : 0, content_quads_.text_count(),
              snapshot_.primary_at(0, 0));
         has_blinking_text_ = rebuild_all ? any_blinking : (previous_blinking || any_blinking);
@@ -286,23 +285,21 @@ class renderer_view_worker final
         {
             return;
         }
-        const auto grid = grid_size();
         overlay::append_cursor_quad(cursor_quads_, cursor_, config_.cursor, row_cache_.cells(), row_cache_.styles(),
-                                    grid.columns, grid.rows, frame_metrics_.advance,
+                                    frame_columns_, frame_rows_, frame_metrics_.advance,
                                     frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap, scheme_,
                                     palette(), static_cast<float>(glyphs_.atlas_size()));
     }
 
     void build_scrollbar_quads()
     {
-        const auto grid = grid_size();
         const auto cell_height =
             frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap;
         scrollbar_quads_.begin_frame();
         renderer_scrollbar::append(
             scrollbar_quads_, glyphs_, palette(), snapshot_.alternate_active(),
-            scroll_.scrollbar_state(grid.rows, cell_height), scroll_.client_width(), scroll_.client_height(),
-            grid.columns, grid.rows, frame_metrics_.advance, cell_height, dpi_,
+            scroll_.scrollbar_state(frame_rows_, cell_height), scroll_.client_width(), scroll_.client_height(),
+            frame_columns_, frame_rows_, frame_metrics_.advance, cell_height, dpi_,
             1.0f / static_cast<float>(glyphs_.atlas_size()), scroll_.scrollbar(), scroll_.arrow_pressed());
     }
 

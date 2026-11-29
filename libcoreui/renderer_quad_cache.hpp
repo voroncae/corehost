@@ -40,6 +40,9 @@ class renderer_quad_cache final
         {
             cursor_index_ = text_.size() + other.cursor_index_;
         }
+        text_.reserve(text_.size() + other.text_.size());
+        color_.reserve(color_.size() + other.color_.size());
+        image_.reserve(image_.size() + other.image_.size());
         text_.append_range(other.text_);
         color_.append_range(other.color_);
         image_.append_range(other.image_);

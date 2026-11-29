@@ -42,6 +42,11 @@ class renderer_row_cache final
         detail::apply_scrolled_rows(cell_state_, columns, rows, scroll_rows_, graphemes_);
     }
 
+    [[nodiscard]] bool needs_full_sync() const noexcept
+    {
+        return dirty_full_;
+    }
+
     std::size_t prepare_updates(renderer_view &view)
     {
         const auto view_full = view.dirty_full;

@@ -211,11 +211,18 @@ class renderer_view final
         height = new_height;
     }
 
+    [[nodiscard]] bool has_dirty_content() const noexcept
+    {
+        return dirty_full || !dirty_rows.empty();
+    }
+
     bool copy_updates(std::vector<screen::row_block> &rows, screen::style_table &styles, bool all_rows = false)
     {
-        rows.clear();
         styles = screen_.styles();
-        rows.resize(screen_.height());
+        if (rows.size() != screen_.height())
+        {
+            rows.resize(screen_.height());
+        }
         if (dirty_full || all_rows)
         {
             for (std::size_t y = 0; y < screen_.height(); ++y)
@@ -237,12 +244,14 @@ class renderer_view final
     void copy_scrolled_rows(std::size_t whole, std::vector<screen::row_block> &rows, screen::style_table &styles,
                             std::size_t extra_rows = 0)
     {
-        rows.clear();
         styles = screen_.styles();
         const auto history = screen_.history_size();
         const auto start = history - std::min(whole, history);
         const auto output_rows = screen_.height() + extra_rows;
-        rows.resize(output_rows);
+        if (rows.size() != output_rows)
+        {
+            rows.resize(output_rows);
+        }
         for (std::size_t y = 0; y < output_rows; ++y)
         {
             const auto virtual_y = start + y;

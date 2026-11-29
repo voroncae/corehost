@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <flat_map>
 #include <functional>
 #include <span>
@@ -131,11 +132,7 @@ class d3d12_image_cache final
             return result;
         }
         auto *destination = static_cast<std::uint8_t *>(mapped);
-        for (UINT row = 0; row < height; ++row)
-        {
-            std::copy_n(rgba.data() + static_cast<std::size_t>(row) * width * 4, row_pitch,
-                        destination + static_cast<std::size_t>(row) * row_pitch);
-        }
+        std::memcpy(destination, rgba.data(), static_cast<std::size_t>(row_pitch) * height);
         upload->Unmap(0, nullptr);
 
         D3D12_TEXTURE_COPY_LOCATION destination_location{};

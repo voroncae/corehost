@@ -148,10 +148,17 @@ class d3d12_text_texture_cache final
             return result;
         }
         auto *destination_bytes = static_cast<std::uint8_t *>(mapped);
-        for (UINT row = 0; row < height; ++row)
+        if (row_pitch == row_bytes)
         {
-            std::memcpy(destination_bytes + static_cast<std::size_t>(row) * row_pitch,
-                        pixels.data() + static_cast<std::size_t>(row) * row_bytes, row_bytes);
+            std::memcpy(destination_bytes, pixels.data(), static_cast<std::size_t>(row_bytes) * height);
+        }
+        else
+        {
+            for (UINT row = 0; row < height; ++row)
+            {
+                std::memcpy(destination_bytes + static_cast<std::size_t>(row) * row_pitch,
+                            pixels.data() + static_cast<std::size_t>(row) * row_bytes, row_bytes);
+            }
         }
         staging->Unmap(0, nullptr);
 
