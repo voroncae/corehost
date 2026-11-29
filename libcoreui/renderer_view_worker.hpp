@@ -14,6 +14,7 @@
 #include "renderer_quad_utils.hpp"
 #include "renderer_config.hpp"
 #include "renderer_glyph_cache.hpp"
+#include "renderer_thread_host.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -59,8 +60,7 @@ class renderer_view_worker final
           text_{std::span<const uitext::font_fallback_entry>{fallback_families_}.first(fallback_count_),
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
-                config.font.rendering_mode},
-          grid_event_{win32::create_tag, false, false}
+                config.font.rendering_mode}
     {
     }
 
@@ -93,37 +93,37 @@ class renderer_view_worker final
     void scroll_by_wheel(int delta) noexcept
     {
         pending_wheel_delta_.fetch_add(delta, std::memory_order_relaxed);
-        (void)::SetEvent(wake_event_.get());
+        (void)::SetEvent(thread_host_.wake_event().get());
     }
 
     void scroll_by_drag_pixels(int pixels) noexcept
     {
         pending_drag_pixels_.fetch_add(pixels, std::memory_order_relaxed);
-        (void)::SetEvent(wake_event_.get());
+        (void)::SetEvent(thread_host_.wake_event().get());
     }
 
     void scroll_by_rows(double rows) noexcept
     {
         pending_scroll_rows_.fetch_add(rows, std::memory_order_relaxed);
-        (void)::SetEvent(wake_event_.get());
+        (void)::SetEvent(thread_host_.wake_event().get());
     }
 
     void set_scroll_row(std::size_t history_row) noexcept
     {
         pending_scroll_row_.store(history_row, std::memory_order_relaxed);
-        (void)::SetEvent(wake_event_.get());
+        (void)::SetEvent(thread_host_.wake_event().get());
     }
 
     void request_redraw() noexcept
     {
         redraw_requested_.store(true, std::memory_order_relaxed);
-        (void)::SetEvent(wake_event_.get());
+        (void)::SetEvent(thread_host_.wake_event().get());
     }
 
     void request_atlas_upload() noexcept
     {
         atlas_upload_requested_.store(true, std::memory_order_relaxed);
-        (void)::SetEvent(wake_event_.get());
+        (void)::SetEvent(thread_host_.wake_event().get());
     }
 
     using view_provider = bool (*)(void *context, renderer_view &view);
@@ -156,9 +156,9 @@ class renderer_view_worker final
         return grid_size().rows;
     }
 
-    [[nodiscard]] win32::handle_view grid_event() const noexcept
+    [[nodiscard]] win32::handle_view grid_event() noexcept
     {
-        return grid_event_.view();
+        return thread_host_.grid_event().view();
     }
 
     [[nodiscard]] std::size_t scroll_row() const noexcept
@@ -174,22 +174,13 @@ class renderer_view_worker final
     void start(HWND window)
     {
         assert(window != nullptr);
-        assert(!thread_.valid());
         window_ = window;
-        thread_ = win32::basic_thread{&renderer_view_worker::thread_entry, this, {.name = L"corehost-window-render"}};
+        thread_host_.start(&renderer_view_worker::thread_entry, this);
     }
 
     void stop()
     {
-        if (!thread_.valid())
-        {
-            return;
-        }
-
-        stop_.store(true, std::memory_order_relaxed);
-        stop_event_.set();
-        thread_.join();
-        thread_ = {};
+        thread_host_.stop();
     }
 
   private:
@@ -822,7 +813,7 @@ class renderer_view_worker final
         {
             if (delay != 0)
             {
-                const auto wait = win32::wait_one(stop_event_, delay);
+                const auto wait = win32::wait_one(thread_host_.stop_event(), delay);
                 if (wait.signaled() || wait.abandoned())
                 {
                     return false;
@@ -895,7 +886,7 @@ class renderer_view_worker final
 
         for (;;)
         {
-            if (stop_.load(std::memory_order_relaxed))
+            if (thread_host_.stop_requested())
             {
                 break;
             }
@@ -942,7 +933,7 @@ class renderer_view_worker final
                 // Let the compositor pace animation at the display refresh rate,
                 // including high-refresh displays. Handle indexes are
                 // WAIT_OBJECT_0 + n; a compositor tick is WAIT_OBJECT_0 + count.
-                HANDLE waits[] = {stop_event_.get(), wake_event_.get(), source_.ready_event().get()};
+                HANDLE waits[] = {thread_host_.stop_event().get(), thread_host_.wake_event().get(), source_.ready_event().get()};
                 const auto result = ::DCompositionWaitForCompositorClock(3, waits, INFINITE);
                 if (result == WAIT_FAILED)
                 {
@@ -955,7 +946,7 @@ class renderer_view_worker final
             }
             else
             {
-                const auto wait = win32::wait_any(stop_event_, wake_event_, source_.ready_event(), timeout);
+                const auto wait = win32::wait_any(thread_host_.stop_event(), thread_host_.wake_event(), source_.ready_event(), timeout);
                 if (wait.abandoned() || (wait.signaled() && wait.index == 0))
                 {
                     break;
@@ -1008,7 +999,7 @@ class renderer_view_worker final
                     rows = desired_rows;
                     assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
                     grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) | static_cast<std::uint64_t>(desired_rows), std::memory_order_relaxed);
-                    grid_event_.set();
+                    thread_host_.grid_event().set();
                     row_cache_.cell_state.assign(columns * (rows + 1), screen::cell{});
                     resized = true;
                 }
@@ -1369,8 +1360,8 @@ class renderer_view_worker final
                 if (!recover_renderer())
                 {
                     LOG2("device lost recovery exhausted; closing window");
-                    stop_.store(true, std::memory_order_relaxed);
-                    stop_event_.set();
+                    thread_host_.request_stop();
+                    thread_host_.stop_event().set();
                     (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
                     break;
                 }
@@ -1407,6 +1398,7 @@ class renderer_view_worker final
     UINT dpi_ = 96;
     std::vector<screen::cell> composition_cells_;
     utility::raw_u16buffer fallback_title_;
+    renderer_thread_host thread_host_;
     renderer_row_cache row_cache_;
     renderer_quad_cache quads_;
     std::uint64_t bell_count_{};
@@ -1429,10 +1421,6 @@ class renderer_view_worker final
     float client_height_px_{};
     std::size_t display_rows_{};
     std::size_t history_size_{};
-    win32::basic_thread thread_;
-    win32::event stop_event_{win32::create_tag, true, false};
-    win32::event wake_event_{win32::create_tag, false, false};
-    win32::event grid_event_{win32::create_tag, false, false};
     // UI-thread inputs and renderer-thread outputs. grid_size packs columns in
     // the high 32 bits and rows in the low 32 bits so both are observed together.
     std::atomic<std::uint64_t> grid_size_{(static_cast<std::uint64_t>(1) << 32) | 1};
