@@ -26,11 +26,11 @@ namespace corehost::log
 
 FILE *init_log_file() noexcept
 {
-    std::wstring exe_dir = corehost::utility::to_win32(shell::get_module_dir_path());
+    std::u16string exe_dir = shell::get_module_dir_path();
     auto lower_exe_dir = exe_dir;
     std::ranges::transform(lower_exe_dir, lower_exe_dir.begin(),
-                           [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
-    if (lower_exe_dir.find(L"\\system32") != std::wstring::npos)
+                           [](char16_t ch) { return static_cast<char16_t>(std::towlower(ch)); });
+    if (lower_exe_dir.find(u"\\system32") != std::u16string::npos)
         exe_dir = ::utility::temp_directory();
 
     const auto now = std::time(nullptr);
@@ -40,32 +40,36 @@ FILE *init_log_file() noexcept
     if (exe_dir.empty())
         return nullptr;
 
-    if (!exe_dir.empty() && exe_dir.back() != L'\\')
+    if (exe_dir.back() != u'\\')
     {
-        exe_dir.push_back(L'\\');
+        exe_dir.push_back(u'\\');
     }
-    exe_dir.append(L"logs");
+    exe_dir.append(u"logs");
 
-    if (!::CreateDirectoryW(exe_dir.c_str(), nullptr) && ::GetLastError() != ERROR_ALREADY_EXISTS)
+    if (!::CreateDirectoryW(reinterpret_cast<const wchar_t *>(exe_dir.c_str()), nullptr) &&
+        ::GetLastError() != ERROR_ALREADY_EXISTS)
     {
         exe_dir = ::utility::temp_directory();
-        if (!exe_dir.empty() && exe_dir.back() != L'\\')
+        if (exe_dir.empty())
+            return nullptr;
+        if (exe_dir.back() != u'\\')
         {
-            exe_dir.push_back(L'\\');
+            exe_dir.push_back(u'\\');
         }
-        exe_dir.append(L"logs");
-        if (!::CreateDirectoryW(exe_dir.c_str(), nullptr) && ::GetLastError() != ERROR_ALREADY_EXISTS)
+        exe_dir.append(u"logs");
+        if (!::CreateDirectoryW(reinterpret_cast<const wchar_t *>(exe_dir.c_str()), nullptr) &&
+            ::GetLastError() != ERROR_ALREADY_EXISTS)
         {
             return nullptr;
         }
     }
 
-    exe_dir.push_back(L'\\');
+    exe_dir.push_back(u'\\');
 
     constexpr std::size_t max_timestamp_digits = 20;
     constexpr std::size_t max_pid_digits = 10;
-    constexpr auto prefix = std::wstring_view{L"corehost_"};
-    constexpr auto suffix = std::wstring_view{L".log"};
+    constexpr auto prefix = std::u16string_view{u"corehost_"};
+    constexpr auto suffix = std::u16string_view{u".log"};
     constexpr std::size_t max_filename_chars =
         prefix.size() + max_timestamp_digits + 1 + max_pid_digits + suffix.size();
 
@@ -73,20 +77,19 @@ FILE *init_log_file() noexcept
     exe_dir.resize(filename_offset + max_filename_chars + 1);
 
     const int filename_chars =
-        std::swprintf(exe_dir.data() + filename_offset, max_filename_chars + 1, L"corehost_%llu_%010u.log",
-                      static_cast<unsigned long long>(now), ::GetCurrentProcessId());
+        std::swprintf(reinterpret_cast<wchar_t *>(exe_dir.data() + filename_offset), max_filename_chars + 1,
+                      L"corehost_%llu_%010u.log", static_cast<unsigned long long>(now), ::GetCurrentProcessId());
     if (filename_chars < 0 || static_cast<std::size_t>(filename_chars) > max_filename_chars)
         return nullptr;
 
     exe_dir.resize(filename_offset + static_cast<std::size_t>(filename_chars));
-    auto *file = ::_wfsopen(exe_dir.c_str(), L"a", _SH_DENYNO);
+    auto *file = ::_wfsopen(reinterpret_cast<const wchar_t *>(exe_dir.c_str()), L"a", _SH_DENYNO);
     if (file == nullptr)
     {
         return nullptr;
     }
     return file;
 }
-
 FILE *g_log_file = nullptr;
 
 void write_hex_digits(char16_t *out, const unsigned char *bytes, std::size_t count) noexcept

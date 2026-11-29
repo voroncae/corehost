@@ -30,7 +30,7 @@ namespace diagnostic_report
     return (ticks.QuadPart - windows_to_unix_epoch_100ns) / 10000000ULL;
 }
 
-std::wstring make_report_path() noexcept
+std::u16string make_report_path() noexcept
 {
     auto path = utility::temp_directory();
     if (path.empty())
@@ -42,8 +42,8 @@ std::wstring make_report_path() noexcept
 
     constexpr std::size_t max_timestamp_digits = 20;
     constexpr std::size_t max_pid_digits = 10;
-    constexpr auto prefix = std::wstring_view{L"corehost_report_"};
-    constexpr auto suffix = std::wstring_view{L".log"};
+    constexpr auto prefix = std::u16string_view{u"corehost_report_"};
+    constexpr auto suffix = std::u16string_view{u".log"};
     constexpr std::size_t max_filename_chars =
         prefix.size() + max_timestamp_digits + 1 + max_pid_digits + suffix.size();
 
@@ -51,7 +51,7 @@ std::wstring make_report_path() noexcept
     path.resize(filename_offset + max_filename_chars + 1);
 
     const int filename_chars =
-        std::swprintf(path.data() + filename_offset, max_filename_chars + 1, L"corehost_report_%llu_%010u.log",
+        std::swprintf(reinterpret_cast<wchar_t *>(path.data() + filename_offset), max_filename_chars + 1, L"corehost_report_%llu_%010u.log",
                       process_start_time, ::GetCurrentProcessId());
     if (filename_chars < 0 || static_cast<std::size_t>(filename_chars) > max_filename_chars)
         return {};
@@ -60,7 +60,7 @@ std::wstring make_report_path() noexcept
     return path;
 }
 
-std::wstring write_connect_report(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
+std::u16string write_connect_report(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
                                   DWORD show_window, DWORD startup_flags, bool window_visible, bool console_app,
                                   win32::wcstring_view command_line) noexcept
 {
@@ -68,7 +68,7 @@ std::wstring write_connect_report(win32::wcstring_view reason, DWORD client_pid,
     if (path.empty())
         return {};
 
-    auto *file = ::_wfsopen(path.c_str(), L"w, ccs=UTF-8", _SH_DENYNO);
+    auto *file = ::_wfsopen(reinterpret_cast<const wchar_t *>(path.c_str()), L"w, ccs=UTF-8", _SH_DENYNO);
     if (file == nullptr)
         return {};
 
@@ -84,7 +84,7 @@ std::wstring write_connect_report(win32::wcstring_view reason, DWORD client_pid,
     return path;
 }
 
-std::wstring write_elevated_terminal_blocked(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
+std::u16string write_elevated_terminal_blocked(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
                                              DWORD show_window, DWORD startup_flags, bool window_visible,
                                              bool console_app, win32::wcstring_view command_line) noexcept
 {
@@ -92,7 +92,7 @@ std::wstring write_elevated_terminal_blocked(win32::wcstring_view reason, DWORD 
                                 console_app, command_line);
 }
 
-std::wstring write_no_default_terminal(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
+std::u16string write_no_default_terminal(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
                                        DWORD show_window, DWORD startup_flags, bool window_visible, bool console_app,
                                        win32::wcstring_view command_line) noexcept
 {
