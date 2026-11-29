@@ -595,7 +595,7 @@ class renderer_view_worker final
                frame_redraw_requested_ || frame_dpi_changed_;
     }
 
-    HRESULT present_frame()
+    d3d12ui::device_result present_frame()
     {
         presenter_.resize(frame_width_, frame_height_);
         scroll_.set_client_size(static_cast<float>(frame_width_), static_cast<float>(frame_height_));
@@ -661,7 +661,7 @@ class renderer_view_worker final
                 LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
                      scroll_.fraction());
                 const auto base_result = presenter_.present_base(glyphs_, quads_, dirty_rect());
-                if (FAILED(base_result))
+                if (base_result != d3d12ui::device_result::success)
                 {
                     return base_result;
                 }
@@ -671,15 +671,15 @@ class renderer_view_worker final
         }
     }
 
-    HRESULT finish_present(HRESULT result)
+    d3d12ui::device_result finish_present(d3d12ui::device_result result)
     {
-        if (FAILED(result))
+        if (result != d3d12ui::device_result::success)
         {
             return result;
         }
         LOG2("render done");
         publish_presented_scroll();
-        return S_OK;
+        return d3d12ui::device_result::success;
     }
 
     void publish_presented_scroll()
@@ -757,17 +757,17 @@ class renderer_view_worker final
             }
 
             const auto present_result = present_frame();
-            if (FAILED(present_result))
+            if (present_result != d3d12ui::device_result::success)
             {
-                if (!renderer_device_recovery::is_device_lost_result(present_result))
+                if (present_result != d3d12ui::device_result::device_lost)
                 {
-                    LOG2("present failed hr=%08x; closing window", static_cast<unsigned>(present_result));
+                    LOG2("present failed result=%u; closing window", static_cast<unsigned>(present_result));
                     thread_host_.request_stop();
                     thread_host_.stop_event().set();
                     (void)::PostMessageW(window_, WM_CLOSE, 0, 0);
                     break;
                 }
-                LOG2("device lost detected hr=%08x", static_cast<unsigned>(present_result));
+                LOG2("device lost detected");
                 if (!presenter_.recover_device(window_, text_, glyphs_, config_.font, palette(),
                                                thread_host_.stop_event()))
                 {
