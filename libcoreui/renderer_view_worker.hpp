@@ -49,7 +49,8 @@ class renderer_view_worker final
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
                 config.font.rendering_mode},
-          damage_event_{damage_event}, default_title_{default_title}, grid_event_{win32::create_tag, false, false}
+          damage_event_{damage_event}, fallback_title_{default_title},
+          grid_event_{win32::create_tag, false, false}
     {
     }
 
@@ -1332,13 +1333,18 @@ class renderer_view_worker final
                     bell_count_ = view_.state().bell_count;
                     (void)::PostMessageW(window_, WM_APP + 0x102, 0, 0);
                 }
+                if (!view_.alternate_active() && !view_.state().title.empty())
+                {
+                    const auto &title = view_.state().title;
+                    fallback_title_.assign(reinterpret_cast<const wchar_t *>(title.data()), title.size());
+                }
                 if (view_.state().take_title_changed())
                 {
                     const auto &title = view_.state().title;
                     window_title.assign(reinterpret_cast<const wchar_t *>(title.data()), title.size());
                     if (window_title.empty())
                     {
-                        window_title = default_title_;
+                        window_title = fallback_title_;
                     }
                     LOG2("window title changed len=%zu", window_title.size());
                     title_changed = true;
@@ -1593,7 +1599,7 @@ class renderer_view_worker final
     std::vector<screen::cell> cell_state_ = std::vector<screen::cell>(columns * (rows + 1));
     screen::style_table styles_;
     win32::handle_view damage_event_{};
-    std::wstring default_title_;
+    std::wstring fallback_title_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
