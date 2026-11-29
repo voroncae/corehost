@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 #include "shell/shell.hpp"
+#include "utility/abi_string.hpp"
 #include "utility/crtdbg.hpp"
 #include "utility/log.hpp"
 #include "win32/event.hpp"
@@ -26,7 +27,8 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     corehost::log::initialize_log();
     LOG("corehost process start, cmdline=%ls", ::GetCommandLineW());
 
-    const auto args = corehost::cli::console_arguments{::GetCommandLineW()};
+    const auto command_line = corehost::utility::from_win32(::GetCommandLineW());
+    const auto args = corehost::cli::console_arguments{command_line};
 
     if (args.com_server())
     {
@@ -98,7 +100,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     {
         auto shell_info = shell::get_shell();
         corehost::window::window_entry({shell_info.name.data(), shell_info.name.size()},
-                                       std::wstring(cmdline.data(), cmdline.size()), config);
+                                       corehost::utility::to_win32(cmdline), config);
     }
 #else
     auto cmdline = args.client_command_line();
@@ -109,7 +111,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     }
     else
     {
-        corehost::client::client_entry({}, std::wstring(cmdline.data(), cmdline.size()));
+        corehost::client::client_entry({}, corehost::utility::to_win32(cmdline));
     }
 #endif
     return 0;
