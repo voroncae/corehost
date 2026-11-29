@@ -10,34 +10,21 @@ namespace corehost::window::renderer_atlas_submit
 inline void submit(d3d12ui::d3d12_window_renderer &renderer, renderer_glyph_cache &glyphs,
                    renderer_quad_cache &quads)
 {
-    if (glyphs.atlas.dirty())
+    if (glyphs.atlas_dirty())
     {
-        renderer.set_text_texture(glyphs.atlas.pixels(), glyphs.atlas.size(), glyphs.atlas.size());
-        glyphs.atlas.clear_dirty();
+        renderer.set_text_texture(glyphs.atlas_pixels(), glyphs.atlas_size(), glyphs.atlas_size());
+        glyphs.clear_atlas_dirty();
     }
-    renderer.set_text_quads(quads.text);
+    quads.submit(renderer);
 
-    if (glyphs.color_atlas.dirty())
+    if (glyphs.color_atlas_dirty())
     {
-        renderer.set_color_text_texture(glyphs.color_atlas.pixels(), glyphs.color_atlas.size(),
-                                        glyphs.color_atlas.size());
-        glyphs.color_atlas.clear_dirty();
+        renderer.set_color_text_texture(glyphs.color_atlas_pixels(), glyphs.color_atlas_size(),
+                                        glyphs.color_atlas_size());
+        glyphs.clear_color_atlas_dirty();
     }
-    renderer.set_color_text_quads(quads.color);
 
-    for (auto it = glyphs.image_generations.begin(); it != glyphs.image_generations.end();)
-    {
-        if (!glyphs.visible_images.contains(it->first))
-        {
-            renderer.remove_image_texture(it->first);
-            it = glyphs.image_generations.erase(it);
-        }
-        else
-        {
-            ++it;
-        }
-    }
-    LOG2("image cache textures=%zu quads=%zu", glyphs.image_generations.size(), quads.image.size());
-    renderer.set_image_quads(quads.image);
+    glyphs.prune_images(renderer);
+    LOG2("image cache textures=%zu quads=%zu", glyphs.image_count(), quads.image_count());
 }
 } // namespace corehost::window::renderer_atlas_submit

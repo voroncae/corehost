@@ -59,8 +59,8 @@ inline bool recover_renderer(d3d12ui::d3d12_window_renderer &renderer, HWND wind
             const auto &clear = palette.default_background;
             renderer.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,
                                      static_cast<float>(clear.b) / 255.0f, transparent ? 0.0f : 1.0f);
-            glyphs.atlas.reset();
-            glyphs.color_atlas.mark_dirty();
+            glyphs.reset();
+            glyphs.mark_dirty();
             force_full = true;
             LOG2("device lost recovery succeeded delay=%u", static_cast<unsigned>(delay));
             return true;

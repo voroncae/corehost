@@ -74,7 +74,7 @@ inline void append_cursor_quad(renderer_quad_cache &quads, const screen::cursor_
         .v1 = sample,
     };
     quad_utils::set_tint(cursor_quad, cursor_color);
-    quads.cursor_index = quads.text.size();
-    quads.text.push_back(cursor_quad);
+    quads.mark_cursor();
+    quads.append_text(cursor_quad);
 }
 } // namespace corehost::window::overlay

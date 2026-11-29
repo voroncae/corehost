@@ -213,69 +213,19 @@ class renderer_view_worker final
         return 0;
     }
 
-    void apply_scrolled_rows()
-    {
-        row_cache_.graphemes.clear();
-        for (std::size_t y = 0; y < rows; ++y)
-        {
-            const auto &row = row_cache_.scroll_rows[y];
-            for (std::size_t x = 0; x < columns; ++x)
-            {
-                auto value = row.cells[x];
-                if (value.has_cluster())
-                {
-                    const auto source =
-                        row.graphemes.view(screen::grapheme_store::ref{value.offset(), value.length()});
-                    if (row_cache_.graphemes.can_append(source.size()))
-                    {
-                        const auto ref = row_cache_.graphemes.append(source);
-                        value = value.with_cluster_ref(ref.offset, ref.length);
-                    }
-                }
-                row_cache_.cell_state[y * columns + x] = value;
-            }
-        }
-    }
-
-    void apply_updates()
-    {
-        detail::apply_row_updates(row_cache_.cell_state, columns, rows, row_cache_.updates, row_cache_.dirty_rows, row_cache_.dirty_full, row_cache_.graphemes);
-    }
-
-    std::size_t row_nonspace(std::size_t y) const noexcept
-    {
-        std::size_t count = 0;
-        for (std::size_t x = 0; x < columns; ++x)
-        {
-            const auto &cell = row_cache_.cell_state[y * columns + x];
-            if (cell.primary() != 0 && cell.primary() != u' ')
-            {
-                ++count;
-            }
-        }
-        return count;
-    }
-
     void build_quads()
     {
         has_blinking_text_ = false;
-        glyphs_.atlas.begin_frame();
-        glyphs_.color_atlas.begin_frame();
-        quads_.text.clear();
-        quads_.color.clear();
-        quads_.image.clear();
-        quads_.cursor_index = std::numeric_limits<std::size_t>::max();
+        glyphs_.begin_frame();
+        quads_.begin_frame();
         const auto metrics = text_.metrics();
         const auto cell_width = metrics.advance;
         const auto cell_height = metrics.ascent + metrics.descent + metrics.line_gap;
-        const auto atlas_scale = 1.0f / static_cast<float>(glyphs_.atlas.size());
+        const auto atlas_scale = 1.0f / static_cast<float>(glyphs_.atlas_size());
         const auto scroll_shift = -static_cast<float>(scroll_.fraction) * cell_height;
 
-        glyphs_.drawn_images.clear();
-        glyphs_.visible_images.clear();
+        glyphs_.begin_images();
         composition_cells_.clear();
-        std::flat_set<std::uint32_t> &drawn_images = glyphs_.drawn_images;
-        std::flat_set<std::uint32_t> &visible_images = glyphs_.visible_images;
         std::vector<screen::cell> &composition_cells = composition_cells_;
         if (!composition_.empty())
         {
@@ -305,8 +255,7 @@ class renderer_view_worker final
         {
             for (std::size_t x = 0; x < columns; ++x)
             {
-                const auto index = y * columns + x;
-                const screen::cell *cell_pointer = &row_cache_.cell_state[index];
+                const screen::cell *cell_pointer = &row_cache_.cell_at(x, y, columns);
                 bool composition_cell = false;
                 if (!composition_cells.empty() && y == composition_y_ && x >= composition_x_)
                 {
@@ -323,7 +272,7 @@ class renderer_view_worker final
                     continue;
                 }
 
-                const auto &style = row_cache_.styles.at(cell.style());
+                const auto &style = row_cache_.style_of(cell);
                 auto foreground = foreground_color(style, palette(), config_.text.bold_is_bright);
                 const auto background = background_color(style, palette());
                 if (style.foreground.kind == screen::color_kind::indexed)
@@ -331,7 +280,7 @@ class renderer_view_worker final
                     LOG2("style indexed fg=%u resolved=%u,%u,%u", static_cast<unsigned>(style.foreground.value),
                          foreground.r, foreground.g, foreground.b);
                 }
-                const auto sample = 0.5f / static_cast<float>(glyphs_.atlas.size());
+                const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
                 const auto cell_span = cell.is_wide() ? 2.0f : 1.0f;
                 const auto bold = has_attribute(style, screen::text_style_attribute::bold);
                 const auto faint = has_attribute(style, screen::text_style_attribute::faint);
@@ -363,14 +312,14 @@ class renderer_view_worker final
                         .v1 = sample,
                     };
                     set_tint(background_quad, background);
-                    quads_.text.push_back(background_quad);
+                    quads_.append_text(background_quad);
                 }
 
                 if (composition_cell)
                 {
                     const auto composition_color =
                         blend_color(palette().default_foreground, palette().default_background, 0.25f);
-                    add_line_quad(quads_.text, static_cast<float>(x) * cell_width,
+                    quads_.add_text_line( static_cast<float>(x) * cell_width,
                                   static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
                                   cell_height, composition_color, sample, 1.0f);
                 }
@@ -385,7 +334,7 @@ class renderer_view_worker final
                     {
                         const auto selection_color =
                             blend_color(palette().default_foreground, palette().default_background, 0.35f);
-                        add_line_quad(quads_.text, static_cast<float>(x) * cell_width,
+                        quads_.add_text_line( static_cast<float>(x) * cell_width,
                                       static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
                                       cell_height, selection_color, sample, 1.0f);
                     }
@@ -405,7 +354,7 @@ class renderer_view_worker final
                     const auto width = cell_width * cell_span;
                     const auto top = static_cast<float>(y) * cell_height + metrics.ascent + 1.0f + scroll_shift;
                     const auto solid = [&](float line_top) {
-                        add_line_quad(quads_.text, left, line_top, width, 1.0f, line_color, sample, text_alpha);
+                        quads_.add_text_line( left, line_top, width, 1.0f, line_color, sample, text_alpha);
                     };
                     switch (config_.text.underline)
                     {
@@ -416,14 +365,14 @@ class renderer_view_worker final
                     case text_underline_style::dotted:
                         for (float offset = 0.0f; offset < width; offset += 4.0f)
                         {
-                            add_line_quad(quads_.text, left + offset, top, std::min(2.0f, width - offset), 1.0f,
+                            quads_.add_text_line( left + offset, top, std::min(2.0f, width - offset), 1.0f,
                                           line_color, sample, text_alpha);
                         }
                         break;
                     case text_underline_style::dashed:
                         for (float offset = 0.0f; offset < width; offset += 7.0f)
                         {
-                            add_line_quad(quads_.text, left + offset, top, std::min(4.0f, width - offset), 1.0f,
+                            quads_.add_text_line( left + offset, top, std::min(4.0f, width - offset), 1.0f,
                                           line_color, sample, text_alpha);
                         }
                         break;
@@ -440,16 +389,16 @@ class renderer_view_worker final
                     const auto left = static_cast<float>(x) * cell_width;
                     const auto width = cell_width * cell_span;
                     const auto top = static_cast<float>(y) * cell_height + metrics.ascent * 0.5f + scroll_shift;
-                    add_line_quad(quads_.text, left, top, width, 1.0f, line_color, sample, text_alpha);
+                    quads_.add_text_line( left, top, width, 1.0f, line_color, sample, text_alpha);
                     if (config_.text.strikethrough == text_strikethrough_style::double_underline)
                     {
-                        add_line_quad(quads_.text, left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
+                        quads_.add_text_line( left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
                     }
                 }
 
                 if (hovered_hyperlink_ != screen::no_cell_hyperlink && cell.hyperlink() == hovered_hyperlink_)
                 {
-                    add_line_quad(quads_.text, static_cast<float>(x) * cell_width,
+                    quads_.add_text_line( static_cast<float>(x) * cell_width,
                                   static_cast<float>(y) * cell_height + metrics.ascent + 2.0f + scroll_shift,
                                   cell_width * cell_span, 1.0f, foreground, sample, 1.0f);
                 }
@@ -464,21 +413,21 @@ class renderer_view_worker final
                     if (config_.graphics.sixel && fragment != nullptr && pixels != nullptr && pixels->width != 0 && pixels->height != 0)
                     {
                         const auto image_id = fragment->image_id;
-                        visible_images.insert(image_id);
-                        if (drawn_images.insert(image_id).second)
+                        glyphs_.mark_image_visible(image_id);
+                        if (!glyphs_.image_drawn(image_id))
                         {
+                            glyphs_.mark_image_drawn(image_id);
                             const auto generation = snapshot_.view.buffer().images().generation(image_id);
-                            const auto cached = glyphs_.image_generations.find(image_id);
-                            if (cached == glyphs_.image_generations.end() || cached->second != generation)
+                            if (glyphs_.image_generation(image_id) != generation)
                             {
                                 if (renderer_.set_image_texture(image_id, pixels->rgba, pixels->width, pixels->height))
                                 {
                                     LOG2("image texture upload id=%u w=%u h=%u generation=%llu", image_id,
                                          pixels->width, pixels->height, generation);
-                                    glyphs_.image_generations.insert_or_assign(image_id, generation);
+                                    glyphs_.set_image_generation(image_id, generation);
                                 }
                             }
-                            if (glyphs_.image_generations.contains(image_id))
+                            if (glyphs_.has_image(image_id))
                             {
                                 const auto image_columns =
                                     std::max<std::size_t>((fragment->source_width + 7) / 8, 1);
@@ -494,7 +443,7 @@ class renderer_view_worker final
                                     .u1 = 1.0f,
                                     .v1 = 1.0f,
                                 };
-                                quads_.image.push_back(d3d12ui::image_quad{image_id, quad});
+                                quads_.append_image(d3d12ui::image_quad{image_id, quad});
                             }
                         }
                     }
@@ -514,7 +463,7 @@ class renderer_view_worker final
                 char16_t scalar{};
                 if (cell.has_cluster())
                 {
-                    const auto cluster = row_cache_.graphemes.view(screen::grapheme_store::ref{cell.offset(), cell.length()});
+                    const auto cluster = row_cache_.cluster_of(cell);
                     text = std::u16string_view{cluster.data(), cluster.size()};
                 }
                 else if (cell.is_blank())
@@ -529,10 +478,10 @@ class renderer_view_worker final
 
                 if (config_.font.color_emoji && cell.has_cluster())
                 {
-                    const auto color_regions = glyphs_.color_atlas.find_or_add(text);
+                    const auto color_regions = glyphs_.find_color(text);
                     if (!color_regions.empty())
                     {
-                        const auto color_scale = 1.0f / static_cast<float>(glyphs_.color_atlas.size());
+                        const auto color_scale = 1.0f / static_cast<float>(glyphs_.color_atlas_size());
                         for (const auto &region : color_regions)
                         {
                             d3d12ui::text_quad color_quad{
@@ -550,19 +499,19 @@ class renderer_view_worker final
                                                      ? console_color{255, 255, 255}
                                                      : foreground,
                                      text_alpha);
-                            quads_.color.push_back(color_quad);
+                            quads_.append_color(color_quad);
                         }
                         continue;
                     }
                 }
 
                 const auto *region = cell.is_scalar() && !bold
-                                         ? glyphs_.atlas.find_or_add(cell.primary())
-                                         : glyphs_.atlas.find_or_add_transient(text, bold);
+                                         ? glyphs_.find_glyph(cell.primary())
+                                         : glyphs_.find_transient(text, bold);
                 if (y == 0 && x == 1)
                 {
-                    const auto pixel = region ? glyphs_.atlas.pixels()[static_cast<std::size_t>(region->y) * glyphs_.atlas.size() +
-                                                               region->x]
+                    const auto pixel = region ? glyphs_.atlas_pixel(static_cast<std::size_t>(region->y) * glyphs_.atlas_size() +
+                                                               region->x)
                                               : 0;
                     LOG2("build cell x=1 primary=%04x region=%p rxy=%u,%u wh=%u,%u pixel=%u", cell.primary(),
                          region, region ? region->x : 0, region ? region->y : 0, region ? region->width : 0,
@@ -594,18 +543,18 @@ class renderer_view_worker final
                          text_quad.y, text_quad.width, text_quad.height, text_quad.u0, text_quad.v0, foreground.r,
                          foreground.g, foreground.b);
                 }
-                quads_.text.push_back(text_quad);
+                quads_.append_text(text_quad);
             }
         }
 
         if (draw_cursor_)
-            overlay::append_cursor_quad(quads_, cursor_, config_.cursor, row_cache_.cell_state, row_cache_.styles,
+            overlay::append_cursor_quad(quads_, cursor_, config_.cursor, row_cache_.cells(), row_cache_.styles(),
                                         columns, rows, cell_width, cell_height, scheme_, palette(),
-                                        static_cast<float>(glyphs_.atlas.size()));
+                                        static_cast<float>(glyphs_.atlas_size()));
 
         if (scroll_.history_size != 0 && !snapshot_.view.alternate_active())
         {
-            const auto sample = 0.5f / static_cast<float>(glyphs_.atlas.size());
+            const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
             const auto scale = static_cast<float>(dpi_) / 96.0f;
             const auto scrollbar_width = scrollbar::default_width * scale;
             const auto client_width = scroll_.client_width > 0.0f ? scroll_.client_width
@@ -627,14 +576,14 @@ class renderer_view_worker final
                 const auto thumb_x = client_width - scrollbar::thumb_right_margin * scale - thumb_width;
                 if (expand > 0.0f)
                 {
-                    add_line_quad(quads_.text, client_width - scrollbar_width, 0.0f, scrollbar_width, client_height,
+                    quads_.add_text_line( client_width - scrollbar_width, 0.0f, scrollbar_width, client_height,
                                   thumb_color, sample, scrollbar::track_alpha * expand);
                 }
                 static const auto thumb_mask = make_thumb_mask();
-                const auto *thumb_region = glyphs_.atlas.find_or_add_mask(scrollbar::thumb_mask_key, static_cast<std::uint32_t>(scrollbar::mask_size), static_cast<std::uint32_t>(scrollbar::mask_size), thumb_mask);
+                const auto *thumb_region = glyphs_.find_mask(scrollbar::thumb_mask_key, static_cast<std::uint32_t>(scrollbar::mask_size), static_cast<std::uint32_t>(scrollbar::mask_size), thumb_mask);
                 if (thumb_region == nullptr)
                 {
-                    add_line_quad(quads_.text, thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color,
+                    quads_.add_text_line( thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color,
                                   sample, scrollbar::thumb_alpha);
                 }
                 else
@@ -646,12 +595,12 @@ class renderer_view_worker final
                     const auto v0 = static_cast<float>(thumb_region->y) * atlas_scale;
                     const auto v1 = static_cast<float>(thumb_region->y + scrollbar::mask_size) * atlas_scale;
                     const auto vm = static_cast<float>(thumb_region->y + scrollbar::mask_size / 2) * atlas_scale;
-                    add_mask_quad(quads_.text, thumb_x, geometry.thumb_y, thumb_width, cap, u0, v0, u1, vm, thumb_color,
+                    quads_.add_text_mask( thumb_x, geometry.thumb_y, thumb_width, cap, u0, v0, u1, vm, thumb_color,
                                   scrollbar::thumb_alpha);
-                    add_mask_quad(quads_.text, thumb_x, geometry.thumb_y + cap, thumb_width,
+                    quads_.add_text_mask( thumb_x, geometry.thumb_y + cap, thumb_width,
                                   std::max(0.0f, geometry.thumb_height - cap * 2.0f), u0, vm, u1, vm, thumb_color,
                                   scrollbar::thumb_alpha);
-                    add_mask_quad(quads_.text, thumb_x, geometry.thumb_y + geometry.thumb_height - cap, thumb_width, cap,
+                    quads_.add_text_mask( thumb_x, geometry.thumb_y + geometry.thumb_height - cap, thumb_width, cap,
                                   u0, vm, u1, v1, thumb_color, scrollbar::thumb_alpha);
                 }
 
@@ -670,9 +619,9 @@ class renderer_view_worker final
                     const console_color pressed_arrow_color =
                         dark_theme ? console_color{0x63, 0x63, 0x63}
                                    : blend_color(arrow_color, console_color{255, 255, 255}, 0.5f);
-                    const auto *up = glyphs_.atlas.find_or_add_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size,
+                    const auto *up = glyphs_.find_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size,
                                                              up_mask);
-                    const auto *down = glyphs_.atlas.find_or_add_mask(scrollbar::arrow_down_mask_key, scrollbar::mask_size, scrollbar::mask_size,
+                    const auto *down = glyphs_.find_mask(scrollbar::arrow_down_mask_key, scrollbar::mask_size, scrollbar::mask_size,
                                                                down_mask);
                     for (int i = 0; i < 2; ++i)
                     {
@@ -691,7 +640,7 @@ class renderer_view_worker final
                                                    : client_height - arrow_margin - arrow_height;
                         const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
                         const auto color = pressed ? pressed_arrow_color : arrow_color;
-                        add_mask_quad(quads_.text, std::round(arrow_center - draw_width * 0.5f),
+                        quads_.add_text_mask( std::round(arrow_center - draw_width * 0.5f),
                                       std::round(draw_y), draw_width, draw_height, u0, v0,
                                       static_cast<float>(region->x + scrollbar::mask_size) * atlas_scale,
                                       static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, color,
@@ -743,8 +692,6 @@ class renderer_view_worker final
             if (snapshot_.provider != nullptr && snapshot_.provider(snapshot_.provider_context, next))
             {
                 snapshot_.view = std::move(next);
-                row_cache_.dirty_full = snapshot_.view.dirty_full;
-                row_cache_.dirty_rows = snapshot_.view.dirty_rows;
                 view_rows_dirty_ = true;
                 scroll_.history_size = snapshot_.view.history_size();
                 cursor_dirty = true;
@@ -754,8 +701,6 @@ class renderer_view_worker final
             if (snapshot_.source.try_pop(next))
             {
                 snapshot_.view = std::move(next);
-                row_cache_.dirty_full = snapshot_.view.dirty_full;
-                row_cache_.dirty_rows = snapshot_.view.dirty_rows;
                 view_rows_dirty_ = true;
                 scroll_.history_size = snapshot_.view.history_size();
                 cursor_dirty = true;
@@ -815,7 +760,7 @@ class renderer_view_worker final
             {
                 dpi_ = dpi;
                 text_.set_size(config_.font.size * static_cast<float>(dpi_) / 96.0f);
-                glyphs_.atlas.reset();
+                glyphs_.reset();
                 cursor_dirty = true;
             }
             const auto metrics = text_.metrics();
@@ -849,7 +794,7 @@ class renderer_view_worker final
                     assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
                     grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) | static_cast<std::uint64_t>(desired_rows), std::memory_order_relaxed);
                     thread_host_.grid_event().set();
-                    row_cache_.cell_state.assign(columns * (rows + 1), screen::cell{});
+                    row_cache_.reset(columns, rows);
                     resized = true;
                 }
 
@@ -962,18 +907,18 @@ class renderer_view_worker final
                     const auto fraction_pixels =
                         pixels - static_cast<double>(whole) * row_height_px;
                     const bool extra = fraction_pixels > 0.01;
-                    snapshot_.view.copy_scrolled_rows(whole + (extra ? 1U : 0U), row_cache_.scroll_rows, row_cache_.styles, extra ? 1U : 0U);
+                    row_cache_.prepare_scrolled_rows(snapshot_.view, whole + (extra ? 1U : 0U), extra ? 1U : 0U);
                     scroll_.pixels = pixels;
                     scroll_.current_row.store(whole, std::memory_order_relaxed);
                     scroll_.fraction = extra ? 1.0 - fraction_pixels / row_height_px : 0.0;
                     view_rows_dirty_ = false;
                     scroll_.history_size = history;
-                    scroll_.display_rows = row_cache_.scroll_rows.size();
+                    scroll_.display_rows = row_cache_.scroll_row_count();
                     changed = true;
                 }
                 else
                 {
-                    changed = snapshot_.view.copy_updates(row_cache_.updates, row_cache_.styles);
+                    changed = row_cache_.prepare_updates(snapshot_.view) != 0;
                 }
 
                 cursor = snapshot_.view.state().cursor();
@@ -1063,14 +1008,14 @@ class renderer_view_worker final
                 else if (changed && !scroll_changed)
                 {
                     const auto scan_row = [&](std::size_t y) {
-                        if (y >= row_cache_.updates.size() || y >= rows)
+                        if (y >= row_cache_.update_count() || y >= rows)
                             return;
-                        const auto &row = row_cache_.updates[y];
+                        const auto &row = row_cache_.update_row(y);
                         if (row.cells.empty())
                             return;
                         for (std::size_t x = 0; x < columns; ++x)
                         {
-                            if (row.cells[x] != row_cache_.cell_state[y * columns + x])
+                            if (row.cells[x] != row_cache_.cell_at(x, y, columns))
                             {
                                 include(0, static_cast<LONG>(std::floor(static_cast<float>(y) * static_cast<float>(row_height_px))),
                                         static_cast<LONG>(width),
@@ -1079,16 +1024,7 @@ class renderer_view_worker final
                             }
                         }
                     };
-                    if (row_cache_.dirty_full)
-                    {
-                        for (std::size_t y = 0; y < row_cache_.updates.size() && y < rows; ++y)
-                            scan_row(y);
-                    }
-                    else
-                    {
-                        for (const auto y : row_cache_.dirty_rows)
-                            scan_row(y);
-                    }
+                    row_cache_.visit_dirty_rows(rows, scan_row);
                 }
                 if (cursor_changed || blink_changed)
                 {
@@ -1153,11 +1089,11 @@ class renderer_view_worker final
                 {
                     if (scroll_changed || scroll_.pixels > 0.0)
                     {
-                        apply_scrolled_rows();
+                        row_cache_.apply_prepared_scrolled_rows(columns, rows);
                     }
                     else if (changed)
                     {
-                        apply_updates();
+                        row_cache_.apply_prepared_updates(columns, rows);
                     }
                     if (changed && text_changed_callback_)
                     {
@@ -1165,31 +1101,33 @@ class renderer_view_worker final
                     }
                     if (atlas_upload_requested_.exchange(false, std::memory_order_relaxed))
                     {
-                        glyphs_.atlas.mark_dirty();
-                        glyphs_.color_atlas.mark_dirty();
+                        glyphs_.mark_dirty();
                     }
                     if (redraw_requested || changed)
                     {
-                        LOG2("redraw rows: %zu %zu %zu %zu %zu changed=%d screen=%04x cell0=%04x", row_nonspace(0),
-                             row_nonspace(1), row_nonspace(2), row_nonspace(3), row_nonspace(rows - 1), changed ? 1 : 0,
-                             snapshot_.view.buffer().at(0, 0).primary(), row_cache_.cell_state[0].primary());
+                        LOG2("redraw rows: %zu %zu %zu %zu %zu changed=%d screen=%04x cell0=%04x",
+                             row_cache_.row_nonspace(columns, 0), row_cache_.row_nonspace(columns, 1),
+                             row_cache_.row_nonspace(columns, 2), row_cache_.row_nonspace(columns, 3),
+                             row_cache_.row_nonspace(columns, rows - 1), changed ? 1 : 0,
+                             snapshot_.view.buffer().at(0, 0).primary(),
+                             row_cache_.cell_at(0, 0, columns).primary());
                     }
                     if (dirty_valid)
                     {
                         renderer_.set_present_dirty_rect(dirty_rect);
                     }
 
-                    if (only_blink_change && quads_.cursor_index < quads_.text.size())
+                    if (only_blink_change && quads_.cursor_index() < quads_.text_count())
                     {
-                        quads_.text[quads_.cursor_index].a = draw_cursor_ ? 1.0f : 0.0f;
-                        renderer_.set_text_quads(quads_.text);
+                        quads_.set_cursor_alpha(draw_cursor_ ? 1.0f : 0.0f);
+                        quads_.submit(renderer_);
                         renderer_.render();
                     }
                     else
                     {
                         build_quads();
-                        renderer_.set_text_texture(glyphs_.atlas.pixels(), glyphs_.atlas.size(), glyphs_.atlas.size());
-                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text.size(), quads_.color.size(), scroll_.fraction);
+                        renderer_.set_text_texture(glyphs_.atlas_pixels(), glyphs_.atlas_size(), glyphs_.atlas_size());
+                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(), scroll_.fraction);
                         renderer_.render();
                     }
                     if (renderer_.device_lost())
