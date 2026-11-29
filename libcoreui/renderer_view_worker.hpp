@@ -319,7 +319,7 @@ class renderer_view_worker final
 
     DWORD wait_timeout() const noexcept
     {
-        return renderer_wait::blink_timeout(config_, has_blinking_text_, focused_, cursor_, selection_, composition_,
+        return renderer_wait::blink_timeout(config_, has_blinking_text_, focused_, cursor_, composition_,
                                             scroll_.pixels());
     }
 
@@ -574,7 +574,7 @@ class renderer_view_worker final
             frame_hover_changed_ || scrollbar_was_animating || frame_scrollbar_animating_;
         blink_on_ = frame_blink_on_;
         text_blink_on_ = frame_text_blink_on_;
-        draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 && !selection_.active &&
+        draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 &&
                        composition_.empty() && (cursor_.blinking ? blink_on_ : true);
         frame_draw_cursor_ = draw_cursor_;
         frame_only_blink_change_ =
@@ -624,7 +624,8 @@ class renderer_view_worker final
 
         if (frame_only_blink_change_)
         {
-            overlay_quads_.set_cursor_alpha(frame_draw_cursor_ ? 1.0f : 0.0f);
+            build_cursor_quads();
+            compose_overlay_quads();
             return finish_present(presenter_.present_overlay(overlay_quads_));
         }
         else

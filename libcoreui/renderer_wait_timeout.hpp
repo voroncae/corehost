@@ -12,8 +12,8 @@
 namespace corehost::window::renderer_wait
 {
 inline DWORD blink_timeout(const corehost_config &config, bool has_blinking_text, bool focused,
-                           const screen::cursor_state &cursor, const screen::selection_range &selection,
-                           const utility::raw_u16buffer &composition, double scroll_pixels) noexcept
+                           const screen::cursor_state &cursor, const utility::raw_u16buffer &composition,
+                           double scroll_pixels) noexcept
 {
     DWORD timeout = INFINITE;
     if (config.text.blink_enable && config.cursor.blink_rate != 0 && has_blinking_text && focused &&
@@ -24,7 +24,7 @@ inline DWORD blink_timeout(const corehost_config &config, bool has_blinking_text
         timeout = std::min<DWORD>(timeout, static_cast<DWORD>(interval - phase));
     }
     if (config.cursor.blink && config.cursor.blink_rate != 0 && !config.accessibility.reduce_motion && focused &&
-        cursor.visible && cursor.blinking && !selection.active && composition.empty() && scroll_pixels == 0.0)
+        cursor.visible && cursor.blinking && composition.empty() && scroll_pixels == 0.0)
     {
         const auto interval = std::max<std::uint64_t>(1, config.cursor.blink_rate);
         const auto phase = static_cast<DWORD>(::GetTickCount64() % interval);
