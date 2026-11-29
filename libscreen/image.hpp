@@ -95,7 +95,7 @@ class image_table final
     }
 
   private:
-    std::vector<image_fragment> fragments_{{}};
+    utility::raw_byte_vector<image_fragment> fragments_{{}};
     std::flat_map<image_fragment, std::uint32_t> ids_;
     std::flat_map<std::uint32_t, image_pixels> bitmaps_;
     std::flat_map<std::uint32_t, std::uint64_t> generations_;

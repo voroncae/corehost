@@ -268,7 +268,7 @@ class console_state final
     bool win32_input_changed{};
     bool echo_line_feed{};
     private_mode_set private_modes;
-    std::vector<std::pair<std::uint16_t, bool>> private_mode_changes;
+    utility::raw_byte_vector<std::pair<std::uint16_t, bool>> private_mode_changes;
     std::uint32_t output_code_page{};
     std::uint32_t font_index{};
     coord font_size{8, 12};
@@ -368,7 +368,7 @@ class console_state final
         private_mode_changes.emplace_back(mode, enabled);
     }
 
-    [[nodiscard]] std::vector<std::pair<std::uint16_t, bool>> take_private_modes()
+    [[nodiscard]] utility::raw_byte_vector<std::pair<std::uint16_t, bool>> take_private_modes()
     {
         return std::move(private_mode_changes);
     }

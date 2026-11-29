@@ -93,7 +93,7 @@ class style_table final
     }
 
   private:
-    std::vector<text_style> styles_{text_style{}};
+    utility::raw_byte_vector<text_style> styles_{text_style{}};
     std::flat_map<text_style, cell_style> ids_;
 };
 

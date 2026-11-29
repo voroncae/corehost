@@ -2935,7 +2935,7 @@ class console_api final
     utility::raw_u16string text_buffer_;
     utility::raw_u16string alias_exe_scratch_;
     utility::raw_u16string history_selection_;
-    std::vector<std::u16string_view> alias_exes_seen_;
+    utility::raw_byte_vector<std::u16string_view> alias_exes_seen_;
     utility::raw_byte_vector<std::int32_t> ctrl_targets_;
     // Large enough for one complete terminal reply (for example an OSC 4
     // palette response) expanded into key down/up records.
@@ -2951,7 +2951,7 @@ class console_api final
     pending_read_kind pending_read_kind_{};
     bool input_read_{};
     bool cancel_pending_{};
-    std::vector<std::pair<DWORD, DWORD>> ctrl_events_;
+    utility::raw_byte_vector<std::pair<DWORD, DWORD>> ctrl_events_;
 };
 
 } // namespace corehost::consoleapi
