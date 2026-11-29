@@ -336,6 +336,11 @@ class real_window_app final
         case window_input_event::kind::text: {
             scrollbar_focused_ = false;
             stop_scroll_repeat();
+            if (kernel_.screen().alternate_active() && (event.control || event.alt) &&
+                (event.character == u'\b' || event.character == u'\x7f'))
+            {
+                return false;
+            }
             if (vt_input_active() && event.character == u'\b')
             {
                 if (event.control)
@@ -425,7 +430,8 @@ class real_window_app final
             {
                 scrollbar_focused_ = false;
             }
-            if (event.control && (event.character == u'C' || event.character == u'c'))
+            if (!kernel_.screen().alternate_active() && event.control &&
+                (event.character == u'C' || event.character == u'c'))
             {
                 const auto &selection = kernel_.state().selection();
                 if (selection.active &&
@@ -439,7 +445,8 @@ class real_window_app final
                 }
                 return false;
             }
-            if (event.control && (event.character == u'V' || event.character == u'v'))
+            if (!kernel_.screen().alternate_active() && event.control &&
+                (event.character == u'V' || event.character == u'v'))
             {
                 paste_clipboard();
                 return false;
