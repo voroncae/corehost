@@ -32,7 +32,7 @@ class window_tsf_input final
         };
 
         kind type{};
-        utility::raw_u16string text;
+        utility::raw_u16buffer text;
     };
 
     explicit window_tsf_input(HWND window, std::int32_t candidate_offset_cells = 2, bool enabled = true)
@@ -82,7 +82,7 @@ class window_tsf_input final
     {
         event value;
         value.type = kind;
-        value.text.assign(text);
+        value.text.assign(text.begin(), text.end());
         (void)mailbox_.try_push(std::move(value));
     }
 

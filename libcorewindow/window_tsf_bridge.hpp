@@ -33,12 +33,12 @@ class window_tsf_bridge final
         case window_input_event::kind::commit:
             if (!event.text.empty())
             {
-                input_.feed_input(event.text);
+                input_.feed_input(std::u16string_view{event.text.data(), event.text.size()});
             }
             composition_.clear();
             break;
         case window_input_event::kind::composition:
-            composition_ = std::move(event.text);
+            composition_.assign(event.text.begin(), event.text.end());
             break;
         default:
             break;

@@ -484,7 +484,7 @@ class real_window_app final
             return false;
         case window_input_event::kind::commit:
             composition_.clear();
-            kernel_ingress_.feed_input(event.text);
+            kernel_ingress_.feed_input(std::u16string_view{event.text.data(), event.text.size()});
             return false;
         case window_input_event::kind::resize:
             renderer_.request_redraw();
@@ -495,7 +495,7 @@ class real_window_app final
         case window_input_event::kind::close:
             return true;
         case window_input_event::kind::composition:
-            composition_ = event.text;
+            composition_.assign(event.text.begin(), event.text.end());
             return false;
         case window_input_event::kind::focus:
             focused_ = event.focused;

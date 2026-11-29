@@ -19,6 +19,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include "utility/raw_buffer.hpp"
 
 namespace corehost::window
 {
@@ -48,7 +49,7 @@ struct window_input_event
     kind type{};
     mouse_button button{};
     char16_t character{};
-    std::u16string text;
+    utility::raw_u16buffer text;
     std::int16_t width{};
     std::int16_t height{};
     bool focused{};
@@ -295,7 +296,7 @@ class real_window_source final
             event.type = tsf_event.type == window_tsf_input::event::kind::commit
                              ? window_input_event::kind::commit
                              : window_input_event::kind::composition;
-            event.text = std::move(tsf_event.text);
+            event.text.assign(tsf_event.text.begin(), tsf_event.text.end());
             (void)mailbox_.try_push(std::move(event));
         }
     }
