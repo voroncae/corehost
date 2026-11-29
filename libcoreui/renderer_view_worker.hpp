@@ -705,42 +705,9 @@ class renderer_view_worker final
 
     bool recover_renderer()
     {
-        static constexpr std::array<DWORD, 4> retry_delays{0, 500, 2000, 8000};
-        for (const auto delay : retry_delays)
-        {
-            if (delay != 0)
-            {
-                const auto wait = win32::wait_one(thread_host_.stop_event(), delay);
-                if (wait.signaled() || wait.abandoned())
-                {
-                    return false;
-                }
-            }
-
-            LOG2("device lost recovery attempt delay=%u", static_cast<unsigned>(delay));
-            try
-            {
-                renderer_.reset();
-                renderer_.initialize(window_);
-                renderer_device_recovery::apply_text_correction(renderer_, text_, config_.font);
-                const auto &clear = palette().default_background;
-                renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f,
-                                          static_cast<float>(clear.g) / 255.0f,
-                                          static_cast<float>(clear.b) / 255.0f,
-                                          transparent_background_ ? 0.0f : 1.0f);
-                glyphs_.atlas.reset();
-                glyphs_.color_atlas.mark_dirty();
-                force_full_redraw_ = true;
-                LOG2("device lost recovery succeeded delay=%u", static_cast<unsigned>(delay));
-                return true;
-            }
-            catch (const winrt::hresult_error &error)
-            {
-                LOG2("device lost recovery failed delay=%u hr=%08x", static_cast<unsigned>(delay),
-                     static_cast<unsigned>(error.code()));
-            }
-        }
-        return false;
+        return renderer_device_recovery::recover_renderer(renderer_, window_, text_, glyphs_, config_.font, palette(),
+                                                          transparent_background_, force_full_redraw_,
+                                                          thread_host_.stop_event());
     }
 
     DWORD wait_timeout() const noexcept
