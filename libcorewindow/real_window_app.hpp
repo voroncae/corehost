@@ -1167,10 +1167,11 @@ class real_window_app final
             stop_scroll_repeat();
         }
         auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_);
+        const bool text_changed = view.dirty_full || !view.dirty_rows.empty();
         view.set_scrollbar_hovered(scrollbar_hovered_);
         renderer_.submit(std::move(view));
 
-        if (config_.accessibility.uia_enable)
+        if (config_.accessibility.uia_enable && (text_changed || !uia_text_initialized_))
         {
             auto document = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_);
             document.set_scrollbar_hovered(scrollbar_hovered_);
@@ -1178,6 +1179,7 @@ class real_window_app final
                 std::unique_lock<win32::srwlock> lock{uia_mutex_};
                 uia_view_ = std::move(document);
             }
+            uia_text_initialized_ = true;
             if (uia_events_)
             {
                 (void)uia_events_->NotifyTextChanged();
@@ -1267,6 +1269,7 @@ class real_window_app final
     utility::raw_u16buffer composition_;
     win32::event quit_{win32::create_tag, true, false};
     bool stopped_{};
+    bool uia_text_initialized_{};
 };
 
 } // namespace corehost::window
