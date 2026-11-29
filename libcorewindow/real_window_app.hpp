@@ -664,7 +664,7 @@ class real_window_app final
         if ((::GetKeyState(VK_CONTROL) & 0x8000) != 0)
             code += 16;
 
-        std::u16string sequence;
+        utility::raw_u16string sequence;
         sequence.push_back(u'\x1b');
         sequence.push_back(u'[');
         sequence.push_back(u'<');
@@ -679,11 +679,7 @@ class real_window_app final
         sequence.push_back(release ? u'm' : u'M');
         kernel_.input().push(consoleinput::input_event{
             .type = consoleinput::input_event_type::text,
-            .text = [&sequence] {
-                utility::raw_u16string text;
-                text.assign(sequence.begin(), sequence.end());
-                return text;
-            }(),
+            .text = std::move(sequence),
         });
         input_event_.set();
     }
