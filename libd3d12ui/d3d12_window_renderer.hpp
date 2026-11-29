@@ -78,15 +78,15 @@ class d3d12_window_renderer final
     void reset() noexcept
     {
         initialized_ = false;
+        images_.reset();
+        text_textures_.reset();
+        pipelines_.reset();
+        layers_.reset();
+        commands_.reset();
         text_batch_.reset();
         device_ = {};
         width_ = 0;
         height_ = 0;
-    }
-
-    [[nodiscard]] bool initialized() const noexcept
-    {
-        return initialized_;
     }
 
     [[nodiscard]] bool device_lost() const noexcept
