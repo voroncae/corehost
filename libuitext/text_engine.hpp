@@ -200,11 +200,8 @@ class text_engine final
                 layout->SetFontStyle(DWRITE_FONT_STYLE_OBLIQUE, DWRITE_TEXT_RANGE{0, static_cast<UINT32>(text.size())}));
         }
 
-        if (mono_renderer_ == nullptr)
-        {
-            mono_renderer_ = winrt::make<run_renderer>(*this, false).as<IDWriteTextRenderer>();
-        }
-        winrt::check_hresult(layout->Draw(nullptr, mono_renderer_.get(), 0.0f, 0.0f));
+        auto renderer = winrt::make<run_renderer>(*this, false);
+        winrt::check_hresult(layout->Draw(nullptr, renderer.get(), 0.0f, 0.0f));
 
         out.reserve(regions_.size());
         for (const auto &region : regions_)
@@ -233,11 +230,8 @@ class text_engine final
             100000.0f, 100000.0f, layout.put()));
         apply_typography(layout.get());
 
-        if (color_renderer_ == nullptr)
-        {
-            color_renderer_ = winrt::make<run_renderer>(*this, true).as<IDWriteTextRenderer>();
-        }
-        winrt::check_hresult(layout->Draw(nullptr, color_renderer_.get(), 0.0f, 0.0f));
+        auto renderer = winrt::make<run_renderer>(*this, true);
+        winrt::check_hresult(layout->Draw(nullptr, renderer.get(), 0.0f, 0.0f));
 
         out.reserve(color_layers_.size());
         for (const auto &layer : color_layers_)
@@ -597,8 +591,6 @@ class text_engine final
     bool ligatures_{};
     cell_metrics metrics_{};
 
-    winrt::com_ptr<IDWriteTextRenderer> mono_renderer_;
-    winrt::com_ptr<IDWriteTextRenderer> color_renderer_;
     std::vector<glyph_region> regions_;
     std::vector<std::uint8_t> alpha_storage_;
     std::vector<color_layer> color_layers_;

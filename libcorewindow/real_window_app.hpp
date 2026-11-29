@@ -802,6 +802,10 @@ class real_window_app final
             hovered = event.mouse_x >= 0 && event.mouse_y >= 0 &&
                       event.mouse_x >= width - 20 && event.mouse_y < client.bottom;
         }
+        if (scrollbar_focused_ || dragging_scrollbar_)
+        {
+            hovered = true;
+        }
         if (hovered != scrollbar_hovered_)
         {
             scrollbar_hovered_ = hovered;
@@ -1044,7 +1048,12 @@ class real_window_app final
         const auto rows = kernel_.screen().height();
         const auto mouse_x = static_cast<std::size_t>(std::max<int>(0, event.mouse_x));
         const auto mouse_y = static_cast<std::size_t>(std::max<int>(0, event.mouse_y));
-        const auto cell_x = std::min(columns - 1, mouse_x * columns / client_width);
+        const auto scale = static_cast<float>(::GetDpiForWindow(window_.handle())) / 96.0f;
+        const auto content_width =
+            std::max(1.0f, static_cast<float>(client_width) - scrollbar::default_width * scale);
+        const auto cell_x =
+            std::min(columns - 1, static_cast<std::size_t>(static_cast<float>(mouse_x) *
+                                                          static_cast<float>(columns) / content_width));
         const auto cell_y = std::min(rows - 1, mouse_y * rows / client_height);
         const auto presented = renderer_.presented_scroll();
         const auto scroll_row = std::min(presented.row, presented.history);

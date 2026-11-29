@@ -148,6 +148,9 @@ inline void renderer_grid_painter::begin_frame(const frame &value, bool reset_gl
     cell_width_ = metrics.advance;
     cell_height_ = metrics.ascent + metrics.descent + metrics.line_gap;
     scroll_shift_ = -static_cast<float>(scroll_.fraction()) * cell_height_;
+    glyph_sample_ = 0.5f / static_cast<float>(glyphs_.atlas_size());
+    color_scale_ = 1.0f / static_cast<float>(glyphs_.color_atlas_size());
+    atlas_scale_ = 1.0f / static_cast<float>(glyphs_.atlas_size());
     build_composition_cells();
 }
 
