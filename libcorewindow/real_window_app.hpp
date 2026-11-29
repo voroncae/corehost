@@ -1168,13 +1168,13 @@ class real_window_app final
             dragging_scrollbar_ = false;
             stop_scroll_repeat();
         }
-        auto view = capture_renderer_view(kernel_, composition_, focused_);
+        auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_);
         view.set_scrollbar_hovered(scrollbar_hovered_);
         renderer_.submit(std::move(view));
 
         if (config_.accessibility.uia_enable)
         {
-            auto document = capture_renderer_view(kernel_, composition_, focused_);
+            auto document = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_);
             document.set_scrollbar_hovered(scrollbar_hovered_);
             {
                 std::unique_lock<win32::srwlock> lock{uia_mutex_};
@@ -1266,7 +1266,7 @@ class real_window_app final
     win32::event input_event_{win32::create_tag, true, false};
     win32::event damage_event_{win32::create_tag, false, false};
     renderer_view_worker renderer_;
-    std::u16string composition_;
+    utility::raw_u16buffer composition_;
     win32::event quit_{win32::create_tag, true, false};
     bool stopped_{};
     std::unique_ptr<win32::com_apartment> com_apartment_;

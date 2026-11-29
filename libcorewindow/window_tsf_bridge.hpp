@@ -52,13 +52,13 @@ class window_tsf_bridge final
 
     [[nodiscard]] std::u16string_view composition() const noexcept
     {
-        return composition_;
+        return std::u16string_view{composition_.data(), composition_.size()};
     }
 
   private:
     real_window_source &source_;
     InputFeed &input_;
-    std::u16string composition_;
+    utility::raw_u16buffer composition_;
 };
 
 } // namespace corehost::window
