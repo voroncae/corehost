@@ -2,6 +2,7 @@
 
 #include "source_mailbox.hpp"
 #include "window_tsf_input.hpp"
+#include "utility/abi_string.hpp"
 
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
@@ -163,12 +164,15 @@ class real_window_source final
 
     void run()
     {
-        const auto class_name = std::wstring{L"CorehostRealWindowSource"} + std::to_wstring(::GetCurrentProcessId());
+        std::u16string class_name{u"CorehostRealWindowSource"};
+        const auto process_id = std::to_string(::GetCurrentProcessId());
+        class_name.append(process_id.begin(), process_id.end());
+        const auto class_name_wide = utility::to_win32(class_name);
         WNDCLASSEXW window_class{};
         window_class.cbSize = sizeof(window_class);
         window_class.lpfnWndProc = &real_window_source::window_proc;
         window_class.hInstance = ::GetModuleHandleW(nullptr);
-        window_class.lpszClassName = class_name.c_str();
+        window_class.lpszClassName = class_name_wide.c_str();
         window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
         window_class.hIcon = static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
                                                              ::GetSystemMetrics(SM_CXICON),
@@ -182,7 +186,7 @@ class real_window_source final
             return;
         }
 
-        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, class_name.c_str(), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, class_name_wide.c_str(), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                                   width_, height_, nullptr, nullptr, window_class.hInstance, this);
         ready_.set();
         if (hwnd_ == nullptr)
