@@ -30,7 +30,7 @@ int main()
 
     corehost::window::window_input_event composition;
     composition.type = corehost::window::window_input_event::kind::composition;
-    composition.text = u"ni";
+    composition.text.assign({u'n', u'i'});
     bridge.handle(std::move(composition));
     if (bridge.composition() != u"ni")
     {
@@ -40,7 +40,7 @@ int main()
 
     corehost::window::window_input_event commit;
     commit.type = corehost::window::window_input_event::kind::commit;
-    commit.text = u"你";
+    commit.text.assign({u'你'});
     bridge.handle(std::move(commit));
     if (input.text != u"你" || !bridge.composition().empty())
     {
