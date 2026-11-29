@@ -10,6 +10,7 @@
 #include "renderer_view_source.hpp"
 #include "renderer_row_applier.hpp"
 #include "renderer_row_cache.hpp"
+#include "renderer_quad_cache.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -438,10 +439,10 @@ class renderer_view_worker final
         has_blinking_text_ = false;
         atlas_.begin_frame();
         color_atlas_.begin_frame();
-        quads_.clear();
-        color_quads_.clear();
-        image_quads_.clear();
-        cursor_quad_index_ = std::numeric_limits<std::size_t>::max();
+        quads_.text.clear();
+        quads_.color.clear();
+        quads_.image.clear();
+        quads_.cursor_index = std::numeric_limits<std::size_t>::max();
         const auto metrics = text_.metrics();
         const auto cell_width = metrics.advance;
         const auto cell_height = metrics.ascent + metrics.descent + metrics.line_gap;
@@ -540,14 +541,14 @@ class renderer_view_worker final
                         .v1 = sample,
                     };
                     set_tint(background_quad, background);
-                    quads_.push_back(background_quad);
+                    quads_.text.push_back(background_quad);
                 }
 
                 if (composition_cell)
                 {
                     const auto composition_color =
                         blend_color(palette().default_foreground, palette().default_background, 0.25f);
-                    add_line_quad(quads_, static_cast<float>(x) * cell_width,
+                    add_line_quad(quads_.text, static_cast<float>(x) * cell_width,
                                   static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
                                   cell_height, composition_color, sample, 1.0f);
                 }
@@ -562,7 +563,7 @@ class renderer_view_worker final
                     {
                         const auto selection_color =
                             blend_color(palette().default_foreground, palette().default_background, 0.35f);
-                        add_line_quad(quads_, static_cast<float>(x) * cell_width,
+                        add_line_quad(quads_.text, static_cast<float>(x) * cell_width,
                                       static_cast<float>(y) * cell_height + scroll_shift, cell_width * cell_span,
                                       cell_height, selection_color, sample, 1.0f);
                     }
@@ -582,7 +583,7 @@ class renderer_view_worker final
                     const auto width = cell_width * cell_span;
                     const auto top = static_cast<float>(y) * cell_height + metrics.ascent + 1.0f + scroll_shift;
                     const auto solid = [&](float line_top) {
-                        add_line_quad(quads_, left, line_top, width, 1.0f, line_color, sample, text_alpha);
+                        add_line_quad(quads_.text, left, line_top, width, 1.0f, line_color, sample, text_alpha);
                     };
                     switch (config_.text.underline)
                     {
@@ -593,14 +594,14 @@ class renderer_view_worker final
                     case text_underline_style::dotted:
                         for (float offset = 0.0f; offset < width; offset += 4.0f)
                         {
-                            add_line_quad(quads_, left + offset, top, std::min(2.0f, width - offset), 1.0f,
+                            add_line_quad(quads_.text, left + offset, top, std::min(2.0f, width - offset), 1.0f,
                                           line_color, sample, text_alpha);
                         }
                         break;
                     case text_underline_style::dashed:
                         for (float offset = 0.0f; offset < width; offset += 7.0f)
                         {
-                            add_line_quad(quads_, left + offset, top, std::min(4.0f, width - offset), 1.0f,
+                            add_line_quad(quads_.text, left + offset, top, std::min(4.0f, width - offset), 1.0f,
                                           line_color, sample, text_alpha);
                         }
                         break;
@@ -617,16 +618,16 @@ class renderer_view_worker final
                     const auto left = static_cast<float>(x) * cell_width;
                     const auto width = cell_width * cell_span;
                     const auto top = static_cast<float>(y) * cell_height + metrics.ascent * 0.5f + scroll_shift;
-                    add_line_quad(quads_, left, top, width, 1.0f, line_color, sample, text_alpha);
+                    add_line_quad(quads_.text, left, top, width, 1.0f, line_color, sample, text_alpha);
                     if (config_.text.strikethrough == text_strikethrough_style::double_underline)
                     {
-                        add_line_quad(quads_, left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
+                        add_line_quad(quads_.text, left, top + 2.0f, width, 1.0f, line_color, sample, text_alpha);
                     }
                 }
 
                 if (hovered_hyperlink_ != screen::no_cell_hyperlink && cell.hyperlink() == hovered_hyperlink_)
                 {
-                    add_line_quad(quads_, static_cast<float>(x) * cell_width,
+                    add_line_quad(quads_.text, static_cast<float>(x) * cell_width,
                                   static_cast<float>(y) * cell_height + metrics.ascent + 2.0f + scroll_shift,
                                   cell_width * cell_span, 1.0f, foreground, sample, 1.0f);
                 }
@@ -671,7 +672,7 @@ class renderer_view_worker final
                                     .u1 = 1.0f,
                                     .v1 = 1.0f,
                                 };
-                                image_quads_.push_back(d3d12ui::image_quad{image_id, quad});
+                                quads_.image.push_back(d3d12ui::image_quad{image_id, quad});
                             }
                         }
                     }
@@ -727,7 +728,7 @@ class renderer_view_worker final
                                                      ? console_color{255, 255, 255}
                                                      : foreground,
                                      text_alpha);
-                            color_quads_.push_back(color_quad);
+                            quads_.color.push_back(color_quad);
                         }
                         continue;
                     }
@@ -771,7 +772,7 @@ class renderer_view_worker final
                          text_quad.y, text_quad.width, text_quad.height, text_quad.u0, text_quad.v0, foreground.r,
                          foreground.g, foreground.b);
                 }
-                quads_.push_back(text_quad);
+                quads_.text.push_back(text_quad);
             }
         }
 
@@ -835,8 +836,8 @@ class renderer_view_worker final
                 .v1 = sample,
             };
             set_tint(cursor_quad, cursor_color);
-            cursor_quad_index_ = quads_.size();
-            quads_.push_back(cursor_quad);
+            quads_.cursor_index = quads_.text.size();
+            quads_.text.push_back(cursor_quad);
         }
 
         if (history_size_ != 0 && !view_.alternate_active())
@@ -863,14 +864,14 @@ class renderer_view_worker final
                 const auto thumb_x = client_width - scrollbar::thumb_right_margin * scale - thumb_width;
                 if (expand > 0.0f)
                 {
-                    add_line_quad(quads_, client_width - scrollbar_width, 0.0f, scrollbar_width, client_height,
+                    add_line_quad(quads_.text, client_width - scrollbar_width, 0.0f, scrollbar_width, client_height,
                                   thumb_color, sample, scrollbar::track_alpha * expand);
                 }
                 static const auto thumb_mask = make_thumb_mask();
                 const auto *thumb_region = atlas_.find_or_add_mask(scrollbar::thumb_mask_key, static_cast<std::uint32_t>(scrollbar::mask_size), static_cast<std::uint32_t>(scrollbar::mask_size), thumb_mask);
                 if (thumb_region == nullptr)
                 {
-                    add_line_quad(quads_, thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color,
+                    add_line_quad(quads_.text, thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color,
                                   sample, scrollbar::thumb_alpha);
                 }
                 else
@@ -882,12 +883,12 @@ class renderer_view_worker final
                     const auto v0 = static_cast<float>(thumb_region->y) * atlas_scale;
                     const auto v1 = static_cast<float>(thumb_region->y + scrollbar::mask_size) * atlas_scale;
                     const auto vm = static_cast<float>(thumb_region->y + scrollbar::mask_size / 2) * atlas_scale;
-                    add_mask_quad(quads_, thumb_x, geometry.thumb_y, thumb_width, cap, u0, v0, u1, vm, thumb_color,
+                    add_mask_quad(quads_.text, thumb_x, geometry.thumb_y, thumb_width, cap, u0, v0, u1, vm, thumb_color,
                                   scrollbar::thumb_alpha);
-                    add_mask_quad(quads_, thumb_x, geometry.thumb_y + cap, thumb_width,
+                    add_mask_quad(quads_.text, thumb_x, geometry.thumb_y + cap, thumb_width,
                                   std::max(0.0f, geometry.thumb_height - cap * 2.0f), u0, vm, u1, vm, thumb_color,
                                   scrollbar::thumb_alpha);
-                    add_mask_quad(quads_, thumb_x, geometry.thumb_y + geometry.thumb_height - cap, thumb_width, cap,
+                    add_mask_quad(quads_.text, thumb_x, geometry.thumb_y + geometry.thumb_height - cap, thumb_width, cap,
                                   u0, vm, u1, v1, thumb_color, scrollbar::thumb_alpha);
                 }
 
@@ -927,7 +928,7 @@ class renderer_view_worker final
                                                    : client_height - arrow_margin - arrow_height;
                         const auto draw_y = base_y + (arrow_height - draw_height) * 0.5f;
                         const auto color = pressed ? pressed_arrow_color : arrow_color;
-                        add_mask_quad(quads_, std::round(arrow_center - draw_width * 0.5f),
+                        add_mask_quad(quads_.text, std::round(arrow_center - draw_width * 0.5f),
                                       std::round(draw_y), draw_width, draw_height, u0, v0,
                                       static_cast<float>(region->x + scrollbar::mask_size) * atlas_scale,
                                       static_cast<float>(region->y + scrollbar::mask_size) * atlas_scale, color,
@@ -942,14 +943,14 @@ class renderer_view_worker final
             renderer_.set_text_texture(atlas_.pixels(), atlas_.size(), atlas_.size());
             atlas_.clear_dirty();
         }
-        renderer_.set_text_quads(quads_);
+        renderer_.set_text_quads(quads_.text);
 
         if (color_atlas_.dirty())
         {
             renderer_.set_color_text_texture(color_atlas_.pixels(), color_atlas_.size(), color_atlas_.size());
             color_atlas_.clear_dirty();
         }
-        renderer_.set_color_text_quads(color_quads_);
+        renderer_.set_color_text_quads(quads_.color);
 
         for (auto it = image_generations_.begin(); it != image_generations_.end();)
         {
@@ -963,8 +964,8 @@ class renderer_view_worker final
                 ++it;
             }
         }
-        LOG2("image cache textures=%zu quads=%zu", image_generations_.size(), image_quads_.size());
-        renderer_.set_image_quads(image_quads_);
+        LOG2("image cache textures=%zu quads=%zu", image_generations_.size(), quads_.image.size());
+        renderer_.set_image_quads(quads_.image);
     }
 
     void apply_text_correction()
@@ -1513,17 +1514,17 @@ class renderer_view_worker final
                         renderer_.set_present_dirty_rect(dirty_rect);
                     }
 
-                    if (only_blink_change && cursor_quad_index_ < quads_.size())
+                    if (only_blink_change && quads_.cursor_index < quads_.text.size())
                     {
-                        quads_[cursor_quad_index_].a = draw_cursor_ ? 1.0f : 0.0f;
-                        renderer_.set_text_quads(quads_);
+                        quads_.text[quads_.cursor_index].a = draw_cursor_ ? 1.0f : 0.0f;
+                        renderer_.set_text_quads(quads_.text);
                         renderer_.render();
                     }
                     else
                     {
                         build_quads();
                         renderer_.set_text_texture(atlas_.pixels(), atlas_.size(), atlas_.size());
-                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.size(), color_quads_.size(), scroll_fraction_);
+                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text.size(), quads_.color.size(), scroll_fraction_);
                         renderer_.render();
                     }
                     if (renderer_.device_lost())
@@ -1611,6 +1612,7 @@ class renderer_view_worker final
     std::flat_set<std::uint32_t> visible_images_;
     utility::raw_u16buffer fallback_title_;
     renderer_row_cache row_cache_;
+    renderer_quad_cache quads_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
@@ -1625,10 +1627,6 @@ class renderer_view_worker final
     bool text_blink_on_{true};
     bool has_blinking_text_{};
     bool draw_cursor_{true};
-    utility::raw_byte_vector<d3d12ui::text_quad> quads_;
-    utility::raw_byte_vector<d3d12ui::text_quad> color_quads_;
-    utility::raw_byte_vector<d3d12ui::image_quad> image_quads_;
-    std::size_t cursor_quad_index_{std::numeric_limits<std::size_t>::max()};
     std::flat_map<std::uint32_t, std::uint64_t> image_generations_;
     double scroll_pixels_{};
     double scroll_fraction_{};
