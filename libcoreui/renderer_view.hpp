@@ -354,7 +354,8 @@ class renderer_view final
 }
 
 [[nodiscard]] inline renderer_view capture_renderer_view(corehost::console::console_kernel &source,
-                                                          std::u16string_view composition = {}, bool focused = false)
+                                                          std::u16string_view composition = {}, bool focused = false,
+                                                          bool copy_rows = true)
 {
     renderer_view view{source.screen().width(), source.screen().height()};
     view.dirty_full = source.screen().alternate_active() || source.screen().has_pending_scroll();
@@ -394,16 +395,20 @@ class renderer_view final
         view.images.push_back(std::move(image));
     }
 
-    view.rows.resize(view.height);
+    if (copy_rows)
+    {
+        view.rows.resize(view.height);
+        for (auto &row : view.rows)
+            row.cells.resize(view.width);
+    }
     for (std::size_t y = 0; y < view.height; ++y)
     {
-        auto &row = view.rows[y];
-        row.cells.resize(view.width);
         for (std::size_t x = 0; x < view.width; ++x)
         {
             const auto &value = source.screen().at(x, y);
-            auto &target = row.cells[x];
-            target.value = value;
+            renderer_cell *target = copy_rows ? &view.rows[y].cells[x] : nullptr;
+            if (target != nullptr)
+                target->value = value;
             if (value.has_image())
             {
                 (void)view.buffer().write_image(x, y, value.image_fragment_id(), value.style(),
@@ -412,7 +417,8 @@ class renderer_view final
                 continue;
             }
             const auto cluster = source.screen().cluster_of(y, value);
-            target.cluster.assign(cluster.begin(), cluster.end());
+            if (target != nullptr)
+                target->cluster.assign(cluster.begin(), cluster.end());
             if (!cluster.empty())
             {
                 (void)view.buffer().write_cluster(x, y, cluster, value.style(),

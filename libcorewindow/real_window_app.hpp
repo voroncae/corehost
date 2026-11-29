@@ -1166,14 +1166,14 @@ class real_window_app final
             dragging_scrollbar_ = false;
             stop_scroll_repeat();
         }
-        auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_);
+        auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_, false);
         const bool text_changed = view.dirty_full || !view.dirty_rows.empty();
         view.set_scrollbar_hovered(scrollbar_hovered_);
         renderer_.submit(std::move(view));
 
         if (config_.accessibility.uia_enable && (text_changed || !uia_text_initialized_))
         {
-            auto document = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_);
+            auto document = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_, false);
             document.set_scrollbar_hovered(scrollbar_hovered_);
             {
                 std::unique_lock<win32::srwlock> lock{uia_mutex_};
