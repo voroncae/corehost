@@ -144,8 +144,6 @@ class real_window_app final
     void start()
     {
 
-
-        com_apartment_ = std::make_unique<win32::com_apartment>(COINIT_APARTMENTTHREADED);
         LOG2("app start window");
         window_.start();
         LOG2("app window created");
@@ -281,6 +279,7 @@ class real_window_app final
 
     void run()
     {
+        win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
         start();
         wait();
     }
@@ -1221,7 +1220,6 @@ class real_window_app final
         renderer_.stop();
         
         window_.stop_and_join();
-        com_apartment_.reset();
         
     }
 
@@ -1265,7 +1263,6 @@ class real_window_app final
     utility::raw_u16buffer composition_;
     win32::event quit_{win32::create_tag, true, false};
     bool stopped_{};
-    std::unique_ptr<win32::com_apartment> com_apartment_;
 };
 
 } // namespace corehost::window

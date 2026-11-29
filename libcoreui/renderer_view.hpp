@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <span>
 #include <string>
 #include <utility>
@@ -44,7 +43,7 @@ class renderer_view final
 {
   public:
     renderer_view(std::size_t width, std::size_t height)
-        : width{width}, height{height}, screen_{std::make_unique<screen::screen_buffer>(width, height)},
+        : width{width}, height{height}, screen_{width, height},
           state_{width, height}
     {
     }
@@ -56,12 +55,12 @@ class renderer_view final
 
     [[nodiscard]] screen::screen_buffer &buffer() noexcept
     {
-        return *screen_;
+        return screen_;
     }
 
     [[nodiscard]] const screen::screen_buffer &buffer() const noexcept
     {
-        return *screen_;
+        return screen_;
     }
 
     [[nodiscard]] bool alternate_active() const noexcept
@@ -105,7 +104,7 @@ class renderer_view final
 
     [[nodiscard]] std::size_t history_size() const noexcept
     {
-        return screen_->history_size();
+        return screen_.history_size();
     }
 
     [[nodiscard]] double scroll_pixels() const noexcept
@@ -161,21 +160,21 @@ class renderer_view final
 
     [[nodiscard]] screen::cell cell_at_virtual(std::size_t y, std::size_t x) const
     {
-        if (y < screen_->history_size())
+        if (y < screen_.history_size())
         {
-            const auto line = screen_->history_line(y);
+            const auto line = screen_.history_line(y);
             return x < line.size() ? line[x] : screen::cell::blank(screen::default_cell_style);
         }
-        return screen_->at(x, y - screen_->history_size());
+        return screen_.at(x, y - screen_.history_size());
     }
 
     [[nodiscard]] std::span<const char16_t> cluster_at_virtual(std::size_t y, const screen::cell &value) const
     {
-        if (y < screen_->history_size())
+        if (y < screen_.history_size())
         {
-            return screen_->history_cluster_of(y, value);
+            return screen_.history_cluster_of(y, value);
         }
-        return screen_->cluster_of(y - screen_->history_size(), value);
+        return screen_.cluster_of(y - screen_.history_size(), value);
     }
     void scroll_by_pixels(double pixels) noexcept
     {
@@ -196,7 +195,7 @@ class renderer_view final
 
     void resize(std::size_t new_width, std::size_t new_height)
     {
-        screen_->resize(new_width, new_height, state_.default_style, true);
+        screen_.resize(new_width, new_height, state_.default_style, true);
         state_.resize(new_width, new_height);
         width = new_width;
         height = new_height;
@@ -205,11 +204,11 @@ class renderer_view final
     bool copy_updates(std::vector<screen::row_block> &rows, screen::style_table &styles)
     {
         rows.clear();
-        styles = screen_->styles();
-        rows.resize(screen_->height());
-        for (std::size_t y = 0; y < screen_->height(); ++y)
+        styles = screen_.styles();
+        rows.resize(screen_.height());
+        for (std::size_t y = 0; y < screen_.height(); ++y)
         {
-            rows[y] = screen_->block(y);
+            rows[y] = screen_.block(y);
         }
         return true;
     }
@@ -218,29 +217,29 @@ class renderer_view final
                             std::size_t extra_rows = 0)
     {
         rows.clear();
-        styles = screen_->styles();
-        const auto history = screen_->history_size();
+        styles = screen_.styles();
+        const auto history = screen_.history_size();
         const auto start = history - std::min(whole, history);
-        const auto output_rows = screen_->height() + extra_rows;
+        const auto output_rows = screen_.height() + extra_rows;
         rows.resize(output_rows);
         for (std::size_t y = 0; y < output_rows; ++y)
         {
             const auto virtual_y = start + y;
             if (virtual_y < history)
             {
-                const auto line = screen_->history_line(virtual_y);
+                const auto line = screen_.history_line(virtual_y);
                 rows[y].cells.assign(line.begin(), line.end());
-                rows[y].state.flags = screen_->history_flags(virtual_y);
-                rows[y].state.command_exit_code = screen_->history_command_exit_code(virtual_y).value_or(
+                rows[y].state.flags = screen_.history_flags(virtual_y);
+                rows[y].state.command_exit_code = screen_.history_command_exit_code(virtual_y).value_or(
                     screen::no_command_exit_code);
-                rows[y].graphemes = screen_->history_graphemes(virtual_y);
+                rows[y].graphemes = screen_.history_graphemes(virtual_y);
             }
             else
             {
                 const auto screen_y = virtual_y - history;
-                if (screen_y < screen_->height())
+                if (screen_y < screen_.height())
                 {
-                    rows[y] = screen_->block(screen_y);
+                    rows[y] = screen_.block(screen_y);
                 }
             }
         }
@@ -262,7 +261,7 @@ class renderer_view final
     float scroll_row_height_{1.0f};
 
   private:
-    std::unique_ptr<screen::screen_buffer> screen_;
+    screen::screen_buffer screen_;
     screen::console_state state_;
     bool alternate_active_{};
 };

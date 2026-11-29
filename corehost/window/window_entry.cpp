@@ -7,6 +7,7 @@
 
 #include "console_ctrl.hpp"
 #include "ntapi/condrv.hpp"
+#include "win32/com_apartment.hpp"
 
 #include <Windows.h>
 
@@ -31,6 +32,7 @@ void window_entry(win32::u16cstring_view title, std::u16string client_command_li
                                                  static_cast<short>(initial_columns),
                                                  static_cast<short>(initial_rows), effective,
                                                  transport_stop.view()};
+    win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
     LOG2("window_entry app start");
     app.start();
     LOG2("window_entry app started");

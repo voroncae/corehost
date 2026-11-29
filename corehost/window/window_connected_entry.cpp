@@ -4,6 +4,7 @@
 #include "libcorewindow/real_window_app.hpp"
 
 #include "utility/log.hpp"
+#include "win32/com_apartment.hpp"
 #include "win32/event.hpp"
 
 namespace corehost::window
@@ -20,6 +21,7 @@ void window_connected_entry(win32::handle_view server, coreio::io_msg &initial_c
                                                  static_cast<short>(width > 0 ? width : effective.console.initial_cols),
                                                  static_cast<short>(height > 0 ? height : effective.console.initial_rows),
                                                  effective, transport_stop.view()};
+    win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
     LOG2("window connected entry start");
     app.start();
     app.wait();

@@ -15,7 +15,7 @@
 #include <UIAutomationCoreApi.h>
 
 #include <cstdint>
-#include <memory>
+#include <optional>
 #include <mutex>
 #include <string>
 #include <algorithm>
@@ -204,7 +204,7 @@ class real_window_source final
         win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
         if (enable_tsf_)
         {
-            tsf_ = std::make_unique<window_tsf_input>(hwnd_);
+            tsf_.emplace(hwnd_);
         }
 
         MSG message{};
@@ -515,7 +515,7 @@ class real_window_source final
     int minimum_track_height_{};
     bool enable_tsf_{};
     HWND hwnd_{};
-    std::unique_ptr<window_tsf_input> tsf_;
+    std::optional<window_tsf_input> tsf_;
     win32::srwlock tsf_lock_;
     win32::event ready_{win32::create_tag, true, false};
     coreio::source_mailbox<window_input_event> mailbox_;
