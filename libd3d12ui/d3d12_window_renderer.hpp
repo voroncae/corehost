@@ -19,7 +19,6 @@
 #include "d3d12_image_cache.hpp"
 #include "d3d12_text_texture_cache.hpp"
 #include "d3d12_command_context.hpp"
-#include "d3d12_frame_composer.hpp"
 
 #include <array>
 #include <cassert>
@@ -188,8 +187,15 @@ class d3d12_window_renderer final
         {
             return device_result::success;
         }
-        return composer_.render_overlay(commands_, layers_, pipelines_, text_batch_, width_, height_,
-                                        grayscale_enhanced_contrast_, gamma_ratios_);
+        UINT index{};
+        D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
+        const auto record_result = commands_.record(
+            [&](ID3D12GraphicsCommandList *command_list) { return encode_overlay(command_list, rtv, index); });
+        if (record_result != device_result::success)
+        {
+            return record_result;
+        }
+        return layers_.present(true, index, nullptr);
     }
 
     device_result render()
@@ -198,22 +204,68 @@ class d3d12_window_renderer final
         {
             return device_result::success;
         }
+        UINT index{};
+        D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
+        const auto record_result = commands_.record(
+            [&](ID3D12GraphicsCommandList *command_list) { return encode_base(command_list, rtv, index); });
+        if (record_result != device_result::success)
+        {
+            return record_result;
+        }
 
-        RECT dirty_rect = dirty_rect_;
-        const bool use_dirty_rect = present_dirty_supported_ && has_dirty_rect_ && dirty_rect.left < dirty_rect.right &&
-                                    dirty_rect.top < dirty_rect.bottom;
-        const auto result = composer_.render_base(commands_, layers_, pipelines_, text_batch_, images_, width_, height_,
-                                                  clear_color_, use_dirty_rect ? &dirty_rect : nullptr,
-                                                  grayscale_enhanced_contrast_, gamma_ratios_);
-        if (result == device_result::success)
+        const bool use_dirty_rect = present_dirty_supported_ && has_dirty_rect_ && dirty_rect_.left < dirty_rect_.right &&
+                                    dirty_rect_.top < dirty_rect_.bottom;
+        const auto present_result = layers_.present(false, index, use_dirty_rect ? &dirty_rect_ : nullptr);
+        if (present_result == device_result::success)
         {
             has_dirty_rect_ = false;
         }
-        return result;
+        return present_result;
     }
   private:
 
 
+    device_result encode_overlay(ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE &rtv,
+                                 UINT &index)
+    {
+        if (const auto result = layers_.begin_frame(true, command_list, rtv, index);
+            result != device_result::success)
+        {
+            return result;
+        }
+        const float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        command_list->ClearRenderTargetView(rtv, transparent, 0, nullptr);
+        configure_frame(command_list, rtv);
+        text_batch_.draw_overlay(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_,
+                                 gamma_ratios_);
+        layers_.end_frame(true, command_list, index);
+        return device_result::success;
+    }
+
+    device_result encode_base(ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE &rtv, UINT &index)
+    {
+        if (const auto result = layers_.begin_frame(false, command_list, rtv, index);
+            result != device_result::success)
+        {
+            return result;
+        }
+        command_list->ClearRenderTargetView(rtv, clear_color_, 0, nullptr);
+        configure_frame(command_list, rtv);
+        text_batch_.draw_text(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_, gamma_ratios_);
+        text_batch_.draw_color(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_, gamma_ratios_);
+        images_.draw(command_list, width_, height_, pipelines_, grayscale_enhanced_contrast_, gamma_ratios_);
+        layers_.end_frame(false, command_list, index);
+        return device_result::success;
+    }
+
+    void configure_frame(ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE rtv) const
+    {
+        D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
+        D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
+        command_list->RSSetViewports(1, &viewport);
+        command_list->RSSetScissorRects(1, &scissor);
+        command_list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+    }
     device_result initialize_modules()
     {
         if (const auto result = create_device(); result != device_result::success) return result;
@@ -280,7 +332,6 @@ class d3d12_window_renderer final
     d3d12_text_quad_batch text_batch_;
     d3d12_image_cache images_;
     d3d12_text_texture_cache text_textures_;
-    d3d12_frame_composer composer_;
 
     // Frame-local presentation state.
     HWND window_{};
