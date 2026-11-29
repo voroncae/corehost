@@ -21,15 +21,7 @@ void window_connected_entry(win32::handle_view server, coreio::io_msg &initial_c
                                                  static_cast<short>(height > 0 ? height : effective.console.initial_rows),
                                                  effective, transport_stop.view()};
     LOG2("window connected entry start");
-    try
-    {
-        app.start();
-    }
-    catch (const std::exception &error)
-    {
-        LOG2("window connected entry start failed: %s", error.what());
-        return;
-    }
+    app.start();
     app.wait();
     LOG2("window connected entry done");
 }
