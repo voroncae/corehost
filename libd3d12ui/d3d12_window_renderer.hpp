@@ -16,6 +16,8 @@
 #include "d3d12_pipeline_cache.hpp"
 #include "d3d12_quad_types.hpp"
 #include "d3d12_text_quad_batch.hpp"
+#include "d3d12_image_cache.hpp"
+#include "d3d12_text_texture_cache.hpp"
 
 #include <array>
 #include <cassert>
@@ -79,17 +81,7 @@ class d3d12_window_renderer final
         command_list_ = {};
         allocator_ = {};
         fence_ = {};
-        text_texture_ = {};
-        color_text_texture_ = {};
         text_batch_.reset();
-        image_quads_.clear();
-        image_textures_.clear();
-        free_image_descriptors_.clear();
-        image_next_descriptor_ = 0;
-        image_srv_heap_ = {};
-        image_srv_size_ = 0;
-        texture_width_ = 0;
-        texture_height_ = 0;
         queue_ = {};
         device_ = {};
         fence_event_.clear();
@@ -109,180 +101,38 @@ class d3d12_window_renderer final
 
     device_result set_text_texture(std::span<const std::uint8_t> alpha, UINT width, UINT height)
     {
-        assert(initialized_);
-        assert(width > 0 && height > 0);
-        assert(alpha.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-
-        wait_for_gpu();
-        text_texture_ = {};
-
-        D3D12_HEAP_PROPERTIES heap{};
-        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-
-        D3D12_RESOURCE_DESC desc{};
-        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        desc.Width = width;
-        desc.Height = height;
-        desc.DepthOrArraySize = 1;
-        desc.MipLevels = 1;
-        desc.Format = DXGI_FORMAT_R8_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-        if (const auto check_value = check_result((device_->CreateCommittedResource(
-            &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-            IID_PPV_ARGS(text_texture_.put())))); check_value != device_result::success) { return check_value; }
-
-        const auto row_pitch = (width + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
-                               ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
-        const auto upload_size = static_cast<UINT64>(row_pitch) * height;
-
-        D3D12_HEAP_PROPERTIES upload_heap{};
-        upload_heap.Type = D3D12_HEAP_TYPE_UPLOAD;
-        D3D12_RESOURCE_DESC upload_desc{};
-        upload_desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        upload_desc.Width = upload_size;
-        upload_desc.Height = 1;
-        upload_desc.DepthOrArraySize = 1;
-        upload_desc.MipLevels = 1;
-        upload_desc.Format = DXGI_FORMAT_UNKNOWN;
-        upload_desc.SampleDesc.Count = 1;
-        upload_desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        winrt::com_ptr<ID3D12Resource> upload;
-        if (const auto check_value = check_result((device_->CreateCommittedResource(
-            &upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(upload.put())))); check_value != device_result::success) { return check_value; }
-
-        void *mapped = nullptr;
-        if (const auto check_value = check_result((upload->Map(0, nullptr, &mapped))); check_value != device_result::success) { return check_value; }
-        for (UINT row = 0; row < height; ++row)
+        if (!initialized_)
         {
-            std::memcpy(static_cast<std::uint8_t *>(mapped) + static_cast<std::size_t>(row) * row_pitch,
-                        alpha.data() + static_cast<std::size_t>(row) * width, width);
+            return device_result::failed;
         }
-        upload->Unmap(0, nullptr);
-
-        if (const auto check_value = check_result((allocator_->Reset())); check_value != device_result::success) { return check_value; }
-        if (const auto check_value = check_result((command_list_->Reset(allocator_.get(), nullptr))); check_value != device_result::success) { return check_value; }
-
-        D3D12_TEXTURE_COPY_LOCATION destination{};
-        destination.pResource = text_texture_.get();
-        destination.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-        destination.SubresourceIndex = 0;
-        D3D12_TEXTURE_COPY_LOCATION source{};
-        source.pResource = upload.get();
-        source.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-        source.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8_UNORM;
-        source.PlacedFootprint.Footprint.Width = width;
-        source.PlacedFootprint.Footprint.Height = height;
-        source.PlacedFootprint.Footprint.Depth = 1;
-        source.PlacedFootprint.Footprint.RowPitch = row_pitch;
-        command_list_->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
-
-        D3D12_RESOURCE_BARRIER barrier{};
-        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barrier.Transition.pResource = text_texture_.get();
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        command_list_->ResourceBarrier(1, &barrier);
-        if (const auto check_value = check_result((command_list_->Close())); check_value != device_result::success) { return check_value; }
-        ID3D12CommandList *lists[] = {command_list_.get()};
-        queue_->ExecuteCommandLists(1, lists);
-        wait_for_gpu();
-
-        pipelines_.write_text_srv(text_texture_.get());
-        texture_width_ = width;
-        texture_height_ = height;
+        if (const auto result = wait_for_gpu(); result != device_result::success) return result;
+        if (const auto result = text_textures_.upload_text(device_.get(), allocator_.get(), command_list_.get(),
+                                                           queue_.get(), pipelines_, alpha, width, height,
+                                                           [this] { return wait_for_gpu(); });
+            result != device_result::success)
+        {
+            return result;
+        }
+        return wait_for_gpu();
     }
 
     device_result set_color_text_texture(std::span<const std::uint8_t> rgba, UINT width, UINT height)
     {
-        assert(initialized_);
-        assert(width > 0 && height > 0);
-        assert(rgba.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
-
-        wait_for_gpu();
-        color_text_texture_ = {};
-
-        D3D12_HEAP_PROPERTIES heap{};
-        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-
-        D3D12_RESOURCE_DESC desc{};
-        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        desc.Width = width;
-        desc.Height = height;
-        desc.DepthOrArraySize = 1;
-        desc.MipLevels = 1;
-        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-        if (const auto check_value = check_result((device_->CreateCommittedResource(
-            &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-            IID_PPV_ARGS(color_text_texture_.put())))); check_value != device_result::success) { return check_value; }
-
-        const auto row_bytes = static_cast<UINT>(width) * 4;
-        const auto row_pitch = (row_bytes + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
-                               ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
-        const auto upload_size = static_cast<UINT64>(row_pitch) * height;
-
-        D3D12_HEAP_PROPERTIES upload_heap{};
-        upload_heap.Type = D3D12_HEAP_TYPE_UPLOAD;
-        D3D12_RESOURCE_DESC upload_desc{};
-        upload_desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        upload_desc.Width = upload_size;
-        upload_desc.Height = 1;
-        upload_desc.DepthOrArraySize = 1;
-        upload_desc.MipLevels = 1;
-        upload_desc.Format = DXGI_FORMAT_UNKNOWN;
-        upload_desc.SampleDesc.Count = 1;
-        upload_desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        winrt::com_ptr<ID3D12Resource> upload;
-        if (const auto check_value = check_result((device_->CreateCommittedResource(
-            &upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(upload.put())))); check_value != device_result::success) { return check_value; }
-
-        void *mapped = nullptr;
-        if (const auto check_value = check_result((upload->Map(0, nullptr, &mapped))); check_value != device_result::success) { return check_value; }
-        for (UINT row = 0; row < height; ++row)
+        if (!initialized_)
         {
-            std::memcpy(static_cast<std::uint8_t *>(mapped) + static_cast<std::size_t>(row) * row_pitch,
-                        rgba.data() + static_cast<std::size_t>(row) * row_bytes, row_bytes);
+            return device_result::failed;
         }
-        upload->Unmap(0, nullptr);
-
-        if (const auto check_value = check_result((allocator_->Reset())); check_value != device_result::success) { return check_value; }
-        if (const auto check_value = check_result((command_list_->Reset(allocator_.get(), nullptr))); check_value != device_result::success) { return check_value; }
-
-        D3D12_TEXTURE_COPY_LOCATION destination{};
-        destination.pResource = color_text_texture_.get();
-        destination.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-        destination.SubresourceIndex = 0;
-        D3D12_TEXTURE_COPY_LOCATION source{};
-        source.pResource = upload.get();
-        source.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-        source.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        source.PlacedFootprint.Footprint.Width = width;
-        source.PlacedFootprint.Footprint.Height = height;
-        source.PlacedFootprint.Footprint.Depth = 1;
-        source.PlacedFootprint.Footprint.RowPitch = row_pitch;
-        command_list_->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
-
-        D3D12_RESOURCE_BARRIER barrier{};
-        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barrier.Transition.pResource = color_text_texture_.get();
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        command_list_->ResourceBarrier(1, &barrier);
-        if (const auto check_value = check_result((command_list_->Close())); check_value != device_result::success) { return check_value; }
-        ID3D12CommandList *lists[] = {command_list_.get()};
-        queue_->ExecuteCommandLists(1, lists);
-        wait_for_gpu();
-
-        pipelines_.write_color_srv(color_text_texture_.get());
-        color_texture_width_ = width;
-        color_texture_height_ = height;
+        if (const auto result = wait_for_gpu(); result != device_result::success) return result;
+        if (const auto result = text_textures_.upload_color(device_.get(), allocator_.get(), command_list_.get(),
+                                                            queue_.get(), pipelines_, rgba, width, height,
+                                                            [this] { return wait_for_gpu(); });
+            result != device_result::success)
+        {
+            return result;
+        }
+        return wait_for_gpu();
     }
+
     void set_clear_color(float r, float g, float b, float a) noexcept
     {
         clear_color_[0] = r;
@@ -309,148 +159,29 @@ class d3d12_window_renderer final
 
     void set_image_quads(std::span<const image_quad> quads)
     {
-        image_quads_.assign(quads.begin(), quads.end());
+        images_.set_quads(quads);
     }
 
     device_result set_image_texture(std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height)
     {
-        if (!initialized_ || width == 0 || height == 0 ||
-            rgba.size() < static_cast<std::size_t>(width) * height * 4)
+        if (!initialized_)
         {
             return device_result::failed;
         }
-
-        wait_for_gpu();
-        if (image_srv_heap_ == nullptr)
+        if (const auto result = wait_for_gpu(); result != device_result::success) return result;
+        if (const auto result = images_.upload(device_.get(), allocator_.get(), command_list_.get(), queue_.get(),
+                                               texture_id, rgba, width, height,
+                                               [this] { return wait_for_gpu(); });
+            result != device_result::success)
         {
-            D3D12_DESCRIPTOR_HEAP_DESC heap_desc{};
-            heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-            heap_desc.NumDescriptors = image_srv_capacity;
-            heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-            if (const auto check_value = check_result((device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(image_srv_heap_.put())))); check_value != device_result::success) { return check_value; }
-            image_srv_size_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            return result;
         }
-
-        auto found = image_textures_.find(texture_id);
-        UINT descriptor_index{};
-        if (found != image_textures_.end())
-        {
-            descriptor_index = found->second.descriptor_index;
-            found->second.texture = {};
-        }
-        else
-        {
-            if (!free_image_descriptors_.empty())
-            {
-                descriptor_index = free_image_descriptors_.back();
-                free_image_descriptors_.pop_back();
-            }
-            else if (image_next_descriptor_ < image_srv_capacity)
-            {
-                descriptor_index = image_next_descriptor_++;
-            }
-            else
-            {
-                LOG2("image texture atlas full");
-                return device_result::failed;
-            }
-        }
-
-        D3D12_HEAP_PROPERTIES heap{};
-        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-        D3D12_RESOURCE_DESC resource_desc{};
-        resource_desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        resource_desc.Width = width;
-        resource_desc.Height = height;
-        resource_desc.DepthOrArraySize = 1;
-        resource_desc.MipLevels = 1;
-        resource_desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        resource_desc.SampleDesc.Count = 1;
-        winrt::com_ptr<ID3D12Resource> texture;
-        if (const auto check_value = check_result((device_->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &resource_desc,
-                                                              D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                                              IID_PPV_ARGS(texture.put())))); check_value != device_result::success) { return check_value; }
-
-        const auto row_pitch = static_cast<UINT>(width) * 4;
-        D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
-        footprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        footprint.Footprint.Width = width;
-        footprint.Footprint.Height = height;
-        footprint.Footprint.Depth = 1;
-        footprint.Footprint.RowPitch = row_pitch;
-        D3D12_RESOURCE_DESC upload_desc{};
-        upload_desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        upload_desc.Width = static_cast<UINT64>(row_pitch) * height;
-        upload_desc.Height = 1;
-        upload_desc.DepthOrArraySize = 1;
-        upload_desc.MipLevels = 1;
-        upload_desc.SampleDesc.Count = 1;
-        upload_desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        D3D12_HEAP_PROPERTIES upload_heap{};
-        upload_heap.Type = D3D12_HEAP_TYPE_UPLOAD;
-        winrt::com_ptr<ID3D12Resource> upload;
-        if (const auto check_value = check_result((device_->CreateCommittedResource(&upload_heap, D3D12_HEAP_FLAG_NONE, &upload_desc,
-                                                              D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                              IID_PPV_ARGS(upload.put())))); check_value != device_result::success) { return check_value; }
-
-        void *mapped{};
-        if (const auto check_value = check_result((upload->Map(0, nullptr, &mapped))); check_value != device_result::success) { return check_value; }
-        const auto *source = rgba.data();
-        auto *destination = static_cast<std::uint8_t *>(mapped);
-        for (UINT row = 0; row < height; ++row)
-        {
-            std::copy_n(source + static_cast<std::size_t>(row) * width * 4, row_pitch,
-                        destination + static_cast<std::size_t>(row) * row_pitch);
-        }
-        upload->Unmap(0, nullptr);
-
-        if (const auto check_value = check_result((allocator_->Reset())); check_value != device_result::success) { return check_value; }
-        if (const auto check_value = check_result((command_list_->Reset(allocator_.get(), nullptr))); check_value != device_result::success) { return check_value; }
-        D3D12_TEXTURE_COPY_LOCATION destination_location{};
-        destination_location.pResource = texture.get();
-        destination_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-        destination_location.SubresourceIndex = 0;
-        D3D12_TEXTURE_COPY_LOCATION source_location{};
-        source_location.pResource = upload.get();
-        source_location.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-        source_location.PlacedFootprint = footprint;
-        command_list_->CopyTextureRegion(&destination_location, 0, 0, 0, &source_location, nullptr);
-        D3D12_RESOURCE_BARRIER barrier{};
-        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barrier.Transition.pResource = texture.get();
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        command_list_->ResourceBarrier(1, &barrier);
-        if (const auto check_value = check_result((command_list_->Close())); check_value != device_result::success) { return check_value; }
-        ID3D12CommandList *lists[] = {command_list_.get()};
-        queue_->ExecuteCommandLists(1, lists);
-        wait_for_gpu();
-
-        D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
-        srv.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        srv.Texture2D.MipLevels = 1;
-        auto handle = image_srv_heap_->GetCPUDescriptorHandleForHeapStart();
-        handle.ptr += static_cast<SIZE_T>(descriptor_index) * image_srv_size_;
-        device_->CreateShaderResourceView(texture.get(), &srv, handle);
-
-        image_textures_.insert_or_assign(texture_id,
-                                         image_texture{std::move(texture), width, height, descriptor_index});
-        return device_result::success;
+        return wait_for_gpu();
     }
 
     void remove_image_texture(std::uint32_t texture_id)
     {
-        const auto found = image_textures_.find(texture_id);
-        if (found == image_textures_.end())
-        {
-            return;
-        }
-        wait_for_gpu();
-        free_image_descriptors_.push_back(found->second.descriptor_index);
-        image_textures_.erase(found);
+        images_.remove(texture_id);
     }
 
     void set_text_correction(float grayscale_enhanced_contrast, const std::array<float, 4> &gamma_ratios) noexcept
@@ -497,9 +228,7 @@ class d3d12_window_renderer final
         const float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         command_list_->ClearRenderTargetView(rtv, transparent, 0, nullptr);
 
-        if (text_texture_ && texture_width_ != 0 && texture_height_ != 0)
-        {
-            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f,
+        {            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f,
                                     1.0f};
             D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
             command_list_->RSSetViewports(1, &viewport);
@@ -534,9 +263,7 @@ class d3d12_window_renderer final
             result != device_result::success) return result;
         command_list_->ClearRenderTargetView(rtv, clear_color_, 0, nullptr);
 
-        if (text_texture_ && texture_width_ != 0 && texture_height_ != 0)
-        {
-            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
+        {            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
             D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
@@ -545,9 +272,7 @@ class d3d12_window_renderer final
                                   grayscale_enhanced_contrast_, gamma_ratios_);
         }
 
-        if (color_text_texture_ && color_texture_width_ != 0 && color_texture_height_ != 0)
-        {
-            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
+        {            D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
             D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
@@ -556,45 +281,14 @@ class d3d12_window_renderer final
                                    grayscale_enhanced_contrast_, gamma_ratios_);
         }
 
-        if (image_srv_heap_ && !image_quads_.empty())
         {
             D3D12_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
             D3D12_RECT scissor{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            pipelines_.bind_external_texture(command_list_.get(), image_srv_heap_.get(),
-                                            grayscale_enhanced_contrast_, gamma_ratios_);
-
-            for (const auto &image : image_quads_)
-            {
-                const auto found = image_textures_.find(image.texture_id);
-                if (found == image_textures_.end())
-                {
-                    continue;
-                }
-                auto descriptor = image_srv_heap_->GetGPUDescriptorHandleForHeapStart();
-                descriptor.ptr += static_cast<SIZE_T>(found->second.descriptor_index) * image_srv_size_;
-                command_list_->SetGraphicsRootDescriptorTable(1, descriptor);
-
-                const auto &quad = image.quad;
-                const float constants[12] = {
-                    (quad.x / static_cast<float>(width_)) * 2.0f - 1.0f,
-                    1.0f - (quad.y / static_cast<float>(height_)) * 2.0f,
-                    (quad.width / static_cast<float>(width_)) * 2.0f,
-                    -(quad.height / static_cast<float>(height_)) * 2.0f,
-                    quad.u0,
-                    quad.v0,
-                    quad.u1,
-                    quad.v1,
-                    quad.r,
-                    quad.g,
-                    quad.b,
-                    quad.a,
-                };
-                command_list_->SetGraphicsRoot32BitConstants(0, 12, constants, 0);
-                command_list_->DrawInstanced(4, 1, 0, 0);
-            }
+            images_.draw(command_list_.get(), width_, height_, pipelines_, grayscale_enhanced_contrast_,
+                         gamma_ratios_);
         }
 
         layers_.end_frame(false, command_list_.get(), index);
@@ -629,14 +323,6 @@ class d3d12_window_renderer final
         }
         winrt::throw_hresult(result);
     }
-    struct image_texture final
-    {
-        winrt::com_ptr<ID3D12Resource> texture;
-        UINT width{};
-        UINT height{};
-        UINT descriptor_index{};
-    };
-
     device_result create_device()
     {
         if (const auto check_value = check_result((::D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(device_.put())))); check_value != device_result::success) { return check_value; }
@@ -700,15 +386,10 @@ class d3d12_window_renderer final
     winrt::com_ptr<ID3D12Device> device_;
     winrt::com_ptr<ID3D12CommandQueue> queue_;
 
-    static constexpr UINT image_srv_capacity = 1024;
-    winrt::com_ptr<ID3D12DescriptorHeap> image_srv_heap_;
-    UINT image_srv_size_{};
-    UINT image_next_descriptor_{};
-    std::vector<UINT> free_image_descriptors_;
-    std::flat_map<std::uint32_t, image_texture> image_textures_;
-    std::vector<image_quad> image_quads_;
     d3d12_composition_layers layers_;
     d3d12_text_quad_batch text_batch_;
+    d3d12_image_cache images_;
+    d3d12_text_texture_cache text_textures_;
     d3d12_pipeline_cache pipelines_;
 
 
@@ -731,12 +412,6 @@ class d3d12_window_renderer final
 
 
 
-    winrt::com_ptr<ID3D12Resource> text_texture_;
-    winrt::com_ptr<ID3D12Resource> color_text_texture_;
-    UINT texture_width_{};
-    UINT texture_height_{};
-    UINT color_texture_width_{};
-    UINT color_texture_height_{};
     float clear_color_[4]{0.015f, 0.015f, 0.02f, 1.0f};
     float grayscale_enhanced_contrast_{};
     std::array<float, 4> gamma_ratios_{};
