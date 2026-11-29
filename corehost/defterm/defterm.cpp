@@ -15,6 +15,9 @@
 #include "win32/event.hpp"
 #include "win32/handle.hpp"
 #include "win32/wait.hpp"
+#ifdef COREHOST_WINDOW
+#include "window/window_connected_entry.hpp"
+#endif
 
 #include <cassert>
 #include <utility>
@@ -26,7 +29,7 @@ namespace corehost::defterm
 struct connect_decision final
 {
     bool start_terminal{};
-    bool connected{};
+    bool open_window{};
 };
 
 connect_decision handle_connect(win32::handle_view server, win32::handle_view input_event, coreio::io_msg &message)
@@ -36,25 +39,26 @@ connect_decision handle_connect(win32::handle_view server, win32::handle_view in
                            ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)
                            : nullptr;
 
-    if (info != nullptr && should_start_terminal_window(*info, false) && !env::is_elevated())
+    if (info != nullptr && should_start_terminal_window(*info, false))
     {
-        if (try_terminal_handoff(server, input_event, make_portable_attach_msg(message), client_pid))
+        if (!env::is_elevated() && try_terminal_handoff(server, input_event, make_portable_attach_msg(message), client_pid))
         {
             LOG("defterm: terminal handoff completed");
             return {.start_terminal = true};
         }
-    }
-
-    if (info != nullptr && should_start_terminal_window(*info, false))
-    {
-        // GUI was requested but no terminal accepted the handoff, or the
-        // process is elevated. Complete CONNECT and let the client see a
-        // broken console instead of leaving it waiting forever.
+#ifdef COREHOST_WINDOW
+        LOG("defterm: no terminal accepted handoff; using corehost window");
+        return {.open_window = true};
+#else
+        // GUI was requested but no terminal accepted the handoff. Complete
+        // CONNECT and let the client see a broken console instead of leaving
+        // it waiting forever.
         win32::handle input;
         win32::handle output;
         coreio::accept_connection(server, message, input, output);
         coreio::complete_io(server, message.complete);
         return {.start_terminal = true};
+#endif
     }
 
     return {};
@@ -98,6 +102,21 @@ void defterm_entry(std::uintptr_t condrv_handle)
         {
             return;
         }
+#ifdef COREHOST_WINDOW
+        if (decision.open_window)
+        {
+            const auto connect_width = message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
+                                           ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.X
+                                           : 120;
+            const auto connect_height = message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
+                                            ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.Y
+                                            : 30;
+            corehost::window::window_connected_entry(server.view(), message,
+                                                     static_cast<short>(connect_width > 0 ? connect_width : 120),
+                                                     static_cast<short>(connect_height > 0 ? connect_height : 30), config);
+            return;
+        }
+#endif
 
         const auto width = message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
                                ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.X

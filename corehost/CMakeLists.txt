@@ -60,8 +60,10 @@ add_executable(corehostw WIN32
     defterm/defterm.cpp
     defterm/signal.cpp
     comserver/com_server.cpp
+    comserver/window_com_server.cpp
     window/window_client_process.cpp
     window/window_entry.cpp
+    window/window_connected_entry.cpp
 )
 
 target_compile_definitions(corehostw PRIVATE COREHOST_WINDOW=1)
@@ -74,6 +76,8 @@ target_sources(corehostw
                 cli/console_arguments.hpp
                 window/window_client_process.hpp
                 window/window_entry.hpp
+                window/window_connected_entry.hpp
+                comserver/window_com_server.hpp
 )
 
 target_include_directories(corehostw PRIVATE

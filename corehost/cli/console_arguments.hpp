@@ -43,6 +43,7 @@ inline constexpr win32::wcstring_view inherit_cursor_arg = L"--inheritcursor";
 inline constexpr win32::wcstring_view feature_arg = L"--feature";
 inline constexpr win32::wcstring_view feature_pty_arg = L"pty";
 inline constexpr win32::wcstring_view com_server_arg = L"-Embedding";
+inline constexpr win32::wcstring_view window_arg = L"--window";
 inline constexpr win32::wcstring_view ambiguous_is_wide_arg = L"--ambiguousIsWide";
 inline constexpr win32::wcstring_view text_measurement_arg = L"--textMeasurement";
 inline constexpr win32::wcstring_view text_graphemes = L"graphemes";
@@ -118,6 +119,11 @@ class console_arguments
             if (token == com_server_arg)
             {
                 _run_as_com_server = true;
+                continue;
+            }
+            if (token == window_arg)
+            {
+                _window = true;
                 continue;
             }
             if (token.starts_with(filepath_leader_prefix))
@@ -222,6 +228,10 @@ class console_arguments
     {
         return _run_as_com_server;
     }
+    [[nodiscard]] bool window() const noexcept
+    {
+        return _window;
+    }
     [[nodiscard]] std::uintptr_t signal_handle() const noexcept
     {
         return _signal_handle;
@@ -320,6 +330,7 @@ class console_arguments
     bool _inherit_cursor = false;
     bool _ambiguous_is_wide = false;
     bool _run_as_com_server = false;
+    bool _window = false;
     short _width = 0;
     short _height = 0;
 

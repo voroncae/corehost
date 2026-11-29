@@ -19,14 +19,8 @@
 
 namespace corehost::window
 {
-void window_entry(win32::wcstring_view title, std::wstring client_command_line,
-                  const corehost_config &config)
+corehost_config resolve_window_config(const corehost_config &config)
 {
-    auto server = condrv::create_server_handle();
-    win32::event server_event{win32::create_tag, true, false};
-    win32::event transport_stop{win32::create_tag, true, false};
-    coreio::win32_transport transport{server.view(), server_event.view(), transport_stop.view()};
-
     corehost_config effective = config;
     wchar_t module_path[512]{};
     if (::GetModuleFileNameW(nullptr, module_path, static_cast<DWORD>(sizeof(module_path) / sizeof(module_path[0]))) != 0)
@@ -82,7 +76,18 @@ void window_entry(win32::wcstring_view title, std::wstring client_command_line,
     {
         effective.cursor.blink = false;
     }
+    return effective;
+}
 
+void window_entry(win32::wcstring_view title, std::wstring client_command_line,
+                  const corehost_config &config)
+{
+    auto server = condrv::create_server_handle();
+    win32::event server_event{win32::create_tag, true, false};
+    win32::event transport_stop{win32::create_tag, true, false};
+    coreio::win32_transport transport{server.view(), server_event.view(), transport_stop.view()};
+
+    const auto effective = resolve_window_config(config);
     const auto initial_columns = effective.console.initial_cols;
     const auto initial_rows = effective.console.initial_rows;
     real_window_app<coreio::win32_transport> app{transport, server.view(), nullptr,

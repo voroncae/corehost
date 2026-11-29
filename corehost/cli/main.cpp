@@ -13,6 +13,8 @@
 #include "libcorepty/conpty.hpp"
 #ifdef COREHOST_WINDOW
 #include "window/window_entry.hpp"
+#include "window/window_connected_entry.hpp"
+#include "comserver/window_com_server.hpp"
 #include "registry_config.hpp"
 #else
 #include "client/client.hpp"
@@ -28,6 +30,21 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
 
     if (args.com_server())
     {
+#ifdef COREHOST_WINDOW
+        if (args.window())
+        {
+            auto handoff = corehost::comserver::window_com_server_entry();
+            if (!handoff.server.valid())
+            {
+                LOG("COM window handoff failed");
+                return 0;
+            }
+            const auto config = corehost::window::load_config_from_registry();
+            corehost::window::window_connected_entry(handoff.server.view(), handoff.connect, handoff.width,
+                                                     handoff.height, config);
+            return 0;
+        }
+#endif
         auto handoff = corehost::comserver::com_server_entry();
         if (!handoff.server.valid())
         {
@@ -40,11 +57,13 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
                                         handoff.vt_in.view(), handoff.vt_out.view(), std::move(handoff.signal),
                                         handoff.width, handoff.height, false,
                                         corehost::screen::text_measurement::graphemes, true);
+        return 0;
     }
 
     if (const auto handle = args.condrv_handle(); handle != 0)
     {
         corehost::defterm::defterm_entry(handle);
+        return 0;
     }
 
     if (args.is_headless())
