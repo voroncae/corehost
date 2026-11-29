@@ -93,13 +93,15 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     if (cmdline.empty())
     {
         auto shell_info = shell::get_shell();
-        corehost::window::window_entry({shell_info.name.data(), shell_info.name.size()},
-                                              std::move(shell_info.path), config);
+        const auto title = corehost::utility::to_win32(shell_info.name);
+        corehost::window::window_entry({title.data(), title.size()},
+                                              corehost::utility::to_win32(shell_info.path), config);
     }
     else
     {
         auto shell_info = shell::get_shell();
-        corehost::window::window_entry({shell_info.name.data(), shell_info.name.size()},
+        const auto title = corehost::utility::to_win32(shell_info.name);
+        corehost::window::window_entry({title.data(), title.size()},
                                        corehost::utility::to_win32(cmdline), config);
     }
 #else
@@ -107,7 +109,9 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     if (cmdline.empty())
     {
         auto shell_info = shell::get_shell();
-        corehost::client::client_entry({shell_info.name.data(), shell_info.name.size()}, std::move(shell_info.path));
+        const auto title = corehost::utility::to_win32(shell_info.name);
+        corehost::client::client_entry({title.data(), title.size()},
+                                       corehost::utility::to_win32(shell_info.path));
     }
     else
     {

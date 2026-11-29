@@ -1,17 +1,20 @@
-
 #pragma once
 
 #include <windows.h>
 #include <shlobj.h>
+
+#include <array>
 #include <string>
-#include "win32/string.hpp"
+#include <string_view>
+
+#include "utility/abi_string.hpp"
 
 namespace shell
 {
 struct get_shell_result
 {
-    win32::wcstring_view name;
-    std::wstring path;
+    std::u16string_view name;
+    std::u16string path;
 };
 
 namespace details
@@ -56,9 +59,10 @@ class known_folder_path
 } // namespace details
 
 // Windows 商店应用的别名是一种特殊的重分析点
-inline bool file_exists(PCWSTR file_path) noexcept
+inline bool file_exists(std::u16string_view file_path) noexcept
 {
-    HANDLE hFile = ::CreateFileW(file_path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+    const auto wide_path = corehost::utility::to_win32(file_path);
+    HANDLE hFile = ::CreateFileW(wide_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                  FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     if (hFile != INVALID_HANDLE_VALUE)
     {
@@ -70,57 +74,58 @@ inline bool file_exists(PCWSTR file_path) noexcept
 
 inline get_shell_result get_shell() noexcept
 {
-    constexpr win32::wcstring_view prefix = L"\\\\?\\";
+    constexpr std::u16string_view prefix = u"\\\\?\\";
     // 直接假定存在pwsh别名，因此不需要判断是否安装了包
-    constexpr win32::wcstring_view pwsh_suffix = L"\\Microsoft\\WindowsApps\\pwsh.exe";
-    constexpr win32::wcstring_view powershell_suffix = L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-    constexpr win32::wcstring_view cmd_exe_suffix = L"\\cmd.exe";
+    constexpr std::u16string_view pwsh_suffix = u"\\Microsoft\\WindowsApps\\pwsh.exe";
+    constexpr std::u16string_view powershell_suffix = u"\\WindowsPowerShell\\v1.0\\powershell.exe";
+    constexpr std::u16string_view cmd_exe_suffix = u"\\cmd.exe";
 
     details::known_folder_path local_app_data(FOLDERID_LocalAppData);
     if (!local_app_data.empty())
     {
-        std::wstring pwsh_path;
-        pwsh_path.reserve(prefix.size() + local_app_data.size() + pwsh_suffix.size());
-        pwsh_path.assign(prefix.data(), prefix.size());
-        pwsh_path.append(local_app_data.c_str(), local_app_data.size());
-        pwsh_path.append(pwsh_suffix.data(), pwsh_suffix.size());
+        const auto folder = corehost::utility::from_win32({local_app_data.c_str(), local_app_data.size()});
+        std::u16string pwsh_path;
+        pwsh_path.reserve(prefix.size() + folder.size() + pwsh_suffix.size());
+        pwsh_path.append(prefix);
+        pwsh_path.append(folder);
+        pwsh_path.append(pwsh_suffix);
 
-        if (file_exists(pwsh_path.c_str()))
-            return {L"PowerShell", pwsh_path};
+        if (file_exists(pwsh_path))
+            return {u"PowerShell", std::move(pwsh_path)};
     }
 
     details::known_folder_path system_dir(FOLDERID_System);
     if (system_dir.empty())
         return {};
 
-    std::wstring powershell_path;
-    powershell_path.reserve(prefix.size() + system_dir.size() + powershell_suffix.size());
-    powershell_path.assign(prefix.data(), prefix.size());
-    powershell_path.append(system_dir.c_str(), system_dir.size());
-    powershell_path.append(powershell_suffix.data(), powershell_suffix.size());
-    if (file_exists(powershell_path.c_str()))
-        return {L"Windows PowerShell", powershell_path};
+    const auto system_folder = corehost::utility::from_win32({system_dir.c_str(), system_dir.size()});
+    std::u16string powershell_path;
+    powershell_path.reserve(prefix.size() + system_folder.size() + powershell_suffix.size());
+    powershell_path.append(prefix);
+    powershell_path.append(system_folder);
+    powershell_path.append(powershell_suffix);
+    if (file_exists(powershell_path))
+        return {u"Windows PowerShell", std::move(powershell_path)};
 
-    std::wstring cmd_path;
-    cmd_path.reserve(prefix.size() + system_dir.size() + cmd_exe_suffix.size());
-    cmd_path.assign(prefix.data(), prefix.size());
-    cmd_path.append(system_dir.c_str(), system_dir.size());
-    cmd_path.append(cmd_exe_suffix.data(), cmd_exe_suffix.size());
-    return {L"cmd", cmd_path};
+    std::u16string cmd_path;
+    cmd_path.reserve(prefix.size() + system_folder.size() + cmd_exe_suffix.size());
+    cmd_path.append(prefix);
+    cmd_path.append(system_folder);
+    cmd_path.append(cmd_exe_suffix);
+    return {u"cmd", std::move(cmd_path)};
 }
 
-inline std::wstring get_module_path() noexcept
+inline std::u16string get_module_path() noexcept
 {
-    std::wstring path;
-    path.resize_and_overwrite(32768, [&](wchar_t *buffer, size_t capacity) noexcept {
-        return static_cast<size_t>(::GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(capacity)));
-    });
-    return path;
+    std::array<char16_t, 32768> buffer{};
+    const auto length = ::GetModuleFileNameW(nullptr, reinterpret_cast<wchar_t *>(buffer.data()),
+                                             static_cast<DWORD>(buffer.size()));
+    return std::u16string(buffer.data(), length);
 }
 
-inline std::wstring get_module_dir_path() noexcept
+inline std::u16string get_module_dir_path() noexcept
 {
-    std::wstring module_path = get_module_path();
+    std::u16string module_path = get_module_path();
 
     if (module_path.empty())
         return {};
@@ -129,7 +134,7 @@ inline std::wstring get_module_dir_path() noexcept
     while (it != module_path.begin())
     {
         --it;
-        if (*it == L'\\')
+        if (*it == u'\\')
             break;
     }
 

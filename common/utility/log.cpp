@@ -6,6 +6,7 @@
 
 #include "shell/shell.hpp"
 #include "utility/temp_path.hpp"
+#include "utility/abi_string.hpp"
 #include "win32/string.hpp"
 
 #include <algorithm>
@@ -25,12 +26,12 @@ namespace corehost::log
 
 FILE *init_log_file() noexcept
 {
-    std::wstring exe_dir = shell::get_module_dir_path();
+    std::wstring exe_dir = corehost::utility::to_win32(shell::get_module_dir_path());
     auto lower_exe_dir = exe_dir;
     std::ranges::transform(lower_exe_dir, lower_exe_dir.begin(),
                            [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
     if (lower_exe_dir.find(L"\\system32") != std::wstring::npos)
-        exe_dir = utility::temp_directory();
+        exe_dir = ::utility::temp_directory();
 
     const auto now = std::time(nullptr);
     if (now == static_cast<std::time_t>(-1))
@@ -47,7 +48,7 @@ FILE *init_log_file() noexcept
 
     if (!::CreateDirectoryW(exe_dir.c_str(), nullptr) && ::GetLastError() != ERROR_ALREADY_EXISTS)
     {
-        exe_dir = utility::temp_directory();
+        exe_dir = ::utility::temp_directory();
         if (!exe_dir.empty() && exe_dir.back() != L'\\')
         {
             exe_dir.push_back(L'\\');

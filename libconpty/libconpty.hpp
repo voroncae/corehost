@@ -189,15 +189,15 @@ std::wstring FindSystemConhostPath([[maybe_unused]] bool native) noexcept
 std::wstring FindConsoleHostPath()
 {
 #ifndef USE_INBOX_CONHOST
-    auto modulePath = shell::get_module_dir_path();
-    auto modulePathSize = modulePath.size();
-    modulePath.append(L"corehost.exe");
-    if (shell::file_exists(modulePath.c_str()))
-        return modulePath;
-    modulePath.resize(modulePathSize);
-    modulePath.append(L"OpenConsole.exe");
-    if (shell::file_exists(modulePath.c_str()))
-        return modulePath;
+    const auto module_dir = shell::get_module_dir_path();
+    auto module_path = module_dir;
+    module_path.append(u"corehost.exe");
+    if (shell::file_exists(module_path))
+        return corehost::utility::to_win32(module_path);
+    module_path.resize(module_dir.size());
+    module_path.append(u"OpenConsole.exe");
+    if (shell::file_exists(module_path))
+        return corehost::utility::to_win32(module_path);
 #endif
 #if (_M_X64 || _M_ARM64)
     return FindSystemConhostPath(false);

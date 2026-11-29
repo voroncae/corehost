@@ -30,7 +30,7 @@ int main()
         config.window_behavior.scrollbar != scrollbar_visibility::auto_hide ||
         config.scrollback.lines != default_scrollback_lines ||
         config.clipboard.copy_ending != copy_line_ending::crlf || config.font.family_fallback_list.count != 1 ||
-        config.font.family_fallback_list.entries[0].family != L"Cascadia Mono" ||
+        config.font.family_fallback_list.entries[0].family != u"Cascadia Mono" ||
         config.mouse.scroll_multiplier != 3 || config.mouse.right_click != right_click_action::automatic ||
         !config.cursor.blink || config.cursor.blink_rate != 530 ||
         config.cursor.style != cursor_style::automatic)
@@ -83,7 +83,7 @@ int main()
     }
 
     if (config.font.family_fallback_list.count != 1 ||
-        config.font.family_fallback_list.entries[0].family != L"Cascadia Mono" ||
+        config.font.family_fallback_list.entries[0].family != u"Cascadia Mono" ||
         config.font.size != 16.0f || !config.font.color_emoji || config.font.ligatures ||
         config.font.variation[0].tag != corehost::uitext::font_axis_weight || config.font.variation[0].value != 400.0f ||
         config.font.variation_bold[0].value != 700.0f || config.font.variation_italic[2].value != 1.0f ||
