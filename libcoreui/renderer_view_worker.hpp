@@ -20,6 +20,7 @@
 #include "renderer_atlas_submit.hpp"
 #include "renderer_device_recovery.hpp"
 #include "renderer_wait_timeout.hpp"
+#include "renderer_snapshot_state.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -131,12 +132,12 @@ class renderer_view_worker final
         (void)::SetEvent(thread_host_.wake_event().get());
     }
 
-    using view_provider = bool (*)(void *context, renderer_view &view);
 
-    void set_view_provider(view_provider provider, void *context) noexcept
+
+    void set_view_provider(renderer_snapshot_state::view_provider provider, void *context) noexcept
     {
-        view_provider_ = provider;
-        view_provider_context_ = context;
+        snapshot_.provider = provider;
+        snapshot_.provider_context = context;
     }
 
     struct grid_dimensions final
@@ -173,7 +174,7 @@ class renderer_view_worker final
 
     void submit(renderer_view &&view)
     {
-        source_.submit(std::move(view));
+        snapshot_.source.submit(std::move(view));
     }
 
     void start(HWND window)
@@ -380,7 +381,7 @@ class renderer_view_worker final
                                           scroll_.pixels / static_cast<double>(cell_height);
                     const auto virtual_row =
                         static_cast<std::size_t>(std::max(0.0, std::floor(view_top + static_cast<double>(y))));
-                    if (view_.selection_contains(x, virtual_row))
+                    if (snapshot_.view.selection_contains(x, virtual_row))
                     {
                         const auto selection_color =
                             blend_color(palette().default_foreground, palette().default_background, 0.35f);
@@ -456,8 +457,8 @@ class renderer_view_worker final
                 if (cell.has_image())
                 {
                     LOG2("image cell x=%zu y=%zu", x, y);
-                    const auto *fragment = view_.buffer().image_of(cell);
-                    const auto *pixels = fragment ? view_.buffer().images().pixels(fragment->image_id) : nullptr;
+                    const auto *fragment = snapshot_.view.buffer().image_of(cell);
+                    const auto *pixels = fragment ? snapshot_.view.buffer().images().pixels(fragment->image_id) : nullptr;
                     LOG2("image data fragment=%p pixels=%p id=%u", fragment, pixels,
                          fragment ? fragment->image_id : 0);
                     if (config_.graphics.sixel && fragment != nullptr && pixels != nullptr && pixels->width != 0 && pixels->height != 0)
@@ -466,7 +467,7 @@ class renderer_view_worker final
                         visible_images.insert(image_id);
                         if (drawn_images.insert(image_id).second)
                         {
-                            const auto generation = view_.buffer().images().generation(image_id);
+                            const auto generation = snapshot_.view.buffer().images().generation(image_id);
                             const auto cached = glyphs_.image_generations.find(image_id);
                             if (cached == glyphs_.image_generations.end() || cached->second != generation)
                             {
@@ -602,7 +603,7 @@ class renderer_view_worker final
                                         columns, rows, cell_width, cell_height, scheme_, palette(),
                                         static_cast<float>(glyphs_.atlas.size()));
 
-        if (scroll_.history_size != 0 && !view_.alternate_active())
+        if (scroll_.history_size != 0 && !snapshot_.view.alternate_active())
         {
             const auto sample = 0.5f / static_cast<float>(glyphs_.atlas.size());
             const auto scale = static_cast<float>(dpi_) / 96.0f;
@@ -739,24 +740,24 @@ class renderer_view_worker final
                 break;
             }
 
-            if (view_provider_ != nullptr && view_provider_(view_provider_context_, next))
+            if (snapshot_.provider != nullptr && snapshot_.provider(snapshot_.provider_context, next))
             {
-                view_ = std::move(next);
-                row_cache_.dirty_full = view_.dirty_full;
-                row_cache_.dirty_rows = view_.dirty_rows;
+                snapshot_.view = std::move(next);
+                row_cache_.dirty_full = snapshot_.view.dirty_full;
+                row_cache_.dirty_rows = snapshot_.view.dirty_rows;
                 view_rows_dirty_ = true;
-                scroll_.history_size = view_.history_size();
+                scroll_.history_size = snapshot_.view.history_size();
                 cursor_dirty = true;
                 first_frame = true;
             }
 
-            if (source_.try_pop(next))
+            if (snapshot_.source.try_pop(next))
             {
-                view_ = std::move(next);
-                row_cache_.dirty_full = view_.dirty_full;
-                row_cache_.dirty_rows = view_.dirty_rows;
+                snapshot_.view = std::move(next);
+                row_cache_.dirty_full = snapshot_.view.dirty_full;
+                row_cache_.dirty_rows = snapshot_.view.dirty_rows;
                 view_rows_dirty_ = true;
-                scroll_.history_size = view_.history_size();
+                scroll_.history_size = snapshot_.view.history_size();
                 cursor_dirty = true;
                 first_frame = true;
             }
@@ -765,7 +766,7 @@ class renderer_view_worker final
             {
                 columns = 0;
                 rows = 0;
-                scroll_.history_size = view_.history_size();
+                scroll_.history_size = snapshot_.view.history_size();
                 force_full_redraw_ = false;
             }
 
@@ -781,7 +782,7 @@ class renderer_view_worker final
                 // Let the compositor pace animation at the display refresh rate,
                 // including high-refresh displays. Handle indexes are
                 // WAIT_OBJECT_0 + n; a compositor tick is WAIT_OBJECT_0 + count.
-                HANDLE waits[] = {thread_host_.stop_event().get(), thread_host_.wake_event().get(), source_.ready_event().get()};
+                HANDLE waits[] = {thread_host_.stop_event().get(), thread_host_.wake_event().get(), snapshot_.source.ready_event().get()};
                 const auto result = ::DCompositionWaitForCompositorClock(3, waits, INFINITE);
                 if (result == WAIT_FAILED)
                 {
@@ -794,7 +795,7 @@ class renderer_view_worker final
             }
             else
             {
-                const auto wait = win32::wait_any(thread_host_.stop_event(), thread_host_.wake_event(), source_.ready_event(), timeout);
+                const auto wait = win32::wait_any(thread_host_.stop_event(), thread_host_.wake_event(), snapshot_.source.ready_event(), timeout);
                 if (wait.abandoned() || (wait.signaled() && wait.index == 0))
                 {
                     break;
@@ -842,7 +843,7 @@ class renderer_view_worker final
                 if (desired_columns != columns || desired_rows != rows)
                 {
                     LOG2("console resize old=%zux%zu new=%zux%zu", columns, rows, desired_columns, desired_rows);
-                    view_.resize(desired_columns, desired_rows);
+                    snapshot_.view.resize(desired_columns, desired_rows);
                     columns = desired_columns;
                     rows = desired_rows;
                     assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
@@ -852,19 +853,19 @@ class renderer_view_worker final
                     resized = true;
                 }
 
-                view_.set_scroll_row_height(static_cast<float>(row_height_px));
-                view_.set_cell_metrics(metrics.advance, static_cast<float>(row_height_px));
+                snapshot_.view.set_scroll_row_height(static_cast<float>(row_height_px));
+                snapshot_.view.set_cell_metrics(metrics.advance, static_cast<float>(row_height_px));
                 if (scroll_.view_pixels != 0.0)
                 {
-                    view_.set_scroll_pixels(scroll_.view_pixels);
+                    snapshot_.view.set_scroll_pixels(scroll_.view_pixels);
                 }
                 const auto target_row = pending_scroll_row_.exchange(std::numeric_limits<std::size_t>::max(),
                                                                      std::memory_order_relaxed);
                 if (target_row != std::numeric_limits<std::size_t>::max())
                 {
-                    const auto history_rows = view_.history_size();
+                    const auto history_rows = snapshot_.view.history_size();
                     const auto clamped = std::min(target_row, history_rows);
-                    view_.set_scroll_pixels(static_cast<double>(clamped) * row_height_px);
+                    snapshot_.view.set_scroll_pixels(static_cast<double>(clamped) * row_height_px);
                     scroll_.at_top = history_rows != 0 && clamped >= history_rows;
                     scroll_.at_bottom = clamped == 0;
                 }
@@ -873,7 +874,7 @@ class renderer_view_worker final
                 {
                     if (!((pending_rows > 0.0 && scroll_.at_top) || (pending_rows < 0.0 && scroll_.at_bottom)))
                     {
-                        view_.scroll_by_pixels(pending_rows * row_height_px);
+                        snapshot_.view.scroll_by_pixels(pending_rows * row_height_px);
                     }
                     if (pending_rows < 0.0)
                     {
@@ -884,14 +885,14 @@ class renderer_view_worker final
                         scroll_.at_bottom = false;
                     }
                 }
-                const auto history_now = view_.history_size();
+                const auto history_now = snapshot_.view.history_size();
                 const auto apply_content_delta = [&](double delta) {
                     if (delta == 0.0 ||
                         (delta > 0.0 && scroll_.at_top) || (delta < 0.0 && scroll_.at_bottom))
                     {
                         return;
                     }
-                    view_.scroll_by_pixels(delta);
+                    snapshot_.view.scroll_by_pixels(delta);
                     if (delta < 0.0)
                     {
                         scroll_.at_top = false;
@@ -921,19 +922,19 @@ class renderer_view_worker final
                     const auto content_delta = static_cast<double>(drag_delta) * max_scroll / travel;
                     apply_content_delta(content_delta);
                 }
-                if (view_.alternate_active())
+                if (snapshot_.view.alternate_active())
                 {
-                    view_.set_scroll_pixels(0.0);
+                    snapshot_.view.set_scroll_pixels(0.0);
                 }
-                scroll_.view_pixels = view_.scroll_pixels();
-                const auto history = view_.history_size();
-                auto pixels = view_.scroll_pixels();
+                scroll_.view_pixels = snapshot_.view.scroll_pixels();
+                const auto history = snapshot_.view.history_size();
+                auto pixels = snapshot_.view.scroll_pixels();
                 if (pixels > 0.0 && history > scroll_.history_size)
                 {
                     // Keep the viewed history row fixed when new output is appended.
-                    view_.scroll_by_pixels(static_cast<double>(history - scroll_.history_size) *
+                    snapshot_.view.scroll_by_pixels(static_cast<double>(history - scroll_.history_size) *
                                               row_height_px);
-                    pixels = view_.scroll_pixels();
+                    pixels = snapshot_.view.scroll_pixels();
                     scroll_.view_pixels = pixels;
                 }
                 const auto max_scroll = static_cast<double>(history) * row_height_px;
@@ -961,7 +962,7 @@ class renderer_view_worker final
                     const auto fraction_pixels =
                         pixels - static_cast<double>(whole) * row_height_px;
                     const bool extra = fraction_pixels > 0.01;
-                    view_.copy_scrolled_rows(whole + (extra ? 1U : 0U), row_cache_.scroll_rows, row_cache_.styles, extra ? 1U : 0U);
+                    snapshot_.view.copy_scrolled_rows(whole + (extra ? 1U : 0U), row_cache_.scroll_rows, row_cache_.styles, extra ? 1U : 0U);
                     scroll_.pixels = pixels;
                     scroll_.current_row.store(whole, std::memory_order_relaxed);
                     scroll_.fraction = extra ? 1.0 - fraction_pixels / row_height_px : 0.0;
@@ -972,32 +973,32 @@ class renderer_view_worker final
                 }
                 else
                 {
-                    changed = view_.copy_updates(row_cache_.updates, row_cache_.styles);
+                    changed = snapshot_.view.copy_updates(row_cache_.updates, row_cache_.styles);
                 }
 
-                cursor = view_.state().cursor();
-                selection = view_.selection();
-                ime_composition = view_.ime_composition();
+                cursor = snapshot_.view.state().cursor();
+                selection = snapshot_.view.selection();
+                ime_composition = snapshot_.view.ime_composition();
                 ime_composition_x = cursor.x;
                 ime_composition_y = cursor.y;
-                focused = view_.has_focus();
-                scrollbar_hovered = view_.scrollbar_hovered();
-                if (config_.bell.mode != bell_mode_full::none && view_.state().bell_count != bell_count_)
+                focused = snapshot_.view.has_focus();
+                scrollbar_hovered = snapshot_.view.scrollbar_hovered();
+                if (config_.bell.mode != bell_mode_full::none && snapshot_.view.state().bell_count != bell_count_)
                 {
-                    bell_count_ = view_.state().bell_count;
+                    bell_count_ = snapshot_.view.state().bell_count;
                     (void)::PostMessageW(window_, WM_APP + 0x102, 0, 0);
                 }
-                if (!view_.alternate_active() && !view_.state().title.empty())
+                if (!snapshot_.view.alternate_active() && !snapshot_.view.state().title.empty())
                 {
-                    const std::u16string_view shell_title = view_.state().title;
+                    const std::u16string_view shell_title = snapshot_.view.state().title;
                     if (std::u16string_view{fallback_title_.data(), fallback_title_.size()} != shell_title)
                     {
                         fallback_title_.assign(shell_title.begin(), shell_title.end());
                     }
                 }
-                if (view_.state().take_title_changed())
+                if (snapshot_.view.state().take_title_changed())
                 {
-                    window_title.assign(view_.state().title.begin(), view_.state().title.end());
+                    window_title.assign(snapshot_.view.state().title.begin(), snapshot_.view.state().title.end());
                     if (window_title.empty())
                     {
                         window_title.assign(fallback_title_.begin(), fallback_title_.end());
@@ -1171,7 +1172,7 @@ class renderer_view_worker final
                     {
                         LOG2("redraw rows: %zu %zu %zu %zu %zu changed=%d screen=%04x cell0=%04x", row_nonspace(0),
                              row_nonspace(1), row_nonspace(2), row_nonspace(3), row_nonspace(rows - 1), changed ? 1 : 0,
-                             view_.buffer().at(0, 0).primary(), row_cache_.cell_state[0].primary());
+                             snapshot_.view.buffer().at(0, 0).primary(), row_cache_.cell_state[0].primary());
                     }
                     if (dirty_valid)
                     {
@@ -1226,10 +1227,7 @@ class renderer_view_worker final
     std::size_t columns{};
     std::size_t rows{};
 
-    renderer_view view_{1, 1};
-    renderer_view_source source_;
-    view_provider view_provider_{};
-    void *view_provider_context_{};
+    renderer_snapshot_state snapshot_;
     HWND window_{};
     d3d12ui::d3d12_window_renderer renderer_;
     const corehost_config &config_;
