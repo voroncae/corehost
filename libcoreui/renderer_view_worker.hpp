@@ -12,6 +12,7 @@
 #include "renderer_row_cache.hpp"
 #include "renderer_quad_cache.hpp"
 #include "renderer_quad_utils.hpp"
+#include "renderer_config.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -41,6 +42,7 @@
 namespace corehost::window
 {
 using namespace quad_utils;
+using namespace renderer_config;
 
 // Owns the renderer, text engine and atlas. It samples console damage on
 // compositor clock ticks and presents only when something changed.
@@ -1395,32 +1397,6 @@ class renderer_view_worker final
     [[nodiscard]] const console_palette &palette() const noexcept
     {
         return scheme_.palette;
-    }
-
-    static const color_scheme &select_scheme(const color_config &color, bool dark) noexcept
-    {
-        return (color.mode == theme_mode::light || (color.mode == theme_mode::auto_mode && !dark)) ? color.light
-                                                                                                    : color.dark;
-    }
-
-    static std::array<uitext::font_fallback_entry, max_font_fallbacks> make_fallback_families(const font_config &config) noexcept
-    {
-        std::array<uitext::font_fallback_entry, max_font_fallbacks> result{};
-        const auto count = std::min(config.family_fallback_list.count, max_font_fallbacks);
-        for (std::size_t i = 0; i < count; ++i)
-        {
-            const auto &entry = config.family_fallback_list.entries[i];
-            result[i] = uitext::font_fallback_entry{
-                entry.family,
-                DWRITE_UNICODE_RANGE{entry.range.first, entry.range.last},
-            };
-        }
-        return result;
-    }
-
-    static std::size_t make_fallback_count(const font_config &config) noexcept
-    {
-        return std::clamp<std::size_t>(config.family_fallback_list.count, 1, max_font_fallbacks);
     }
 
     std::array<uitext::font_fallback_entry, max_font_fallbacks> fallback_families_;
