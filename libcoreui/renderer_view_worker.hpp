@@ -340,6 +340,96 @@ class renderer_view_worker final
         return wait.abandoned() || (wait.signaled() && wait.index == 0);
     }
 
+    void include_dirty_rect(LONG left, LONG top, LONG right, LONG bottom)
+    {
+        left = std::clamp<LONG>(left, 0, static_cast<LONG>(frame_width_));
+        top = std::clamp<LONG>(top, 0, static_cast<LONG>(frame_height_));
+        right = std::clamp<LONG>(right, 0, static_cast<LONG>(frame_width_));
+        bottom = std::clamp<LONG>(bottom, 0, static_cast<LONG>(frame_height_));
+        if (left >= right || top >= bottom)
+        {
+            return;
+        }
+        if (!frame_dirty_valid_)
+        {
+            frame_dirty_ = RECT{left, top, right, bottom};
+            frame_dirty_valid_ = true;
+            return;
+        }
+        frame_dirty_.left = std::min(frame_dirty_.left, left);
+        frame_dirty_.top = std::min(frame_dirty_.top, top);
+        frame_dirty_.right = std::max(frame_dirty_.right, right);
+        frame_dirty_.bottom = std::max(frame_dirty_.bottom, bottom);
+    }
+
+    void include_cursor_extent(const screen::cursor_state &value)
+    {
+        if (!value.visible || value.x >= frame_columns_ || value.y >= frame_rows_)
+        {
+            return;
+        }
+        include_dirty_rect(
+            static_cast<LONG>(std::floor(static_cast<float>(value.x) * frame_metrics_.advance)),
+            static_cast<LONG>(std::floor(static_cast<float>(value.y) * static_cast<float>(frame_row_height_))),
+            static_cast<LONG>(std::ceil(static_cast<float>(value.x + 1) * frame_metrics_.advance)),
+            static_cast<LONG>(std::ceil(static_cast<float>(value.y + 1) * static_cast<float>(frame_row_height_))));
+    }
+
+    void compute_dirty_rect()
+    {
+        frame_dirty_valid_ = false;
+        if (scroll_.pixels() > 0.0)
+        {
+            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+            return;
+        }
+        const bool full_content = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
+                                  frame_selection_changed_ || frame_focus_changed_ ||
+                                  frame_text_blink_changed_ || frame_redraw_requested_ ||
+                                  row_cache_.dirty_full();
+        if (full_content)
+        {
+            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+        }
+        else if (frame_changed_)
+        {
+            for (const auto y : row_cache_.dirty_rows())
+            {
+                include_dirty_rect(0,
+                                   static_cast<LONG>(std::floor(static_cast<float>(y) *
+                                                               static_cast<float>(frame_row_height_))),
+                                   static_cast<LONG>(frame_width_),
+                                   static_cast<LONG>(std::ceil(static_cast<float>(y + 1) *
+                                                              static_cast<float>(frame_row_height_))));
+            }
+        }
+        if (frame_cursor_changed_ || frame_blink_changed_)
+        {
+            include_cursor_extent(cursor_);
+            include_cursor_extent(frame_cursor_);
+        }
+        if (frame_scrollbar_visual_changed_ && !full_content)
+        {
+            const auto scale = static_cast<float>(dpi_) / 96.0f;
+            const auto bar_width = static_cast<LONG>(std::ceil(scrollbar::default_width * scale));
+            include_dirty_rect(std::max<LONG>(0, static_cast<LONG>(frame_width_) - bar_width), 0,
+                               static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+        }
+        if (!frame_dirty_valid_)
+        {
+            include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
+        }
+    }
+
+    std::optional<RECT> dirty_rect() const noexcept
+    {
+        if (frame_dirty_valid_)
+        {
+            return frame_dirty_;
+        }
+        return std::nullopt;
+    }
+
     bool update_scroll_view(renderer_view &view)
     {
         return scroll_.update(view, row_cache_, frame_rows_, frame_metrics_.advance, frame_row_height_, frame_resized_);
@@ -531,7 +621,7 @@ class renderer_view_worker final
 
         if (frame_only_blink_change_ && quads_.cursor_index() < quads_.text_count())
         {
-            presenter_.present(glyphs_, quads_, true, frame_draw_cursor_);
+            presenter_.present(glyphs_, quads_, dirty_rect(), true, frame_draw_cursor_);
         }
         else if (frame_scrollbar_visual_changed_ && !(frame_resized_ ||
                  frame_scroll_changed_ || frame_dpi_changed_ || frame_selection_changed_ ||
@@ -540,7 +630,7 @@ class renderer_view_worker final
         {
             build_scrollbar_quads();
             compose_quads();
-            presenter_.present(glyphs_, quads_, false, frame_draw_cursor_);
+            presenter_.present(glyphs_, quads_, dirty_rect(), false, frame_draw_cursor_);
         }
         else
         {
@@ -564,7 +654,7 @@ class renderer_view_worker final
             compose_quads();
             LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
                  scroll_.fraction());
-            presenter_.present(glyphs_, quads_, false, frame_draw_cursor_);
+            presenter_.present(glyphs_, quads_, dirty_rect(), false, frame_draw_cursor_);
         }
         LOG2("render done");
         publish_presented_scroll();
@@ -628,6 +718,7 @@ class renderer_view_worker final
             sample_frame(cursor_dirty, force_full_redraw);
             force_full_redraw = false;
             commit_frame_state();
+            compute_dirty_rect();
             cursor_dirty = false;
 
             if (!should_present())
@@ -701,6 +792,8 @@ class renderer_view_worker final
     scroll_snapshot presented_scroll_{};
     bool frame_only_blink_change_{};
     bool frame_draw_cursor_{};
+    bool frame_dirty_valid_{};
+    RECT frame_dirty_{};
 
     renderer_snapshot_state snapshot_;
     HWND window_{};

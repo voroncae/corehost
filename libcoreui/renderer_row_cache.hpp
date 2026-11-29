@@ -44,15 +44,16 @@ class renderer_row_cache final
 
     std::size_t prepare_updates(renderer_view &view)
     {
-        (void)view.copy_updates(updates_, styles_);
+        const auto view_full = view.dirty_full;
+        const bool fallback_scan = !view_full && view.dirty_rows.empty();
+        (void)view.copy_updates(updates_, styles_, fallback_scan);
         dirty_rows_.clear();
-        dirty_full_ = columns_ == 0 || cell_state_.size() < updates_.size() * columns_;
+        dirty_full_ = view_full || columns_ == 0 || cell_state_.size() < updates_.size() * columns_;
         if (dirty_full_)
         {
             return updates_.size();
         }
-        for (std::size_t y = 0; y < updates_.size(); ++y)
-        {
+        const auto scan_row = [&](std::size_t y) {
             const auto &row = updates_[y];
             const auto count = std::min(columns_, row.cells.size());
             bool changed = row.cells.size() != columns_;
@@ -67,6 +68,23 @@ class renderer_row_cache final
             if (changed)
             {
                 dirty_rows_.push_back(y);
+            }
+        };
+        if (fallback_scan)
+        {
+            for (std::size_t y = 0; y < updates_.size(); ++y)
+            {
+                scan_row(y);
+            }
+        }
+        else
+        {
+            for (const auto y : view.dirty_rows)
+            {
+                if (y < updates_.size() && y < cell_state_.size() / columns_)
+                {
+                    scan_row(y);
+                }
             }
         }
         return dirty_rows_.empty() ? 0 : updates_.size();

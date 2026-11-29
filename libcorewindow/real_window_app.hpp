@@ -1042,8 +1042,10 @@ class real_window_app final
 
         const auto columns = kernel_.screen().width();
         const auto rows = kernel_.screen().height();
-        const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns / client_width);
-        const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows / client_height);
+        const auto mouse_x = static_cast<std::size_t>(std::max<int>(0, event.mouse_x));
+        const auto mouse_y = static_cast<std::size_t>(std::max<int>(0, event.mouse_y));
+        const auto cell_x = std::min(columns - 1, mouse_x * columns / client_width);
+        const auto cell_y = std::min(rows - 1, mouse_y * rows / client_height);
         const auto presented = renderer_.presented_scroll();
         const auto scroll_row = std::min(presented.row, presented.history);
         const auto view_top = presented.history - scroll_row;

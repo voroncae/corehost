@@ -211,16 +211,27 @@ class renderer_view final
         height = new_height;
     }
 
-    bool copy_updates(std::vector<screen::row_block> &rows, screen::style_table &styles)
+    bool copy_updates(std::vector<screen::row_block> &rows, screen::style_table &styles, bool all_rows = false)
     {
         rows.clear();
         styles = screen_.styles();
         rows.resize(screen_.height());
-        for (std::size_t y = 0; y < screen_.height(); ++y)
+        if (dirty_full || all_rows)
         {
-            rows[y] = screen_.block(y);
+            for (std::size_t y = 0; y < screen_.height(); ++y)
+            {
+                rows[y] = screen_.block(y);
+            }
+            return true;
         }
-        return true;
+        for (const auto y : dirty_rows)
+        {
+            if (y < rows.size())
+            {
+                rows[y] = screen_.block(y);
+            }
+        }
+        return !dirty_rows.empty();
     }
 
     void copy_scrolled_rows(std::size_t whole, std::vector<screen::row_block> &rows, screen::style_table &styles,

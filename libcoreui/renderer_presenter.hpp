@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace corehost::window
@@ -66,8 +67,13 @@ class renderer_presenter final
         return renderer_.set_image_texture(image_id, rgba, width, height);
     }
 
-    void present(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, bool blink_only, bool draw_cursor)
+    void present(renderer_glyph_cache &glyphs, renderer_quad_cache &quads, const std::optional<RECT> &dirty,
+                 bool blink_only, bool draw_cursor)
     {
+        if (dirty)
+        {
+            renderer_.set_present_dirty_rect(*dirty);
+        }
         if (blink_only && quads.cursor_index() < quads.text_count())
         {
             quads.set_cursor_alpha(draw_cursor ? 1.0f : 0.0f);
