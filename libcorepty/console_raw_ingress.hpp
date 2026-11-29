@@ -4,11 +4,13 @@
 #include "condrv_io.hpp"
 #include "deque.hpp"
 #include "line_editor.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <Windows.h>
 
 #include <array>
 #include <cstddef>
+#include <cstring>
 #include <span>
 #include <string>
 
@@ -30,11 +32,17 @@ class console_raw_ingress final
     [[nodiscard]] std::size_t read(std::span<char> output)
     {
         ingest();
-        const auto count = std::min(output.size(), raw_.size());
-        for (std::size_t i = 0; i < count; ++i)
+        const auto available = raw_.size() - raw_offset_;
+        const auto count = std::min(output.size(), available);
+        if (count != 0)
         {
-            output[i] = raw_.front();
-            raw_.pop_front();
+            std::memcpy(output.data(), raw_.data() + raw_offset_, count);
+            raw_offset_ += count;
+            if (raw_offset_ == raw_.size())
+            {
+                raw_.clear();
+                raw_offset_ = 0;
+            }
         }
         if (count == 0)
         {
@@ -130,7 +138,7 @@ class console_raw_ingress final
 
     [[nodiscard]] bool pending() const noexcept
     {
-        return !raw_.empty();
+        return raw_offset_ < raw_.size();
     }
 
     void on_input_eof() noexcept
@@ -147,7 +155,7 @@ class console_raw_ingress final
 
     [[nodiscard]] bool eof() const noexcept
     {
-        return eof_ && raw_.empty();
+        return eof_ && raw_offset_ == raw_.size();
     }
 
   private:
@@ -156,18 +164,18 @@ class console_raw_ingress final
         const auto value = static_cast<unsigned>(character);
         if (value < 0x80)
         {
-            raw_.push_back(static_cast<char>(value));
+            push_byte(static_cast<char>(value));
         }
         else if (value < 0x800)
         {
-            raw_.push_back(static_cast<char>(0xC0 | (value >> 6)));
-            raw_.push_back(static_cast<char>(0x80 | (value & 0x3F)));
+            push_byte(static_cast<char>(0xC0 | (value >> 6)));
+            push_byte(static_cast<char>(0x80 | (value & 0x3F)));
         }
         else
         {
-            raw_.push_back(static_cast<char>(0xE0 | (value >> 12)));
-            raw_.push_back(static_cast<char>(0x80 | ((value >> 6) & 0x3F)));
-            raw_.push_back(static_cast<char>(0x80 | (value & 0x3F)));
+            push_byte(static_cast<char>(0xE0 | (value >> 12)));
+            push_byte(static_cast<char>(0x80 | ((value >> 6) & 0x3F)));
+            push_byte(static_cast<char>(0x80 | (value & 0x3F)));
         }
     }
 
@@ -232,8 +240,8 @@ class console_raw_ingress final
         {
             append_utf8(character);
         }
-        raw_.push_back('\r');
-        raw_.push_back('\n');
+        push_byte('\r');
+        push_byte('\n');
         if ((kernel_.state().input_mode & 0x0004) != 0)
         {
             (void)kernel_.api().write_text(u"\r\n");
@@ -354,7 +362,25 @@ class console_raw_ingress final
     }
 
     console::console_kernel &kernel_;
-    bizwen::deque<char> raw_;
+    utility::raw_u8buffer raw_;
+    std::size_t raw_offset_{};
+
+    void push_byte(char value)
+    {
+        if (raw_offset_ != 0 && (raw_offset_ >= 4096 || raw_offset_ == raw_.size()))
+        {
+            if (raw_offset_ == raw_.size())
+            {
+                raw_.clear();
+            }
+            else
+            {
+                raw_.erase(raw_.begin(), raw_.begin() + static_cast<std::ptrdiff_t>(raw_offset_));
+            }
+            raw_offset_ = 0;
+        }
+        raw_.push_back(static_cast<char8_t>(value));
+    }
     consoleinput::line_editor line_;
     bool eof_{};
     bool read_pending_{};
