@@ -239,7 +239,12 @@ class renderer_view_worker final
         const bool rebuild_all = force_full || row_quads_.size() != grid.rows;
         if (rebuild_all)
         {
-            (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_all_rows, this));
+            // While scrolled, row_cache already holds rows copied from history.
+            // Syncing the viewport here would overwrite them with the live screen.
+            if (scroll_.pixels() <= 0.0)
+            {
+                (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_all_rows, this));
+            }
             row_quads_.reset(grid.rows);
         }
         grid_painter_.begin_frame(frame, rebuild_all);
