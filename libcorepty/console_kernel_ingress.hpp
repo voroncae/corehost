@@ -166,14 +166,12 @@ class console_kernel_ingress final
   private:
     [[nodiscard]] bool respond_terminal_query(const vtparser::vt_parse_result &result)
     {
-        std::u16string response;
-        if (!vtstate::append_terminal_response(result.id, kernel_.state(), response))
+        consoleinput::input_event event{};
+        event.type = consoleinput::input_event_type::text;
+        if (!vtstate::append_terminal_response(result.id, kernel_.state(), event.text))
         {
             return false;
         }
-        consoleinput::input_event event{};
-        event.type = consoleinput::input_event_type::text;
-        event.text = std::move(response);
         const auto size = event.text.size();
         kernel_.input().push(std::move(event));
         LOG2("terminal response id=%d size=%zu", static_cast<int>(result.id), size);
