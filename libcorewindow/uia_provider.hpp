@@ -5,6 +5,7 @@
 
 #include "renderer_view.hpp"
 #include "utility/log.hpp"
+#include "utility/raw_buffer.hpp"
 #include "win32/srwlock.hpp"
 
 #include <UIAutomationCore.h>
@@ -142,8 +143,8 @@ class uia_provider : public winrt::implements<uia_provider,
     struct text_snapshot final
     {
         std::u16string text;
-        std::vector<std::size_t> row_offsets;
-        std::vector<std::size_t> row_lengths;
+        utility::raw_byte_vector<std::size_t> row_offsets;
+        utility::raw_byte_vector<std::size_t> row_lengths;
     };
 
     [[nodiscard]] text_snapshot snapshot();
