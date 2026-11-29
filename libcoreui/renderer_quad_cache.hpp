@@ -34,6 +34,17 @@ class renderer_quad_cache final
         color_.push_back(quad);
     }
 
+    void append(const renderer_quad_cache &other)
+    {
+        if (other.cursor_index_ != std::numeric_limits<std::size_t>::max())
+        {
+            cursor_index_ = text_.size() + other.cursor_index_;
+        }
+        text_.insert(text_.end(), other.text_.begin(), other.text_.end());
+        color_.insert(color_.end(), other.color_.begin(), other.color_.end());
+        image_.insert(image_.end(), other.image_.begin(), other.image_.end());
+    }
+
     void append_image(const d3d12ui::image_quad &quad)
     {
         image_.push_back(quad);

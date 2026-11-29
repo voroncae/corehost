@@ -10,6 +10,7 @@
 #include "renderer_view_source.hpp"
 #include "renderer_row_applier.hpp"
 #include "renderer_row_cache.hpp"
+#include "renderer_row_quad_cache.hpp"
 #include "renderer_quad_cache.hpp"
 #include "renderer_quad_utils.hpp"
 #include "renderer_config.hpp"
@@ -68,7 +69,7 @@ class renderer_view_worker final
                 config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
                 config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
                 config.font.rendering_mode},
-          grid_painter_{config_, scheme_, snapshot_, row_cache_, glyphs_, quads_, scroll_, presenter_}
+          grid_painter_{config_, scheme_, snapshot_, row_cache_, glyphs_, scroll_, presenter_}
     {
     }
 
@@ -214,7 +215,13 @@ class renderer_view_worker final
         return 0;
     }
 
-    void build_quads()
+    bool sync_all_rows(renderer_view &view)
+    {
+        row_cache_.copy_all_rows(view);
+        return true;
+    }
+
+    void build_content_quads(bool force_full)
     {
         const auto grid = grid_size();
         const renderer_grid_painter::frame frame{
@@ -225,23 +232,76 @@ class renderer_view_worker final
             .composition_x = composition_x_,
             .composition_y = composition_y_,
             .text_blink_on = text_blink_on_,
-            .metrics = text_.metrics(),
+            .metrics = frame_metrics_,
         };
-        has_blinking_text_ = grid_painter_.paint(frame);
-
-        if (draw_cursor_)
+        const bool previous_blinking = has_blinking_text_;
+        const bool rebuild_all = force_full || row_quads_.size() != grid.rows;
+        if (rebuild_all)
         {
-            overlay::append_cursor_quad(quads_, cursor_, config_.cursor, row_cache_.cells(), row_cache_.styles(),
-                                        grid.columns, grid.rows, frame.metrics.advance,
-                                        frame.metrics.ascent + frame.metrics.descent + frame.metrics.line_gap, scheme_,
-                                        palette(), static_cast<float>(glyphs_.atlas_size()));
+            (void)snapshot_.with_view(std::bind_front(&renderer_view_worker::sync_all_rows, this));
+            row_quads_.reset(grid.rows);
         }
-
-        scroll_.append_scrollbar(quads_, glyphs_, palette(), snapshot_.alternate_active(), grid.columns, grid.rows,
-                                 frame.metrics.advance, frame.metrics.ascent + frame.metrics.descent + frame.metrics.line_gap,
-                                 dpi_, 1.0f / static_cast<float>(glyphs_.atlas_size()));
-
+        grid_painter_.begin_frame(frame, rebuild_all);
+        bool any_blinking = false;
+        if (rebuild_all)
+        {
+            for (std::size_t y = 0; y < grid.rows; ++y)
+            {
+                auto &row = row_quads_.prepare(y);
+                any_blinking |= grid_painter_.paint_row(row, y);
+            }
+        }
+        else
+        {
+            for (const auto y : row_cache_.dirty_rows())
+            {
+                if (y < grid.rows)
+                {
+                    any_blinking |= grid_painter_.paint_row(row_quads_.prepare(y), y);
+                }
+            }
+        }
+        row_quads_.compose(content_quads_);
+        LOG2("content quads full=%d rows=%zu rowquads=%zu dirty=%zu dirtyfull=%d changed=%d content=%zu view0=%04x",
+             rebuild_all ? 1 : 0, grid.rows, row_quads_.size(), row_cache_.dirty_rows().size(),
+             row_cache_.dirty_full() ? 1 : 0, frame_changed_ ? 1 : 0, content_quads_.text_count(),
+             snapshot_.primary_at(0, 0));
+        has_blinking_text_ = rebuild_all ? any_blinking : (previous_blinking || any_blinking);
+        row_cache_.clear_dirty_rows();
     }
+
+    void build_cursor_quads()
+    {
+        cursor_quads_.begin_frame();
+        if (!draw_cursor_)
+        {
+            return;
+        }
+        const auto grid = grid_size();
+        overlay::append_cursor_quad(cursor_quads_, cursor_, config_.cursor, row_cache_.cells(), row_cache_.styles(),
+                                    grid.columns, grid.rows, frame_metrics_.advance,
+                                    frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap, scheme_,
+                                    palette(), static_cast<float>(glyphs_.atlas_size()));
+    }
+
+    void build_scrollbar_quads()
+    {
+        const auto grid = grid_size();
+        scrollbar_quads_.begin_frame();
+        scroll_.append_scrollbar(scrollbar_quads_, glyphs_, palette(), snapshot_.alternate_active(), grid.columns,
+                                 grid.rows, frame_metrics_.advance,
+                                 frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap, dpi_,
+                                 1.0f / static_cast<float>(glyphs_.atlas_size()));
+    }
+
+    void compose_quads()
+    {
+        quads_.begin_frame();
+        quads_.append(content_quads_);
+        quads_.append(cursor_quads_);
+        quads_.append(scrollbar_quads_);
+    }
+
     DWORD wait_timeout() const noexcept
     {
         return renderer_wait::blink_timeout(config_, has_blinking_text_, focused_, cursor_, selection_, composition_,
@@ -327,11 +387,13 @@ class renderer_view_worker final
     void compute_dirty_rect()
     {
         frame_dirty_valid_ = false;
-        const bool full_dirty = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
-                                frame_selection_changed_ || frame_hover_changed_ || frame_focus_changed_ ||
-                                frame_text_blink_changed_ || scroll_.scrollbar_animation_active() ||
-                                frame_redraw_requested_;
-        if (full_dirty)
+        const bool content_full_dirty = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
+                                        frame_selection_changed_ || frame_focus_changed_ ||
+                                        frame_text_blink_changed_ || frame_redraw_requested_;
+        const bool cursor_dirty = frame_cursor_changed_ || frame_blink_changed_;
+        const bool scrollbar_dirty =
+            frame_hover_changed_ || frame_scrollbar_animating_ || scroll_.scrollbar_animation_active();
+        if (content_full_dirty)
         {
             include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
         }
@@ -340,10 +402,17 @@ class renderer_view_worker final
             row_cache_.visit_dirty_rows(frame_rows_,
                                         std::bind_front(&renderer_view_worker::scan_dirty_row, this));
         }
-        if (frame_cursor_changed_ || frame_blink_changed_)
+        if (cursor_dirty)
         {
             include_cursor_extent(cursor_);
             include_cursor_extent(frame_cursor_);
+        }
+        if (scrollbar_dirty && !content_full_dirty)
+        {
+            const auto scale = static_cast<float>(dpi_) / 96.0f;
+            const auto bar_width = static_cast<LONG>(std::ceil(scrollbar::default_width * scale));
+            include_dirty_rect(std::max<LONG>(0, static_cast<LONG>(frame_width_) - bar_width), 0,
+                               static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
         }
         if (!frame_dirty_valid_)
         {
@@ -533,15 +602,45 @@ class renderer_view_worker final
         if (frame_dirty_valid_)
         {
             dirty = frame_dirty_;
+            LOG2("present dirty=%ld,%ld-%ld,%ld", frame_dirty_.left, frame_dirty_.top, frame_dirty_.right,
+                 frame_dirty_.bottom);
         }
 
         if (frame_only_blink_change_ && quads_.cursor_index() < quads_.text_count())
         {
             presenter_.present(glyphs_, quads_, dirty, true, frame_draw_cursor_);
         }
+        else if ((frame_hover_changed_ || frame_scrollbar_animating_) && !(frame_resized_ ||
+                 frame_scroll_changed_ || frame_dpi_changed_ || frame_selection_changed_ ||
+                 frame_focus_changed_ || frame_text_blink_changed_ || frame_redraw_requested_ ||
+                 frame_changed_ || frame_cursor_changed_ || frame_blink_changed_))
+        {
+            build_scrollbar_quads();
+            compose_quads();
+            presenter_.present(glyphs_, quads_, dirty, false, frame_draw_cursor_);
+        }
         else
         {
-            build_quads();
+            const bool scrollbar_dirty =
+                frame_hover_changed_ || frame_scrollbar_animating_ || scroll_.scrollbar_animation_active();
+            const bool full_content = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
+                                      frame_selection_changed_ || frame_focus_changed_ ||
+                                      frame_text_blink_changed_ || frame_redraw_requested_ ||
+                                      row_cache_.dirty_full();
+            if (full_content)
+            {
+                build_content_quads(true);
+            }
+            else if (frame_changed_)
+            {
+                build_content_quads(false);
+            }
+            build_cursor_quads();
+            if (full_content || scrollbar_dirty)
+            {
+                build_scrollbar_quads();
+            }
+            compose_quads();
             LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.text_count(), quads_.color_count(),
                  scroll_.fraction());
             presenter_.present(glyphs_, quads_, dirty, false, frame_draw_cursor_);
@@ -570,7 +669,6 @@ class renderer_view_worker final
             if (snapshot_.poll(next))
             {
                 snapshot_.adopt(std::move(next));
-                scroll_.mark_view_rows_dirty();
                 cursor_dirty = true;
                 first_frame = true;
             }
@@ -578,7 +676,6 @@ class renderer_view_worker final
             if (snapshot_.try_pop(next))
             {
                 snapshot_.adopt(std::move(next));
-                scroll_.mark_view_rows_dirty();
                 cursor_dirty = true;
                 first_frame = true;
             }
@@ -690,6 +787,10 @@ class renderer_view_worker final
     renderer_thread_host thread_host_;
     renderer_scroll_state scroll_;
     renderer_row_cache row_cache_;
+    renderer_row_quad_cache row_quads_;
+    renderer_quad_cache content_quads_;
+    renderer_quad_cache cursor_quads_;
+    renderer_quad_cache scrollbar_quads_;
     renderer_quad_cache quads_;
     renderer_grid_painter grid_painter_;
     std::uint64_t bell_count_{};

@@ -45,9 +45,9 @@ class renderer_grid_painter final
 
     renderer_grid_painter(const corehost_config &config, const color_scheme &scheme,
                           const renderer_snapshot_state &snapshot, const renderer_row_cache &rows,
-                          renderer_glyph_cache &glyphs, renderer_quad_cache &quads,
-                          const renderer_scroll_state &scroll, renderer_presenter &presenter) noexcept
-        : config_{config}, scheme_{scheme}, snapshot_{snapshot}, rows_{rows}, glyphs_{glyphs}, quads_{quads},
+                          renderer_glyph_cache &glyphs, const renderer_scroll_state &scroll,
+                          renderer_presenter &presenter) noexcept
+        : config_{config}, scheme_{scheme}, snapshot_{snapshot}, rows_{rows}, glyphs_{glyphs},
           scroll_{scroll}, presenter_{presenter}
     {
     }
@@ -55,8 +55,12 @@ class renderer_grid_painter final
     renderer_grid_painter(const renderer_grid_painter &) = delete;
     renderer_grid_painter &operator=(const renderer_grid_painter &) = delete;
 
-    // Returns true when any painted cell has a blinking attribute.
-    bool paint(const frame &value);
+    // Starts a frame. Partial row updates must not reset the glyph/image
+    // frame because unchanged rows still reference existing atlas regions.
+    void begin_frame(const frame &value, bool reset_glyph_frame);
+    // Paints one row into a row-local quad cache and returns whether the row
+    // contains blinking text.
+    bool paint_row(renderer_quad_cache &target, std::size_t y);
 
   private:
     void build_composition_cells();
@@ -78,7 +82,7 @@ class renderer_grid_painter final
     const renderer_snapshot_state &snapshot_;
     const renderer_row_cache &rows_;
     renderer_glyph_cache &glyphs_;
-    renderer_quad_cache &quads_;
+    renderer_quad_cache *target_{};
     const renderer_scroll_state &scroll_;
     renderer_presenter &presenter_;
     std::vector<screen::cell> composition_cells_;
@@ -88,6 +92,8 @@ class renderer_grid_painter final
     float scroll_shift_{};
     float text_alpha_{};
     bool has_blinking_text_{};
+    bool row_has_blinking_{};
+    bool reset_glyph_frame_{};
 };
 
 inline bool renderer_grid_painter::is_composition_cell(std::size_t x, std::size_t y) const noexcept
@@ -124,30 +130,36 @@ inline void renderer_grid_painter::build_composition_cells()
     }
 }
 
-inline bool renderer_grid_painter::paint(const frame &value)
+inline void renderer_grid_painter::begin_frame(const frame &value, bool reset_glyph_frame)
 {
     frame_ = &value;
-    glyphs_.begin_frame();
-    quads_.begin_frame();
-    glyphs_.begin_images();
-    has_blinking_text_ = false;
+    reset_glyph_frame_ = reset_glyph_frame;
+    if (reset_glyph_frame_)
+    {
+        glyphs_.begin_frame();
+        glyphs_.begin_images();
+        has_blinking_text_ = false;
+    }
 
     const auto metrics = value.metrics;
     cell_width_ = metrics.advance;
     cell_height_ = metrics.ascent + metrics.descent + metrics.line_gap;
     scroll_shift_ = -static_cast<float>(scroll_.fraction()) * cell_height_;
     build_composition_cells();
+}
 
-    for (std::size_t y = 0; y < value.rows; ++y)
+inline bool renderer_grid_painter::paint_row(renderer_quad_cache &target, std::size_t y)
+{
+    target.begin_frame();
+    target_ = &target;
+    row_has_blinking_ = false;
+    for (std::size_t x = 0; x < frame_->columns; ++x)
     {
-        for (std::size_t x = 0; x < value.columns; ++x)
-        {
-            paint_cell(x, y);
-        }
+        paint_cell(x, y);
     }
-
-    frame_ = nullptr;
-    return has_blinking_text_;
+    target_ = nullptr;
+    has_blinking_text_ = has_blinking_text_ || row_has_blinking_;
+    return row_has_blinking_;
 }
 
 inline void renderer_grid_painter::paint_background(std::size_t x, std::size_t y, console_color background,
@@ -171,7 +183,7 @@ inline void renderer_grid_painter::paint_background(std::size_t x, std::size_t y
         .v1 = sample,
     };
     set_tint(quad, background);
-    quads_.append_text(quad);
+    target_->append_text(quad);
 }
 
 inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y, console_color foreground,
@@ -189,7 +201,7 @@ inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y,
         return;
     }
     const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
-    quads_.add_text_line(static_cast<float>(x) * cell_width_,
+    target_->add_text_line(static_cast<float>(x) * cell_width_,
                          static_cast<float>(y) * cell_height_ + scroll_shift_,
                          cell_width_ * (width == screen::cell_width::wide ? 2.0f : 1.0f), cell_height_,
                          blend_color(foreground, background, 0.35f), sample, 1.0f);
@@ -217,7 +229,7 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
         const auto line_width = cell_width_ * span;
         const auto top = static_cast<float>(y) * cell_height_ + metrics.ascent + 1.0f + scroll_shift_;
         const auto solid = [&](float line_top) {
-            quads_.add_text_line(left, line_top, line_width, 1.0f, line_color, sample, alpha);
+            target_->add_text_line(left, line_top, line_width, 1.0f, line_color, sample, alpha);
         };
         switch (config_.text.underline)
         {
@@ -228,14 +240,14 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
         case text_underline_style::dotted:
             for (float offset = 0.0f; offset < line_width; offset += 4.0f)
             {
-                quads_.add_text_line(left + offset, top, std::min(2.0f, line_width - offset), 1.0f, line_color,
+                target_->add_text_line(left + offset, top, std::min(2.0f, line_width - offset), 1.0f, line_color,
                                      sample, alpha);
             }
             break;
         case text_underline_style::dashed:
             for (float offset = 0.0f; offset < line_width; offset += 7.0f)
             {
-                quads_.add_text_line(left + offset, top, std::min(4.0f, line_width - offset), 1.0f, line_color,
+                target_->add_text_line(left + offset, top, std::min(4.0f, line_width - offset), 1.0f, line_color,
                                      sample, alpha);
             }
             break;
@@ -252,10 +264,10 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
         const auto left = static_cast<float>(x) * cell_width_;
         const auto line_width = cell_width_ * span;
         const auto top = static_cast<float>(y) * cell_height_ + metrics.ascent * 0.5f + scroll_shift_;
-        quads_.add_text_line(left, top, line_width, 1.0f, line_color, sample, alpha);
+        target_->add_text_line(left, top, line_width, 1.0f, line_color, sample, alpha);
         if (config_.text.strikethrough == text_strikethrough_style::double_underline)
         {
-            quads_.add_text_line(left, top + 2.0f, line_width, 1.0f, line_color, sample, alpha);
+            target_->add_text_line(left, top + 2.0f, line_width, 1.0f, line_color, sample, alpha);
         }
     }
 }
@@ -303,7 +315,7 @@ inline void renderer_grid_painter::paint_image(std::size_t x, std::size_t y, con
         .u1 = 1.0f,
         .v1 = 1.0f,
     };
-    quads_.append_image(d3d12ui::image_quad{image_id, quad});
+    target_->append_image(d3d12ui::image_quad{image_id, quad});
 }
 
 inline bool renderer_grid_painter::paint_color_glyph(std::size_t x, std::size_t y, const screen::cell &value,
@@ -336,7 +348,7 @@ inline bool renderer_grid_painter::paint_color_glyph(std::size_t x, std::size_t 
         };
         set_tint(quad, region.kind == uitext::glyph_color_kind::color ? console_color{255, 255, 255} : foreground,
                  alpha);
-        quads_.append_color(quad);
+        target_->append_color(quad);
     }
     return true;
 }
@@ -388,7 +400,7 @@ inline bool renderer_grid_painter::paint_text(std::size_t x, std::size_t y, cons
         .v1 = static_cast<float>(region->y + region->height) * atlas_scale,
     };
     set_tint(quad, foreground, alpha);
-    quads_.append_text(quad);
+    target_->append_text(quad);
     return true;
 }
 
@@ -435,7 +447,7 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
     {
         const auto sample = 0.5f / static_cast<float>(glyphs_.atlas_size());
         const auto span = cell.width() == screen::cell_width::wide ? 2.0f : 1.0f;
-        quads_.add_text_line(static_cast<float>(x) * cell_width_,
+        target_->add_text_line(static_cast<float>(x) * cell_width_,
                              static_cast<float>(y) * cell_height_ + scroll_shift_, cell_width_ * span,
                              cell_height_, blend_color(palette.default_foreground, palette.default_background, 0.25f),
                              sample, 1.0f);
@@ -448,7 +460,7 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
         cell.hyperlink() == frame_->hovered_hyperlink)
     {
         const auto metrics = frame_->metrics;
-        quads_.add_text_line(static_cast<float>(x) * cell_width_,
+        target_->add_text_line(static_cast<float>(x) * cell_width_,
                              static_cast<float>(y) * cell_height_ + metrics.ascent + 2.0f + scroll_shift_,
                              cell_width_ * (cell.width() == screen::cell_width::wide ? 2.0f : 1.0f), 1.0f,
                              foreground, 0.5f / static_cast<float>(glyphs_.atlas_size()), 1.0f);
@@ -463,6 +475,7 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
     if (config_.text.blink_enable && has_attribute(style, screen::text_style_attribute::blink))
     {
         has_blinking_text_ = true;
+        row_has_blinking_ = true;
         if (!frame_->text_blink_on)
         {
             return;

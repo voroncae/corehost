@@ -22,6 +22,7 @@ class renderer_row_cache final
 
     void reset(std::size_t columns, std::size_t rows)
     {
+        columns_ = columns;
         cell_state_.assign(columns * (rows + 1), screen::cell{});
         updates_.clear();
         scroll_rows_.clear();
@@ -41,12 +42,43 @@ class renderer_row_cache final
         detail::apply_scrolled_rows(cell_state_, columns, rows, scroll_rows_, graphemes_);
     }
 
+    void copy_all_rows(renderer_view &view)
+    {
+        (void)view.copy_updates(updates_, styles_);
+        graphemes_.clear();
+        detail::apply_row_updates(cell_state_, columns_, updates_.size(), updates_, {}, true, graphemes_);
+        dirty_rows_.clear();
+        dirty_full_ = false;
+    }
+
     std::size_t prepare_updates(renderer_view &view)
     {
-        const bool changed = view.copy_updates(updates_, styles_);
-        dirty_rows_ = view.dirty_rows;
-        dirty_full_ = view.dirty_full;
-        return changed ? updates_.size() : 0;
+        (void)view.copy_updates(updates_, styles_);
+        dirty_rows_.clear();
+        dirty_full_ = columns_ == 0 || cell_state_.size() < updates_.size() * columns_;
+        if (dirty_full_)
+        {
+            return updates_.size();
+        }
+        for (std::size_t y = 0; y < updates_.size(); ++y)
+        {
+            const auto &row = updates_[y];
+            const auto count = std::min(columns_, row.cells.size());
+            bool changed = row.cells.size() != columns_;
+            for (std::size_t x = 0; x < count; ++x)
+            {
+                if (row.cells[x] != cell_state_[y * columns_ + x])
+                {
+                    changed = true;
+                    break;
+                }
+            }
+            if (changed)
+            {
+                dirty_rows_.push_back(y);
+            }
+        }
+        return dirty_rows_.empty() ? 0 : updates_.size();
     }
 
     void apply_prepared_updates(std::size_t columns, std::size_t rows)
@@ -102,6 +134,22 @@ class renderer_row_cache final
         return updates_.size();
     }
 
+    [[nodiscard]] bool dirty_full() const noexcept
+    {
+        return dirty_full_;
+    }
+
+    [[nodiscard]] std::span<const std::size_t> dirty_rows() const noexcept
+    {
+        return dirty_rows_;
+    }
+
+    void clear_dirty_rows() noexcept
+    {
+        dirty_rows_.clear();
+        dirty_full_ = false;
+    }
+
     [[nodiscard]] std::size_t scroll_row_count() const noexcept
     {
         return scroll_rows_.size();
@@ -133,6 +181,7 @@ class renderer_row_cache final
     }
 
   private:
+    std::size_t columns_{};
     std::vector<screen::cell> cell_state_;
     std::vector<screen::row_block> updates_;
     std::vector<screen::row_block> scroll_rows_;
