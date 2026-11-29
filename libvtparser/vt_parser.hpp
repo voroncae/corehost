@@ -52,7 +52,7 @@
 #include <array>
 #include <vector>
 #include "simd/simd.hpp"
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 
 namespace corehost::vtparser
 {
@@ -514,7 +514,7 @@ class vt_parser
 
   public:
     // raw 由调用方持有，parser 把当前消息文本/标题 view 指向该缓冲。
-    explicit vt_parser(raw_u16buffer &raw) noexcept : _raw(raw), _ground_text{simd::select_ground_backend()}
+    explicit vt_parser(utility::raw_u16buffer &raw) noexcept : _raw(raw), _ground_text{simd::select_ground_backend()}
     {
     }
 
@@ -1019,7 +1019,7 @@ class vt_parser
     // ── 中央缓冲区与视图位置 ──
     // _raw 保存当前跨字符累计的文本或控制序列；text-before-control、
     // unknown_sequence、OSC title 的 view 指向该缓冲。continue_text 不使用它。
-    raw_u16buffer &_raw;
+    utility::raw_u16buffer &_raw;
     simd::ground_text_function _ground_text;
 
     // 当前 ESC/CSI/OSC 序列在 _raw 中的起始偏移。vt_parse_result::raw_sequence

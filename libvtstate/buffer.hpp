@@ -1,6 +1,6 @@
 #pragma once
 
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -80,7 +80,7 @@ class byte_buffer final
     }
 
   private:
-    vtparser::raw_byte_vector<char8_t> bytes_;
+    utility::raw_byte_vector<char8_t> bytes_;
 };
 
 } // namespace corehost::vtserializer

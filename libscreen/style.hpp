@@ -1,7 +1,7 @@
 #pragma once
 
 #include "cell.hpp"
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <cassert>
 #include <compare>

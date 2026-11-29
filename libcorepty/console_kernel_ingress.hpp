@@ -424,7 +424,7 @@ class console_kernel_ingress final
         {
             consoleinput::input_event event{};
             event.type = consoleinput::input_event_type::text;
-            event.text = vtparser::raw_u16string{result.message.payload.text};
+            event.text = utility::raw_u16string{result.message.payload.text};
             input.push(std::move(event));
             return;
         }
@@ -439,10 +439,10 @@ class console_kernel_ingress final
     }
 
     console_kernel &kernel_;
-    vtparser::raw_u16buffer raw_;
+    utility::raw_u16buffer raw_;
     vtparser::vt_parser parser_;
     vtstate::state_applier applier_;
-    vtparser::raw_u16string text_;
+    utility::raw_u16string text_;
     std::uint32_t mouse_button_state_{};
 };
 

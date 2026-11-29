@@ -1,10 +1,10 @@
 #pragma once
-#include "utility/raw_byte_allocator.hpp"
+#include "raw_byte_allocator.hpp"
 
 #include <cstddef>
 #include <string>
 
-namespace corehost::vtparser
+namespace corehost::utility
 {
 
 using corehost::utility::raw_byte_allocator;
@@ -29,4 +29,4 @@ using raw_u16buffer = raw_byte_vector<char16_t>;
     return utf8 ? units * 3 : units * 2;
 }
 
-} // namespace corehost::vtparser
+} // namespace corehost::utility

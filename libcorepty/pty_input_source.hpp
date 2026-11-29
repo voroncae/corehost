@@ -2,7 +2,7 @@
 
 #include "source_mailbox.hpp"
 
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 #include "utf8.hpp"
 #include "vt_input_thread.hpp"
 
@@ -144,7 +144,7 @@ class pty_input_source final
     consumer consumer_;
     vt_input_thread<consumer> reader_;
     vtparser::utf8_decoder decoder_;
-    vtparser::raw_u16buffer text_;
+    utility::raw_u16buffer text_;
 };
 
 } // namespace corehost::conptyio

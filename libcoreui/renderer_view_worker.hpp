@@ -1,7 +1,9 @@
 #pragma once
 
 #include "cell_atlas.hpp"
+#include "utility/abi_string.hpp"
 #include "utility/log.hpp"
+#include "utility/raw_buffer.hpp"
 #include "color_cell_atlas.hpp"
 #include "config.hpp"
 #include "renderer_view.hpp"
@@ -40,7 +42,7 @@ class renderer_view_worker final
 {
   public:
     renderer_view_worker(const corehost_config &config,
-                  win32::handle_view damage_event, std::wstring_view default_title = L"corehost")
+                  win32::handle_view damage_event, std::u16string_view default_title = u"corehost")
         : columns{1}, rows{1},
           config_{config}, scheme_{select_scheme(config.color, true)},
           fallback_families_{make_fallback_families(config.font)},
@@ -273,8 +275,8 @@ class renderer_view_worker final
         return (style.attributes & screen::text_style_attribute_bit(attribute)) != 0;
     }
 
-    static void add_line_quad(std::vector<d3d12ui::text_quad> &quads, float x, float y, float width, float height,
-                              console_color color, float sample, float alpha) noexcept
+    static void add_line_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, float x, float y, float width,
+                              float height, console_color color, float sample, float alpha) noexcept
     {
         d3d12ui::text_quad quad{
             .x = x,
@@ -409,8 +411,9 @@ class renderer_view_worker final
         return mask;
     }
 
-    static void add_mask_quad(std::vector<d3d12ui::text_quad> &quads, float x, float y, float width, float height,
-                              float u0, float v0, float u1, float v1, console_color color, float alpha)
+    static void add_mask_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, float x, float y, float width,
+                              float height, float u0, float v0, float u1, float v1, console_color color,
+                              float alpha)
     {
         d3d12ui::text_quad quad{
             .x = x,
@@ -467,9 +470,12 @@ class renderer_view_worker final
         const auto atlas_scale = 1.0f / static_cast<float>(atlas_.size());
         const auto scroll_shift = -static_cast<float>(scroll_fraction_) * cell_height;
 
-        std::flat_set<std::uint32_t> drawn_images;
-        std::flat_set<std::uint32_t> visible_images;
-        std::vector<screen::cell> composition_cells;
+        drawn_images_.clear();
+        visible_images_.clear();
+        composition_cells_.clear();
+        std::flat_set<std::uint32_t> &drawn_images = drawn_images_;
+        std::flat_set<std::uint32_t> &visible_images = visible_images_;
+        std::vector<screen::cell> &composition_cells = composition_cells_;
         if (!composition_.empty())
         {
             composition_cells.reserve(composition_.size());
@@ -1176,7 +1182,7 @@ class renderer_view_worker final
             bool focused = false;
             bool scrollbar_hovered = false;
             bool title_changed = false;
-            std::wstring window_title;
+            std::u16string window_title;
             screen::cursor_state cursor{};
             screen::selection_range selection{};
             std::u16string ime_composition;
@@ -1335,17 +1341,15 @@ class renderer_view_worker final
                 }
                 if (!view_.alternate_active() && !view_.state().title.empty())
                 {
-                    const auto &title = view_.state().title;
-                    const std::wstring_view shell_title{reinterpret_cast<const wchar_t *>(title.data()), title.size()};
-                    if (std::wstring_view{fallback_title_} != shell_title)
+                    const std::u16string_view shell_title = view_.state().title;
+                    if (fallback_title_ != shell_title)
                     {
                         fallback_title_.assign(shell_title);
                     }
                 }
                 if (view_.state().take_title_changed())
                 {
-                    const auto &title = view_.state().title;
-                    window_title.assign(reinterpret_cast<const wchar_t *>(title.data()), title.size());
+                    window_title.assign(view_.state().title.begin(), view_.state().title.end());
                     if (window_title.empty())
                     {
                         window_title = fallback_title_;
@@ -1357,7 +1361,8 @@ class renderer_view_worker final
 
             if (title_changed && !config_.title.force_corehost)
             {
-                ::SetWindowTextW(window_, window_title.c_str());
+                title_scratch_.set(window_title);
+                ::SetWindowTextW(window_, title_scratch_.c_str());
             }
 
             const bool cursor_changed = cursor_dirty || !same_cursor(cursor_, cursor);
@@ -1601,9 +1606,13 @@ class renderer_view_worker final
     UINT dpi_ = 96;
 
     std::vector<screen::cell> cell_state_ = std::vector<screen::cell>(columns * (rows + 1));
+    std::vector<screen::cell> composition_cells_;
+    std::flat_set<std::uint32_t> drawn_images_;
+    std::flat_set<std::uint32_t> visible_images_;
     screen::style_table styles_;
     win32::handle_view damage_event_{};
-    std::wstring fallback_title_;
+    std::u16string fallback_title_;
+    utility::win32_string_scratch title_scratch_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
@@ -1619,9 +1628,9 @@ class renderer_view_worker final
     bool has_blinking_text_{};
     bool draw_cursor_{true};
     screen::grapheme_store graphemes_;
-    std::vector<d3d12ui::text_quad> quads_;
-    std::vector<d3d12ui::text_quad> color_quads_;
-    std::vector<d3d12ui::image_quad> image_quads_;
+    utility::raw_byte_vector<d3d12ui::text_quad> quads_;
+    utility::raw_byte_vector<d3d12ui::text_quad> color_quads_;
+    utility::raw_byte_vector<d3d12ui::image_quad> image_quads_;
     std::flat_map<std::uint32_t, std::uint64_t> image_generations_;
     std::vector<screen::row_block> updates_;
     std::vector<screen::row_block> scroll_rows_;

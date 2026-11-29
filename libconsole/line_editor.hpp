@@ -1,6 +1,6 @@
 #pragma once
 
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 #include "text_writer.hpp"
 
 #include <algorithm>
@@ -188,7 +188,7 @@ class line_editor final
             text_.erase(cursor_, end - cursor_);
     }
 
-    vtparser::raw_u16string text_;
+    utility::raw_u16string text_;
     std::size_t cursor_{};
     bool insert_{};
 };

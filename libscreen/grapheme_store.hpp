@@ -1,7 +1,7 @@
 #pragma once
 
 #include "cell.hpp"
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <cassert>
 #include <cstddef>
@@ -73,7 +73,7 @@ class grapheme_store final
     }
 
   private:
-    vtparser::raw_byte_vector<char16_t> units_;
+    utility::raw_byte_vector<char16_t> units_;
 };
 
 } // namespace corehost::screen

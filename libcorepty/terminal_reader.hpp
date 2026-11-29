@@ -3,7 +3,7 @@
 #include "win32/handle.hpp"
 #include "win32/io.hpp"
 
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 #include "utf8.hpp"
 
 #include <array>
@@ -50,7 +50,7 @@ class terminal_reader final
     win32::handle_view input_;
     std::array<char8_t, 4096> bytes_{};
     vtparser::utf8_decoder decoder_;
-    vtparser::raw_u16buffer codepoints_;
+    utility::raw_u16buffer codepoints_;
 };
 
 } // namespace corehost::conptyio

@@ -2858,7 +2858,7 @@ class console_api final
         value.clear();
         if (text.empty())
             return;
-        value.resize(vtparser::narrow_capacity_from_wide(text.size(), code_page == CP_UTF8));
+        value.resize(utility::narrow_capacity_from_wide(text.size(), code_page == CP_UTF8));
         const auto units = ::WideCharToMultiByte(code_page, 0, reinterpret_cast<const wchar_t *>(text.data()),
                                                  static_cast<int>(text.size()), value.data(),
                                                  static_cast<int>(value.size()), nullptr, nullptr);
@@ -2932,18 +2932,18 @@ class console_api final
     std::uintptr_t window_handle_{};
     coreio::process_registry *processes_{};
     coreio::input_payload_reader *payload_{};
-    vtparser::raw_u16string text_buffer_;
-    vtparser::raw_u16string alias_exe_scratch_;
-    vtparser::raw_u16string history_selection_;
+    utility::raw_u16string text_buffer_;
+    utility::raw_u16string alias_exe_scratch_;
+    utility::raw_u16string history_selection_;
     std::vector<std::u16string_view> alias_exes_seen_;
-    vtparser::raw_byte_vector<std::int32_t> ctrl_targets_;
+    utility::raw_byte_vector<std::int32_t> ctrl_targets_;
     // Large enough for one complete terminal reply (for example an OSC 4
     // palette response) expanded into key down/up records.
     std::array<consoleinput::input_event, 256> read_events_;
-    vtparser::raw_byte_vector<char> ansi_buffer_;
+    utility::raw_byte_vector<char> ansi_buffer_;
     std::vector<consoleinput::input_event> prepend_buffer_;
-    vtparser::raw_u16string decoded_executable_;
-    vtparser::raw_u16string decoded_source_;
+    utility::raw_u16string decoded_executable_;
+    utility::raw_u16string decoded_source_;
     consoleinput::line_editor cooked_editor_;
     screen::coord cooked_origin_{};
     std::size_t cooked_echo_length_{};

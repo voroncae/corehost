@@ -7,7 +7,7 @@
 #include "utility/log.hpp"
 
 #include "console_state.hpp"
-#include "raw_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 #include "screen_buffer.hpp"
 
 #include <libunicode/convert.h>
@@ -901,9 +901,9 @@ class state_applier final
     }
 
   private:
-    vtparser::raw_u16string text_;
-    vtparser::raw_u16string uri_;
-    vtparser::raw_u16string id_;
+    utility::raw_u16string text_;
+    utility::raw_u16string uri_;
+    utility::raw_u16string id_;
     std::uint32_t next_sixel_image_id_{1};
 
   private:
