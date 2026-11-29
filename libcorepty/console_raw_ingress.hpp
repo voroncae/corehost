@@ -216,8 +216,8 @@ class console_raw_ingress final
             state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
             if (line_echo_columns_ != 0)
             {
-                std::u16string blanks(line_echo_columns_, u' ');
-                (void)kernel_.api().write_text(blanks);
+                blanks_.assign(line_echo_columns_, u' ');
+                (void)kernel_.api().write_text(std::u16string_view{blanks_.data(), blanks_.size()});
             }
             state.set_cursor(static_cast<std::size_t>(line_start_x_), static_cast<std::size_t>(line_start_y_));
             (void)kernel_.api().write_text(text);
@@ -391,6 +391,7 @@ class console_raw_ingress final
     std::int32_t line_start_y_{};
     std::size_t line_echo_columns_{};
     std::u16string line_echo_text_;
+    utility::raw_u16buffer blanks_;
 };
 
 } // namespace corehost::conpty
