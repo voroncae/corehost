@@ -13,6 +13,7 @@
 #include "utility/log.hpp"
 #include "utility/raw_buffer.hpp"
 
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -360,7 +361,7 @@ namespace corehost::window
                 {
                     break;
                 }
-                target.insert(target.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(length));
+                target.append_range(std::span<const char16_t>{buffer.data(), static_cast<std::size_t>(length)});
                 if (length < std::size(buffer))
                 {
                     break;

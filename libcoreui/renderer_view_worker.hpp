@@ -1185,7 +1185,7 @@ class renderer_view_worker final
             std::u16string window_title;
             screen::cursor_state cursor{};
             screen::selection_range selection{};
-            std::u16string ime_composition;
+            std::u16string_view ime_composition;
             std::size_t ime_composition_x{};
             std::size_t ime_composition_y{};
 
@@ -1456,7 +1456,7 @@ class renderer_view_worker final
 
             cursor_ = cursor;
             selection_ = selection;
-            composition_ = std::move(ime_composition);
+            composition_.assign(ime_composition.begin(), ime_composition.end());
             composition_x_ = ime_composition_x;
             composition_y_ = ime_composition_y;
             focused_ = focused;
@@ -1615,7 +1615,7 @@ class renderer_view_worker final
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
     screen::cell_hyperlink hovered_hyperlink_{screen::no_cell_hyperlink};
-    std::u16string composition_;
+    utility::raw_u16buffer composition_;
     std::size_t composition_x_{};
     std::size_t composition_y_{};
     bool focused_{true};

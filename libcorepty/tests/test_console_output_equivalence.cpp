@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <span>
 #include <vector>
 
 #include <Windows.h>
@@ -19,7 +20,7 @@ namespace
     DWORD read = 0;
     while (::ReadFile(pipe, buffer, sizeof(buffer), &read, nullptr) != FALSE && read != 0)
     {
-        bytes.insert(bytes.end(), buffer, buffer + read);
+        bytes.append_range(std::span{buffer, static_cast<std::size_t>(read)});
     }
     return bytes;
 }
