@@ -27,7 +27,7 @@ class pty_input_source final
   public:
     struct batch
     {
-        std::u16string text;
+        utility::raw_u16buffer text;
         bool eof{};
     };
 
@@ -122,7 +122,7 @@ class pty_input_source final
         }
 
         batch value;
-        value.text.assign(text_.data(), text_.size());
+        value.text.assign(text_.begin(), text_.end());
         text_.clear();
         (void)push(std::move(value));
     }

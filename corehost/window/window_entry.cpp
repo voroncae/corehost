@@ -11,7 +11,7 @@
 #include <Windows.h>
 
 #include <cstddef>
-#include <optional>
+
 #include "utility/log.hpp"
 
 namespace corehost::window
@@ -32,38 +32,16 @@ void window_entry(win32::u16cstring_view title, std::u16string client_command_li
                                                  static_cast<short>(initial_rows), effective,
                                                  transport_stop.view()};
     LOG2("window_entry app start");
-    try
-    {
-        app.start();
-    }
-    catch (const std::exception &error)
-    {
-        LOG2("window_entry app start failed: %s", error.what());
-        return;
-    }
+    app.start();
     LOG2("window_entry app started");
-    std::optional<window_client_process> client;
-    for (int attempt = 0; attempt < 3 && !client.has_value(); ++attempt)
-    {
-        try
-        {
-            client.emplace(server.view(), title, client_command_line, effective);
-        }
-        catch (const std::exception &)
-        {
-            ::Sleep(50);
-        }
-    }
+    window_client_process client{server.view(), title, client_command_line, effective};
     LOG2("window_entry app wait");
     app.wait();
     LOG2("window_entry app done");
 
     coreio::ctrl_delivery delivery;
-    if (client.has_value())
-    {
-        delivery.deliver(client->process_id(), CTRL_CLOSE_EVENT);
-        client->wait();
-    }
+    delivery.deliver(client.process_id(), CTRL_CLOSE_EVENT);
+    client.wait();
 }
 
 } // namespace corehost::window

@@ -530,17 +530,17 @@ class real_window_app final
         input_event_.set();
     }
 
-    [[nodiscard]] static std::u16string vt_key_sequence(std::uint16_t key, bool control, bool shift, bool alt)
+    [[nodiscard]] static utility::raw_u16string vt_key_sequence(std::uint16_t key, bool control, bool shift, bool alt)
     {
         const auto modifiers = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (control ? 4 : 0);
-        const auto append_number = [](std::u16string &text, int value) {
+        const auto append_number = [](utility::raw_u16string &text, int value) {
             for (const auto ch : std::to_string(value))
             {
                 text.push_back(static_cast<char16_t>(ch));
             }
         };
         const auto with_parameters = [&](int code, char16_t final, bool tilde) {
-            std::u16string text;
+            utility::raw_u16string text;
             text.push_back(u'\x1b');
             text.push_back(u'[');
             append_number(text, code);
@@ -559,7 +559,7 @@ class real_window_app final
         const auto cursor_key = [&](char16_t final) {
             if (modifiers == 1)
             {
-                return std::u16string{u'\x1b', u'[', final};
+                return utility::raw_u16string{u'\x1b', u'[', final};
             }
             return with_parameters(1, final, false);
         };
@@ -587,13 +587,13 @@ class real_window_app final
         case VK_NEXT:
             return with_parameters(6, u'~', false);
         case VK_F1:
-            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'P'} : with_parameters(1, u'P', false);
+            return modifiers == 1 ? utility::raw_u16string{u'\x1b', u'O', u'P'} : with_parameters(1, u'P', false);
         case VK_F2:
-            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'Q'} : with_parameters(1, u'Q', false);
+            return modifiers == 1 ? utility::raw_u16string{u'\x1b', u'O', u'Q'} : with_parameters(1, u'Q', false);
         case VK_F3:
-            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'R'} : with_parameters(1, u'R', false);
+            return modifiers == 1 ? utility::raw_u16string{u'\x1b', u'O', u'R'} : with_parameters(1, u'R', false);
         case VK_F4:
-            return modifiers == 1 ? std::u16string{u'\x1b', u'O', u'S'} : with_parameters(1, u'S', false);
+            return modifiers == 1 ? utility::raw_u16string{u'\x1b', u'O', u'S'} : with_parameters(1, u'S', false);
         case VK_F5:
             return with_parameters(15, u'~', false);
         case VK_F6:

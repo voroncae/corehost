@@ -163,7 +163,7 @@ class conpty_app final
             }
             else
             {
-                kernel_ingress_.feed_input(batch.text);
+                kernel_ingress_.feed_input(std::u16string_view{batch.text.data(), batch.text.size()});
             }
         }
         (void)pump_.complete_pending();

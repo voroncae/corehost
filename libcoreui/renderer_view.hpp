@@ -5,6 +5,7 @@
 
 #include "image.hpp"
 #include "screen_buffer.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -21,7 +22,7 @@ namespace corehost::window
 struct renderer_cell
 {
     screen::cell value;
-    std::u16string cluster;
+    utility::raw_u16buffer cluster;
 };
 
 struct renderer_row

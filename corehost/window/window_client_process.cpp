@@ -23,13 +23,14 @@ namespace
     {
         return {};
     }
-    std::vector<char16_t> result(required);
+    std::u16string result(required, u'\0');
     const auto length = ::GetCurrentDirectoryW(required, reinterpret_cast<wchar_t *>(result.data()));
     if (length == 0 || length >= required)
     {
         return {};
     }
-    return std::u16string(result.data(), length);
+    result.resize(length);
+    return result;
 }
 
 [[nodiscard]] std::u16string profile_directory()

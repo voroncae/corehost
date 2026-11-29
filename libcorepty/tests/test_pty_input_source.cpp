@@ -35,7 +35,7 @@ int main()
     }
 
     corehost::conptyio::pty_input_source::batch batch;
-    if (!wait_ready(source) || !source.try_pop(batch) || batch.eof || batch.text != u"abc")
+    if (!wait_ready(source) || !source.try_pop(batch) || batch.eof || std::u16string_view{batch.text.data(), batch.text.size()} != u"abc")
     {
         std::fprintf(stderr, "input batch mismatch\n");
         return EXIT_FAILURE;

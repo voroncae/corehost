@@ -18,6 +18,8 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <algorithm>
+#include <array>
 #include <utility>
 #include "utility/raw_buffer.hpp"
 
@@ -165,15 +167,19 @@ class real_window_source final
 
     void run()
     {
-        std::u16string class_name{u"CorehostRealWindowSource"};
+        constexpr std::u16string_view class_prefix = u"CorehostRealWindowSource";
+        std::array<char16_t, 64> class_name{};
+        std::ranges::copy(class_prefix, class_name.begin());
         const auto process_id = std::to_string(::GetCurrentProcessId());
-        class_name.append(process_id.begin(), process_id.end());
+        const auto class_name_end = std::ranges::copy(process_id, class_name.begin() + class_prefix.size()).out;
+        const win32::u16cstring_view class_name_view{class_name.data(),
+                                                     static_cast<std::size_t>(class_name_end - class_name.begin())};
 
         WNDCLASSEXW window_class{};
         window_class.cbSize = sizeof(window_class);
         window_class.lpfnWndProc = &real_window_source::window_proc;
         window_class.hInstance = ::GetModuleHandleW(nullptr);
-        window_class.lpszClassName = utility::as_win32_c_str(class_name);
+        window_class.lpszClassName = utility::as_win32_c_str(class_name_view);
         window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
         window_class.hIcon = static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
                                                              ::GetSystemMetrics(SM_CXICON),
@@ -187,7 +193,7 @@ class real_window_source final
             return;
         }
 
-        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, utility::as_win32_c_str(class_name), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, utility::as_win32_c_str(class_name_view), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                                   width_, height_, nullptr, nullptr, window_class.hInstance, this);
         ready_.set();
         if (hwnd_ == nullptr)
