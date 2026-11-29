@@ -1183,6 +1183,7 @@ class real_window_app final
                 (void)uia_events_->NotifyTextChanged();
             }
         }
+        kernel_.screen().clear_damage();
 
         RECT client{};
         if (::GetClientRect(window_.handle(), &client) == TRUE && kernel_.screen().width() > 0 &&
