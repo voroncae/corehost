@@ -89,15 +89,15 @@ FILE *init_log_file() noexcept
 
 FILE *g_log_file = nullptr;
 
-void write_hex_digits(wchar_t *out, const unsigned char *bytes, std::size_t count) noexcept
+void write_hex_digits(char16_t *out, const unsigned char *bytes, std::size_t count) noexcept
 {
-    constexpr std::wstring_view digits = L"0123456789ABCDEF";
+    constexpr std::u16string_view digits = u"0123456789ABCDEF";
     for (std::size_t i = 0; i < count; ++i)
     {
         const auto value = bytes[i];
         out[i * 3] = digits[value >> 4];
         out[i * 3 + 1] = digits[value & 0x0F];
-        out[i * 3 + 2] = L' ';
+        out[i * 3 + 2] = u' ';
     }
     if (count != 0)
         out[count * 3 - 1] = L'\0';
@@ -145,7 +145,7 @@ void core_log_hex(const char *function_name, const char *tag, const void *data, 
     }
 
     constexpr std::size_t bytes_per_line = 32;
-    std::array<wchar_t, bytes_per_line * 3> hex{};
+    std::array<char16_t, bytes_per_line * 3> hex{};
 
     if (size == 0)
     {
@@ -157,7 +157,7 @@ void core_log_hex(const char *function_name, const char *tag, const void *data, 
     {
         const auto count = std::min(bytes_per_line, size - offset);
         write_hex_digits(hex.data(), bytes + offset, count);
-        core_log(L"%-35hs [hex] %hs +%04zu/%zu: %ls\n", function_name, tag, offset, size, hex.data());
+        core_log(L"%-35hs [hex] %hs +%04zu/%zu: %ls\n", function_name, tag, offset, size, reinterpret_cast<const wchar_t *>(hex.data()));
     }
 }
 
