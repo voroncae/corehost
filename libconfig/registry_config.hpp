@@ -499,11 +499,6 @@ inline corehost_config load_config_from_registry() noexcept
                        std::array{std::pair{L"crlf"sv, copy_line_ending::crlf},
                                   std::pair{L"lf"sv, copy_line_ending::lf}},
                        config.clipboard.copy_ending);
-    source.enumeration(L"window.blur",
-                       std::array{std::pair{L"none"sv, backdrop_mode::none},
-                                  std::pair{L"mica"sv, backdrop_mode::mica},
-                                  std::pair{L"acrylic"sv, backdrop_mode::acrylic}},
-                       config.window_behavior.backdrop);
     source.enumeration(L"window.backdrop",
                        std::array{std::pair{L"none"sv, backdrop_mode::none},
                                   std::pair{L"mica"sv, backdrop_mode::mica},
