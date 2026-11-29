@@ -29,7 +29,7 @@ struct image_pixels final
 {
     std::uint32_t width{};
     std::uint32_t height{};
-    std::vector<std::uint8_t> rgba;
+    utility::raw_byte_vector<std::uint8_t> rgba;
 };
 
 struct image_fragment final

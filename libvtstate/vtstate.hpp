@@ -80,11 +80,11 @@ class state_applier final
             rows = std::max<std::size_t>((fragment.source_height + 15) / 16, 1);
             if (decoded.valid())
             {
-                buffer.images().set_pixels(image_id, screen::image_pixels{
-                                                       .width = decoded.width,
-                                                       .height = decoded.height,
-                                                       .rgba = std::move(decoded.rgba),
-                                                   });
+                screen::image_pixels pixels;
+                pixels.width = decoded.width;
+                pixels.height = decoded.height;
+                pixels.rgba.assign(decoded.rgba.begin(), decoded.rgba.end());
+                buffer.images().set_pixels(image_id, std::move(pixels));
             }
         }
         else

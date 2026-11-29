@@ -5,6 +5,7 @@
 #include "source_mailbox.hpp"
 #include "terminal_writer.hpp"
 #include "utility/log.hpp"
+#include "utility/raw_buffer.hpp"
 
 #include "win32/event.hpp"
 #include "win32/io.hpp"
@@ -95,7 +96,7 @@ class terminal_sink final
     }
 
   private:
-    using batch = std::vector<char8_t>;
+    using batch = utility::raw_u8buffer;
 
     static DWORD WINAPI thread_entry(LPVOID self)
     {
