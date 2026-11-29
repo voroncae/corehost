@@ -1336,7 +1336,11 @@ class renderer_view_worker final
                 if (!view_.alternate_active() && !view_.state().title.empty())
                 {
                     const auto &title = view_.state().title;
-                    fallback_title_.assign(reinterpret_cast<const wchar_t *>(title.data()), title.size());
+                    const std::wstring_view shell_title{reinterpret_cast<const wchar_t *>(title.data()), title.size()};
+                    if (std::wstring_view{fallback_title_} != shell_title)
+                    {
+                        fallback_title_.assign(shell_title);
+                    }
                 }
                 if (view_.state().take_title_changed())
                 {
