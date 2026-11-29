@@ -802,7 +802,7 @@ class real_window_app final
             hovered = event.mouse_x >= 0 && event.mouse_y >= 0 &&
                       event.mouse_x >= width - 20 && event.mouse_y < client.bottom;
         }
-        if (scrollbar_focused_ || dragging_scrollbar_)
+        if (dragging_scrollbar_)
         {
             hovered = true;
         }
@@ -982,6 +982,7 @@ class real_window_app final
             if (!event.button_down)
             {
                 dragging_scrollbar_ = false;
+                update_scrollbar_hover(event);
             }
             else if (event.moved)
             {
