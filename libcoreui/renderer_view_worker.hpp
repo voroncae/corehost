@@ -476,6 +476,7 @@ class renderer_view_worker final
         quads_.clear();
         color_quads_.clear();
         image_quads_.clear();
+        cursor_quad_index_ = std::numeric_limits<std::size_t>::max();
         const auto metrics = text_.metrics();
         const auto cell_width = metrics.advance;
         const auto cell_height = metrics.ascent + metrics.descent + metrics.line_gap;
@@ -869,6 +870,7 @@ class renderer_view_worker final
                 .v1 = sample,
             };
             set_tint(cursor_quad, cursor_color);
+            cursor_quad_index_ = quads_.size();
             quads_.push_back(cursor_quad);
         }
 
@@ -1494,6 +1496,9 @@ class renderer_view_worker final
             draw_cursor_ = cursor_.visible && focused_ && scroll_pixels_ == 0.0 && !selection_.active && composition_.empty() &&
                            (cursor_.blinking ? blink_on_ : true);
             cursor_dirty = false;
+            const bool only_blink_change =
+                blink_changed && !(changed || cursor_changed || selection_changed || hover_changed || scrollbar_animating ||
+                                   focus_changed || text_blink_changed || redraw_requested || dpi_changed);
             try
             {
                 renderer_.resize(width, height);
@@ -1531,10 +1536,19 @@ class renderer_view_worker final
                         renderer_.set_present_dirty_rect(dirty_rect);
                     }
 
-                    build_quads();
-                    renderer_.set_text_texture(atlas_.pixels(), atlas_.size(), atlas_.size());
-                    LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.size(), color_quads_.size(), scroll_fraction_);
-                    renderer_.render();
+                    if (only_blink_change && cursor_quad_index_ < quads_.size())
+                    {
+                        quads_[cursor_quad_index_].a = draw_cursor_ ? 1.0f : 0.0f;
+                        renderer_.set_text_quads(quads_);
+                        renderer_.render();
+                    }
+                    else
+                    {
+                        build_quads();
+                        renderer_.set_text_texture(atlas_.pixels(), atlas_.size(), atlas_.size());
+                        LOG2("quads=%zu colorquads=%zu scrollf=%.3f", quads_.size(), color_quads_.size(), scroll_fraction_);
+                        renderer_.render();
+                    }
                     if (renderer_.device_lost())
                     {
                         throw winrt::hresult_error{DXGI_ERROR_DEVICE_REMOVED};
@@ -1640,6 +1654,7 @@ class renderer_view_worker final
     utility::raw_byte_vector<d3d12ui::text_quad> quads_;
     utility::raw_byte_vector<d3d12ui::text_quad> color_quads_;
     utility::raw_byte_vector<d3d12ui::image_quad> image_quads_;
+    std::size_t cursor_quad_index_{std::numeric_limits<std::size_t>::max()};
     std::flat_map<std::uint32_t, std::uint64_t> image_generations_;
     std::vector<screen::row_block> updates_;
     std::vector<screen::row_block> scroll_rows_;
