@@ -57,7 +57,9 @@ class window_snapshot_sink final
             return;
         }
 
-        window_snapshot snapshot;
+        window_snapshot snapshot = std::move(recycle_);
+        snapshot.rows.clear();
+        snapshot.title.clear();
         snapshot.width = output.screen->width();
         snapshot.height = output.screen->height();
         snapshot.sequence = ++sequence_;
@@ -91,8 +93,7 @@ class window_snapshot_sink final
 
         if (!queue_.try_push(std::move(snapshot)))
         {
-            window_snapshot discarded;
-            (void)queue_.try_pop(discarded);
+            (void)queue_.try_pop(recycle_);
             (void)queue_.try_push(std::move(snapshot));
         }
         output.screen->clear_damage();
@@ -134,6 +135,7 @@ class window_snapshot_sink final
     }
 
     coreio::source_mailbox<window_snapshot> queue_;
+    window_snapshot recycle_;
     std::uint64_t sequence_{};
 };
 
