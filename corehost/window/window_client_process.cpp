@@ -39,7 +39,7 @@ namespace
     {
         return current_directory();
     }
-    std::u16string result = utility::from_win32(raw);
+    std::u16string result{utility::as_u16(std::wstring_view{raw})};
     ::CoTaskMemFree(raw);
     return result;
 }

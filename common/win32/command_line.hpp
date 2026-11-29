@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 #include <iterator>
 #include <cassert>
 #include <string_view>
@@ -36,9 +37,9 @@ namespace win32
 class command_line_view
 {
     std::u16string_view cmdline_; // 原始命令行（视图，不拥有数据）
-    std::u16string buffer_;          // 连续存储所有已解析的参数（以 '\0' 分隔）
+    std::vector<char16_t> buffer_;          // 连续存储所有已解析的参数（以 '\0' 分隔）
     const char16_t *current_;       // 指向原始命令行中下一个待解析位置
-    char16_t *last_;                // 指向 buffer_ 中下一个可写入的位置
+    char16_t *last_{};              // 指向 buffer_ 中下一个可写入的位置
   public:
     // ------------------------------------------------------------------------
     // 输入迭代器 (C++20 std::input_iterator)

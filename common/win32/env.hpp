@@ -15,8 +15,7 @@ namespace win32
 
 [[nodiscard]] inline std::u16string read_environment(std::u16string_view name)
 {
-    const auto wide_name = utility::to_win32(name);
-    const DWORD required = ::GetEnvironmentVariableW(wide_name.c_str(), nullptr, 0);
+    const DWORD required = ::GetEnvironmentVariableW(utility::as_win32_c_str(name), nullptr, 0);
     if (required == 0)
     {
         auto err = win32::get_last_error();
@@ -26,7 +25,7 @@ namespace win32
     }
 
     std::vector<char16_t> buffer(required);
-    const DWORD written = ::GetEnvironmentVariableW(wide_name.c_str(), reinterpret_cast<wchar_t *>(buffer.data()), required);
+    const DWORD written = ::GetEnvironmentVariableW(utility::as_win32_c_str(name), reinterpret_cast<wchar_t *>(buffer.data()), required);
     win32::throw_last_error(written == 0);
     buffer.resize(written);
 

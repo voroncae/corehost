@@ -61,8 +61,7 @@ class known_folder_path
 // Windows 商店应用的别名是一种特殊的重分析点
 inline bool file_exists(std::u16string_view file_path) noexcept
 {
-    const auto wide_path = corehost::utility::to_win32(file_path);
-    HANDLE hFile = ::CreateFileW(wide_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+    HANDLE hFile = ::CreateFileW(corehost::utility::as_win32_c_str(file_path), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                  FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     if (hFile != INVALID_HANDLE_VALUE)
     {
@@ -83,7 +82,7 @@ inline get_shell_result get_shell() noexcept
     details::known_folder_path local_app_data(FOLDERID_LocalAppData);
     if (!local_app_data.empty())
     {
-        const auto folder = corehost::utility::from_win32({local_app_data.c_str(), local_app_data.size()});
+        const std::u16string folder{corehost::utility::as_u16({local_app_data.c_str(), local_app_data.size()})};
         std::u16string pwsh_path;
         pwsh_path.reserve(prefix.size() + folder.size() + pwsh_suffix.size());
         pwsh_path.append(prefix);
@@ -98,7 +97,7 @@ inline get_shell_result get_shell() noexcept
     if (system_dir.empty())
         return {};
 
-    const auto system_folder = corehost::utility::from_win32({system_dir.c_str(), system_dir.size()});
+    const std::u16string system_folder{corehost::utility::as_u16({system_dir.c_str(), system_dir.size()})};
     std::u16string powershell_path;
     powershell_path.reserve(prefix.size() + system_folder.size() + powershell_suffix.size());
     powershell_path.append(prefix);

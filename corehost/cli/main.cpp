@@ -27,7 +27,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     corehost::log::initialize_log();
     LOG("corehost process start, cmdline=%ls", ::GetCommandLineW());
 
-    const auto command_line = corehost::utility::from_win32(::GetCommandLineW());
+    const auto command_line = corehost::utility::as_u16(std::wstring_view{::GetCommandLineW()});
     const auto args = corehost::cli::console_arguments{command_line};
 
     if (args.com_server())

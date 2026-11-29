@@ -125,11 +125,10 @@ class reader final
   private:
     [[nodiscard]] const wchar_t *wide_name(std::u16string_view name) const noexcept
     {
-        return name_scratch_.set(name).data();
+        return utility::as_win32_c_str(name);
     }
 
     HKEY key_{};
-    mutable utility::win32_string_scratch name_scratch_;
 };
 inline bool read_signed(const reader &source, std::u16string_view name, std::int32_t &target) noexcept
 {
@@ -280,7 +279,7 @@ inline corehost_config load_config_from_registry() noexcept
     const auto defaults = corehost_config{};
     auto config = defaults;
     const auto key = win32::registry_key{win32::open_noexcept, win32::predefined_key::hkcu,
-                                         utility::to_win32(u"Software\\Corehost")};
+                                         L"Software\\Corehost"};
     if (!key.valid())
     {
         return config;

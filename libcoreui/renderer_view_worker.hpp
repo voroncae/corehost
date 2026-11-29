@@ -1361,8 +1361,7 @@ class renderer_view_worker final
 
             if (title_changed && !config_.title.force_corehost)
             {
-                title_scratch_.set(window_title);
-                ::SetWindowTextW(window_, title_scratch_.c_str());
+                ::SetWindowTextW(window_, utility::as_win32_c_str(window_title));
             }
 
             const bool cursor_changed = cursor_dirty || !same_cursor(cursor_, cursor);
@@ -1612,7 +1611,6 @@ class renderer_view_worker final
     screen::style_table styles_;
     win32::handle_view damage_event_{};
     std::u16string fallback_title_;
-    utility::win32_string_scratch title_scratch_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
