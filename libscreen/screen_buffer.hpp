@@ -314,6 +314,8 @@ class screen_buffer final
     [[nodiscard]] std::span<cell> row_cells(std::size_t y) noexcept;
     [[nodiscard]] std::span<const cell> row_cells(std::size_t y) const noexcept;
     [[nodiscard]] const row_block &block(std::size_t y) const noexcept;
+    [[nodiscard]] const cell &main_at(std::size_t x, std::size_t y) const noexcept;
+    [[nodiscard]] std::span<const char16_t> main_cluster_of(std::size_t y, const cell &value) const noexcept;
     [[nodiscard]] row_state &row(std::size_t y) noexcept;
     [[nodiscard]] const row_state &row(std::size_t y) const noexcept;
 
@@ -656,6 +658,20 @@ inline const cell &screen_buffer::at(std::size_t x, std::size_t y) const noexcep
 inline const row_block &screen_buffer::block(std::size_t y) const noexcept
 {
     return active_page().block(y);
+}
+
+inline const cell &screen_buffer::main_at(std::size_t x, std::size_t y) const noexcept
+{
+    return main_.at(x, y);
+}
+
+inline std::span<const char16_t> screen_buffer::main_cluster_of(std::size_t y, const cell &value) const noexcept
+{
+    if (!value.has_cluster())
+    {
+        return {};
+    }
+    return main_.graphemes(y).view(grapheme_store::ref{value.offset(), value.length()});
 }
 
 inline std::optional<cell> screen_buffer::try_at(coord position) const noexcept
