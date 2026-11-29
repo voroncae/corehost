@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "win32/string.hpp"
 #include <iterator>
 #include <cassert>
 #include <string_view>
@@ -36,7 +37,7 @@ namespace win32
 // ============================================================================
 class command_line_view
 {
-    std::u16string_view cmdline_; // 原始命令行（视图，不拥有数据）
+    win32::u16cstring_view cmdline_; // 原始命令行（NUL 结尾视图，不拥有数据）
     std::vector<char16_t> buffer_;          // 连续存储所有已解析的参数（以 '\0' 分隔）
     const char16_t *current_;       // 指向原始命令行中下一个待解析位置
     char16_t *last_{};              // 指向 buffer_ 中下一个可写入的位置
@@ -89,7 +90,7 @@ class command_line_view
     using const_iterator = iterator;
 
     // 构造函数：仅保留命令行视图，预分配足够缓冲区，不解析任何参数
-    explicit command_line_view(std::u16string_view cmdline) : cmdline_(cmdline), current_(cmdline_.data())
+    explicit command_line_view(win32::u16cstring_view cmdline) : cmdline_(cmdline), current_(cmdline_.data())
     {
         assert(buffer_.empty());
         if (!cmdline_.empty())

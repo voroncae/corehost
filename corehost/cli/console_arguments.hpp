@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32/command_line.hpp"
+#include "win32/string.hpp"
 #include "console_state.hpp"
 
 #include <cstdint>
@@ -55,7 +56,7 @@ class console_arguments
   public:
     console_arguments() noexcept = default;
 
-    explicit console_arguments(std::u16string_view command_line) : _original_command_line(command_line)
+    explicit console_arguments(win32::u16cstring_view command_line) : _original_command_line(command_line)
     {
         win32::command_line_view parser(command_line);
 
