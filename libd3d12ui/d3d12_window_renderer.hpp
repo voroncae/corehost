@@ -13,6 +13,7 @@
 #include "text_vs.hpp"
 #include "d3d12_result.hpp"
 #include "d3d12_composition_layers.hpp"
+#include "d3d12_pipeline_cache.hpp"
 
 #include <array>
 #include <cassert>
@@ -98,10 +99,6 @@ class d3d12_window_renderer final
         command_list_ = {};
         allocator_ = {};
         fence_ = {};
-        texture_srv_heap_ = {};
-        text_pipeline_ = {};
-        color_pipeline_ = {};
-        root_signature_ = {};
         text_texture_ = {};
         color_text_texture_ = {};
         text_quads_.clear();
@@ -214,13 +211,7 @@ class d3d12_window_renderer final
         queue_->ExecuteCommandLists(1, lists);
         wait_for_gpu();
 
-        D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
-        srv.Format = DXGI_FORMAT_R8_UNORM;
-        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        srv.Texture2D.MipLevels = 1;
-        device_->CreateShaderResourceView(text_texture_.get(), &srv,
-                                          texture_srv_heap_->GetCPUDescriptorHandleForHeapStart());
+        pipelines_.write_text_srv(text_texture_.get());
         texture_width_ = width;
         texture_height_ = height;
     }
@@ -309,13 +300,7 @@ class d3d12_window_renderer final
         queue_->ExecuteCommandLists(1, lists);
         wait_for_gpu();
 
-        D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
-        srv.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        srv.Texture2D.MipLevels = 1;
-        device_->CreateShaderResourceView(color_text_texture_.get(), &srv,
-                                          color_srv_heap_->GetCPUDescriptorHandleForHeapStart());
+        pipelines_.write_color_srv(color_text_texture_.get());
         color_texture_width_ = width;
         color_texture_height_ = height;
     }
@@ -541,15 +526,7 @@ class d3d12_window_renderer final
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            ID3D12DescriptorHeap *heaps[] = {texture_srv_heap_.get()};
-            command_list_->SetDescriptorHeaps(1, heaps);
-            command_list_->SetGraphicsRootSignature(root_signature_.get());
-            command_list_->SetPipelineState(text_pipeline_.get());
-            command_list_->SetGraphicsRootDescriptorTable(1, texture_srv_heap_->GetGPUDescriptorHandleForHeapStart());
-            const float correction[8] = {gamma_ratios_[0], gamma_ratios_[1], gamma_ratios_[2], gamma_ratios_[3],
-                                         grayscale_enhanced_contrast_, 0.0f, 0.0f, 0.0f};
-            command_list_->SetGraphicsRoot32BitConstants(2, 8, correction, 0);
-            command_list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+            pipelines_.bind_text(command_list_.get(), grayscale_enhanced_contrast_, gamma_ratios_);
             for (const auto &quad : overlay_text_quads_)
             {
                 const float constants[12] = {
@@ -603,16 +580,7 @@ class d3d12_window_renderer final
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            ID3D12DescriptorHeap *heaps[] = {texture_srv_heap_.get()};
-            command_list_->SetDescriptorHeaps(1, heaps);
-            command_list_->SetGraphicsRootSignature(root_signature_.get());
-            command_list_->SetPipelineState(text_pipeline_.get());
-            command_list_->SetGraphicsRootDescriptorTable(1, texture_srv_heap_->GetGPUDescriptorHandleForHeapStart());
-            const float correction[8] = {gamma_ratios_[0], gamma_ratios_[1], gamma_ratios_[2], gamma_ratios_[3],
-                                          grayscale_enhanced_contrast_, 0.0f, 0.0f, 0.0f};
-            command_list_->SetGraphicsRoot32BitConstants(2, 8, correction, 0);
-
-            command_list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+            pipelines_.bind_text(command_list_.get(), grayscale_enhanced_contrast_, gamma_ratios_);
             for (const auto &quad : text_quads_)
             {
                 const float constants[12] = {
@@ -642,15 +610,7 @@ class d3d12_window_renderer final
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            ID3D12DescriptorHeap *heaps[] = {color_srv_heap_.get()};
-            command_list_->SetDescriptorHeaps(1, heaps);
-            command_list_->SetGraphicsRootSignature(root_signature_.get());
-            command_list_->SetPipelineState(color_pipeline_.get());
-            command_list_->SetGraphicsRootDescriptorTable(1, color_srv_heap_->GetGPUDescriptorHandleForHeapStart());
-            const float correction[8] = {gamma_ratios_[0], gamma_ratios_[1], gamma_ratios_[2], gamma_ratios_[3],
-                                          grayscale_enhanced_contrast_, 0.0f, 0.0f, 0.0f};
-            command_list_->SetGraphicsRoot32BitConstants(2, 8, correction, 0);
-            command_list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+            pipelines_.bind_color(command_list_.get(), grayscale_enhanced_contrast_, gamma_ratios_);
 
             for (const auto &quad : color_text_quads_)
             {
@@ -679,14 +639,8 @@ class d3d12_window_renderer final
             command_list_->RSSetViewports(1, &viewport);
             command_list_->RSSetScissorRects(1, &scissor);
             command_list_->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            ID3D12DescriptorHeap *heaps[] = {image_srv_heap_.get()};
-            command_list_->SetDescriptorHeaps(1, heaps);
-            command_list_->SetGraphicsRootSignature(root_signature_.get());
-            command_list_->SetPipelineState(color_pipeline_.get());
-            const float correction[8] = {gamma_ratios_[0], gamma_ratios_[1], gamma_ratios_[2], gamma_ratios_[3],
-                                          grayscale_enhanced_contrast_, 0.0f, 0.0f, 0.0f};
-            command_list_->SetGraphicsRoot32BitConstants(2, 8, correction, 0);
-            command_list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+            pipelines_.bind_external_texture(command_list_.get(), image_srv_heap_.get(),
+                                            grayscale_enhanced_contrast_, gamma_ratios_);
 
             for (const auto &image : image_quads_)
             {
@@ -778,98 +732,7 @@ class d3d12_window_renderer final
 
     device_result create_text_pipeline()
     {
-        D3D12_DESCRIPTOR_RANGE srv_range{};
-        srv_range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-        srv_range.NumDescriptors = 1;
-        srv_range.BaseShaderRegister = 0;
-        srv_range.RegisterSpace = 0;
-        srv_range.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-        D3D12_ROOT_PARAMETER parameters[3]{};
-        parameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        parameters[0].Constants.ShaderRegister = 0;
-        parameters[0].Constants.RegisterSpace = 0;
-        parameters[0].Constants.Num32BitValues = 12;
-        parameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-        parameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-        parameters[1].DescriptorTable.NumDescriptorRanges = 1;
-        parameters[1].DescriptorTable.pDescriptorRanges = &srv_range;
-        parameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-
-        parameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        parameters[2].Constants.ShaderRegister = 1;
-        parameters[2].Constants.RegisterSpace = 0;
-        parameters[2].Constants.Num32BitValues = 8;
-        parameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-
-        D3D12_STATIC_SAMPLER_DESC sampler{};
-        sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-        sampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-        sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-        sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-        sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
-        sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
-        sampler.MinLOD = 0.0f;
-        sampler.MaxLOD = 3.402823466e+38f;
-        sampler.ShaderRegister = 0;
-        sampler.RegisterSpace = 0;
-        sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-
-        D3D12_ROOT_SIGNATURE_DESC signature_desc{};
-        signature_desc.NumParameters = 3;
-        signature_desc.pParameters = parameters;
-        signature_desc.NumStaticSamplers = 1;
-        signature_desc.pStaticSamplers = &sampler;
-        signature_desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-
-        winrt::com_ptr<ID3DBlob> signature;
-        winrt::com_ptr<ID3DBlob> error;
-        if (const auto check_value = check_result((::D3D12SerializeRootSignature(&signature_desc, D3D_ROOT_SIGNATURE_VERSION_1,
-                                                           signature.put(), error.put()))); check_value != device_result::success) { return check_value; }
-        if (const auto check_value = check_result((device_->CreateRootSignature(0, signature->GetBufferPointer(),
-                                                          signature->GetBufferSize(),
-                                                          IID_PPV_ARGS(root_signature_.put())))); check_value != device_result::success) { return check_value; }
-
-        D3D12_GRAPHICS_PIPELINE_STATE_DESC pipeline_desc{};
-        pipeline_desc.pRootSignature = root_signature_.get();
-        pipeline_desc.VS = {text_vertex_shader, sizeof(text_vertex_shader)};
-        pipeline_desc.PS = {text_pixel_shader, sizeof(text_pixel_shader)};
-        pipeline_desc.BlendState.RenderTarget[0].BlendEnable = TRUE;
-        pipeline_desc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        pipeline_desc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-        pipeline_desc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        pipeline_desc.BlendState.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-        pipeline_desc.BlendState.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
-        pipeline_desc.BlendState.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        pipeline_desc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-        pipeline_desc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-        pipeline_desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-        pipeline_desc.RasterizerState.DepthClipEnable = TRUE;
-        pipeline_desc.DepthStencilState.DepthEnable = FALSE;
-        pipeline_desc.DepthStencilState.StencilEnable = FALSE;
-        pipeline_desc.SampleMask = UINT_MAX;
-        pipeline_desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-        pipeline_desc.NumRenderTargets = 1;
-        pipeline_desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-        pipeline_desc.SampleDesc.Count = 1;
-        if (const auto check_value = check_result((device_->CreateGraphicsPipelineState(&pipeline_desc, IID_PPV_ARGS(text_pipeline_.put())))); check_value != device_result::success) { return check_value; }
-
-        D3D12_DESCRIPTOR_HEAP_DESC heap_desc{};
-        heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        heap_desc.NumDescriptors = 1;
-        heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        if (const auto check_value = check_result((device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(texture_srv_heap_.put())))); check_value != device_result::success) { return check_value; }
-
-        D3D12_GRAPHICS_PIPELINE_STATE_DESC color_pipeline_desc = pipeline_desc;
-        color_pipeline_desc.PS = {color_pixel_shader, sizeof(color_pixel_shader)};
-        if (const auto check_value = check_result((
-            device_->CreateGraphicsPipelineState(&color_pipeline_desc, IID_PPV_ARGS(color_pipeline_.put())))); check_value != device_result::success) { return check_value; }
-
-        D3D12_DESCRIPTOR_HEAP_DESC color_heap_desc{};
-        color_heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        color_heap_desc.NumDescriptors = 1;
-        color_heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        if (const auto check_value = check_result((device_->CreateDescriptorHeap(&color_heap_desc, IID_PPV_ARGS(color_srv_heap_.put())))); check_value != device_result::success) { return check_value; }
+        return pipelines_.initialize(device_.get());
     }
 
     device_result create_swapchain()
@@ -921,6 +784,7 @@ class d3d12_window_renderer final
     std::flat_map<std::uint32_t, image_texture> image_textures_;
     std::vector<image_quad> image_quads_;
     d3d12_composition_layers layers_;
+    d3d12_pipeline_cache pipelines_;
 
 
 
@@ -937,11 +801,11 @@ class d3d12_window_renderer final
     winrt::com_ptr<ID3D12GraphicsCommandList> command_list_;
     winrt::com_ptr<ID3D12Fence> fence_;
 
-    winrt::com_ptr<ID3D12RootSignature> root_signature_;
-    winrt::com_ptr<ID3D12PipelineState> text_pipeline_;
-    winrt::com_ptr<ID3D12PipelineState> color_pipeline_;
-    winrt::com_ptr<ID3D12DescriptorHeap> texture_srv_heap_;
-    winrt::com_ptr<ID3D12DescriptorHeap> color_srv_heap_;
+
+
+
+
+
     winrt::com_ptr<ID3D12Resource> text_texture_;
     winrt::com_ptr<ID3D12Resource> color_text_texture_;
     UINT texture_width_{};
