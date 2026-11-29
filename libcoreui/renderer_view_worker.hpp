@@ -19,6 +19,7 @@
 #include "renderer_overlay_quads.hpp"
 #include "renderer_atlas_submit.hpp"
 #include "renderer_device_recovery.hpp"
+#include "renderer_wait_timeout.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -744,24 +745,8 @@ class renderer_view_worker final
 
     DWORD wait_timeout() const noexcept
     {
-        DWORD timeout = INFINITE;
-        if (config_.text.blink_enable && config_.cursor.blink_rate != 0 && has_blinking_text_ && focused_ &&
-            !config_.accessibility.reduce_motion)
-        {
-            const auto interval = std::max<std::uint64_t>(1, config_.cursor.blink_rate);
-            const auto phase = static_cast<DWORD>(::GetTickCount64() % interval);
-            timeout = std::min<DWORD>(timeout, static_cast<DWORD>(interval - phase));
-        }
-        if (config_.cursor.blink && config_.cursor.blink_rate != 0 && !config_.accessibility.reduce_motion && focused_ && cursor_.visible && cursor_.blinking &&
-            !selection_.active &&
-            composition_.empty() &&
-            scroll_.pixels == 0.0)
-        {
-            const auto blink_interval = std::max<std::uint64_t>(1, config_.cursor.blink_rate);
-            const auto phase = static_cast<DWORD>(::GetTickCount64() % blink_interval);
-            timeout = std::min<DWORD>(timeout, static_cast<DWORD>(blink_interval - phase));
-        }
-        return timeout;
+        return renderer_wait::blink_timeout(config_, has_blinking_text_, focused_, cursor_, selection_, composition_,
+                                            scroll_.pixels);
     }
 
     void run()
