@@ -9,6 +9,7 @@
 #include "renderer_view.hpp"
 #include "renderer_view_source.hpp"
 #include "renderer_row_applier.hpp"
+#include "renderer_row_cache.hpp"
 #include "console_config.hpp"
 #include "console_theme.hpp"
 #include "scrollbar.hpp"
@@ -211,10 +212,10 @@ class renderer_view_worker final
 
     void apply_scrolled_rows()
     {
-        graphemes_.clear();
+        row_cache_.graphemes.clear();
         for (std::size_t y = 0; y < rows; ++y)
         {
-            const auto &row = scroll_rows_[y];
+            const auto &row = row_cache_.scroll_rows[y];
             for (std::size_t x = 0; x < columns; ++x)
             {
                 auto value = row.cells[x];
@@ -222,20 +223,20 @@ class renderer_view_worker final
                 {
                     const auto source =
                         row.graphemes.view(screen::grapheme_store::ref{value.offset(), value.length()});
-                    if (graphemes_.can_append(source.size()))
+                    if (row_cache_.graphemes.can_append(source.size()))
                     {
-                        const auto ref = graphemes_.append(source);
+                        const auto ref = row_cache_.graphemes.append(source);
                         value = value.with_cluster_ref(ref.offset, ref.length);
                     }
                 }
-                cell_state_[y * columns + x] = value;
+                row_cache_.cell_state[y * columns + x] = value;
             }
         }
     }
 
     void apply_updates()
     {
-        detail::apply_row_updates(cell_state_, columns, rows, updates_, dirty_rows_, dirty_full_, graphemes_);
+        detail::apply_row_updates(row_cache_.cell_state, columns, rows, row_cache_.updates, row_cache_.dirty_rows, row_cache_.dirty_full, row_cache_.graphemes);
     }
 
     static void set_tint(d3d12ui::text_quad &quad, console_color color, float alpha = 1.0f) noexcept
@@ -423,7 +424,7 @@ class renderer_view_worker final
         std::size_t count = 0;
         for (std::size_t x = 0; x < columns; ++x)
         {
-            const auto &cell = cell_state_[y * columns + x];
+            const auto &cell = row_cache_.cell_state[y * columns + x];
             if (cell.primary() != 0 && cell.primary() != u' ')
             {
                 ++count;
@@ -482,7 +483,7 @@ class renderer_view_worker final
             for (std::size_t x = 0; x < columns; ++x)
             {
                 const auto index = y * columns + x;
-                const screen::cell *cell_pointer = &cell_state_[index];
+                const screen::cell *cell_pointer = &row_cache_.cell_state[index];
                 bool composition_cell = false;
                 if (!composition_cells.empty() && y == composition_y_ && x >= composition_x_)
                 {
@@ -499,7 +500,7 @@ class renderer_view_worker final
                     continue;
                 }
 
-                const auto &style = styles_.at(cell.style());
+                const auto &style = row_cache_.styles.at(cell.style());
                 auto foreground = foreground_color(style, palette(), config_.text.bold_is_bright);
                 const auto background = background_color(style, palette());
                 if (style.foreground.kind == screen::color_kind::indexed)
@@ -690,7 +691,7 @@ class renderer_view_worker final
                 char16_t scalar{};
                 if (cell.has_cluster())
                 {
-                    const auto cluster = graphemes_.view(screen::grapheme_store::ref{cell.offset(), cell.length()});
+                    const auto cluster = row_cache_.graphemes.view(screen::grapheme_store::ref{cell.offset(), cell.length()});
                     text = std::u16string_view{cluster.data(), cluster.size()};
                 }
                 else if (cell.is_blank())
@@ -819,7 +820,7 @@ class renderer_view_worker final
             console_color cursor_color = scheme_.cursor;
             if (cursor_.x < columns && cursor_.y < rows)
             {
-                cursor_color = foreground_color(styles_.at(cell_state_[cursor_.y * columns + cursor_.x].style()),
+                cursor_color = foreground_color(row_cache_.styles.at(row_cache_.cell_state[cursor_.y * columns + cursor_.x].style()),
                                                 palette());
             }
 
@@ -1076,8 +1077,8 @@ class renderer_view_worker final
             if (view_provider_ != nullptr && view_provider_(view_provider_context_, next))
             {
                 view_ = std::move(next);
-                dirty_full_ = view_.dirty_full;
-                dirty_rows_ = view_.dirty_rows;
+                row_cache_.dirty_full = view_.dirty_full;
+                row_cache_.dirty_rows = view_.dirty_rows;
                 view_rows_dirty_ = true;
                 history_size_ = view_.history_size();
                 cursor_dirty = true;
@@ -1087,8 +1088,8 @@ class renderer_view_worker final
             if (source_.try_pop(next))
             {
                 view_ = std::move(next);
-                dirty_full_ = view_.dirty_full;
-                dirty_rows_ = view_.dirty_rows;
+                row_cache_.dirty_full = view_.dirty_full;
+                row_cache_.dirty_rows = view_.dirty_rows;
                 view_rows_dirty_ = true;
                 history_size_ = view_.history_size();
                 cursor_dirty = true;
@@ -1182,7 +1183,7 @@ class renderer_view_worker final
                     assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
                     grid_size_.store((static_cast<std::uint64_t>(desired_columns) << 32) | static_cast<std::uint64_t>(desired_rows), std::memory_order_relaxed);
                     grid_event_.set();
-                    cell_state_.assign(columns * (rows + 1), screen::cell{});
+                    row_cache_.cell_state.assign(columns * (rows + 1), screen::cell{});
                     resized = true;
                 }
 
@@ -1295,18 +1296,18 @@ class renderer_view_worker final
                     const auto fraction_pixels =
                         pixels - static_cast<double>(whole) * row_height_px;
                     const bool extra = fraction_pixels > 0.01;
-                    view_.copy_scrolled_rows(whole + (extra ? 1U : 0U), scroll_rows_, styles_, extra ? 1U : 0U);
+                    view_.copy_scrolled_rows(whole + (extra ? 1U : 0U), row_cache_.scroll_rows, row_cache_.styles, extra ? 1U : 0U);
                     scroll_pixels_ = pixels;
                     current_scroll_row_.store(whole, std::memory_order_relaxed);
                     scroll_fraction_ = extra ? 1.0 - fraction_pixels / row_height_px : 0.0;
                     view_rows_dirty_ = false;
                     history_size_ = history;
-                    display_rows_ = scroll_rows_.size();
+                    display_rows_ = row_cache_.scroll_rows.size();
                     changed = true;
                 }
                 else
                 {
-                    changed = view_.copy_updates(updates_, styles_);
+                    changed = view_.copy_updates(row_cache_.updates, row_cache_.styles);
                 }
 
                 cursor = view_.state().cursor();
@@ -1396,14 +1397,14 @@ class renderer_view_worker final
                 else if (changed && !scroll_changed)
                 {
                     const auto scan_row = [&](std::size_t y) {
-                        if (y >= updates_.size() || y >= rows)
+                        if (y >= row_cache_.updates.size() || y >= rows)
                             return;
-                        const auto &row = updates_[y];
+                        const auto &row = row_cache_.updates[y];
                         if (row.cells.empty())
                             return;
                         for (std::size_t x = 0; x < columns; ++x)
                         {
-                            if (row.cells[x] != cell_state_[y * columns + x])
+                            if (row.cells[x] != row_cache_.cell_state[y * columns + x])
                             {
                                 include(0, static_cast<LONG>(std::floor(static_cast<float>(y) * static_cast<float>(row_height_px))),
                                         static_cast<LONG>(width),
@@ -1412,14 +1413,14 @@ class renderer_view_worker final
                             }
                         }
                     };
-                    if (dirty_full_)
+                    if (row_cache_.dirty_full)
                     {
-                        for (std::size_t y = 0; y < updates_.size() && y < rows; ++y)
+                        for (std::size_t y = 0; y < row_cache_.updates.size() && y < rows; ++y)
                             scan_row(y);
                     }
                     else
                     {
-                        for (const auto y : dirty_rows_)
+                        for (const auto y : row_cache_.dirty_rows)
                             scan_row(y);
                     }
                 }
@@ -1505,7 +1506,7 @@ class renderer_view_worker final
                     {
                         LOG2("redraw rows: %zu %zu %zu %zu %zu changed=%d screen=%04x cell0=%04x", row_nonspace(0),
                              row_nonspace(1), row_nonspace(2), row_nonspace(3), row_nonspace(rows - 1), changed ? 1 : 0,
-                             view_.buffer().at(0, 0).primary(), cell_state_[0].primary());
+                             view_.buffer().at(0, 0).primary(), row_cache_.cell_state[0].primary());
                     }
                     if (dirty_valid)
                     {
@@ -1605,13 +1606,11 @@ class renderer_view_worker final
     uitext::cell_atlas atlas_{text_};
     uitext::color_cell_atlas color_atlas_{text_};
     UINT dpi_ = 96;
-
-    std::vector<screen::cell> cell_state_ = std::vector<screen::cell>(columns * (rows + 1));
     std::vector<screen::cell> composition_cells_;
     std::flat_set<std::uint32_t> drawn_images_;
     std::flat_set<std::uint32_t> visible_images_;
-    screen::style_table styles_;
     utility::raw_u16buffer fallback_title_;
+    renderer_row_cache row_cache_;
     std::uint64_t bell_count_{};
     screen::cursor_state cursor_{};
     screen::selection_range selection_{};
@@ -1626,14 +1625,11 @@ class renderer_view_worker final
     bool text_blink_on_{true};
     bool has_blinking_text_{};
     bool draw_cursor_{true};
-    screen::grapheme_store graphemes_;
     utility::raw_byte_vector<d3d12ui::text_quad> quads_;
     utility::raw_byte_vector<d3d12ui::text_quad> color_quads_;
     utility::raw_byte_vector<d3d12ui::image_quad> image_quads_;
     std::size_t cursor_quad_index_{std::numeric_limits<std::size_t>::max()};
     std::flat_map<std::uint32_t, std::uint64_t> image_generations_;
-    std::vector<screen::row_block> updates_;
-    std::vector<screen::row_block> scroll_rows_;
     double scroll_pixels_{};
     double scroll_fraction_{};
     float client_width_px_{};
@@ -1662,8 +1658,6 @@ class renderer_view_worker final
     bool transparent_background_{};
     bool scrollbar_animation_active_{};
     bool force_full_redraw_{};
-    std::vector<std::size_t> dirty_rows_;
-    bool dirty_full_{true};
     bool view_rows_dirty_{};
     bool scroll_at_top_{};
     bool scroll_at_bottom_{true};
