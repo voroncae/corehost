@@ -1,0 +1,127 @@
+name: Build corehost release binaries
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version stamped into the binaries (COREHOST_VERSION). Empty keeps the CMake default."
+        required: false
+        type: string
+        default: ""
+      release_id:
+        description: "GitHub Release id to attach the binaries to. Empty uploads them as workflow artifacts instead."
+        required: false
+        type: string
+        default: ""
+      artifact_name:
+        description: "Artifact name, used only when release_id is empty."
+        required: false
+        type: string
+        default: "corehost-release"
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    runs-on: windows-2025-vs2026
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Build x64
+        env:
+          COREHOST_VER: ${{ inputs.version }}
+        shell: pwsh
+        run: |
+          & "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+
+          $cmakeArgs = @(
+            "-S", ".", "-B", "build-release-x64", "-G", "Ninja",
+            "-DCMAKE_C_COMPILER=cl",
+            "-DCMAKE_CXX_COMPILER=cl",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTS=OFF"
+          )
+
+          $version = "$env:COREHOST_VER".Trim().TrimStart('v')
+          if ($version) {
+            $cmakeArgs += "-DCOREHOST_VERSION=$version"
+          }
+
+          cmake @cmakeArgs
+          cmake --build build-release-x64 --target corehost
+
+          if (!(Test-Path "build-release-x64/Release/corehost.exe")) {
+            echo "::error::x64 corehost.exe was not produced"
+            exit 1
+          }
+
+          Copy-Item "build-release-x64/Release/corehost.exe" "corehost_x64.exe" -Force
+
+      - name: Build ARM64
+        env:
+          COREHOST_VER: ${{ inputs.version }}
+        shell: pwsh
+        run: |
+          & "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch arm64 -HostArch amd64 -SkipAutomaticLocation
+
+          $cmakeArgs = @(
+            "-S", ".", "-B", "build-release-arm64", "-G", "Ninja",
+            "-DCMAKE_C_COMPILER=cl",
+            "-DCMAKE_CXX_COMPILER=cl",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DLIBUNICODE_SIMD_IMPLEMENTATION=none",
+            "-DBUILD_TESTS=OFF"
+          )
+
+          $version = "$env:COREHOST_VER".Trim().TrimStart('v')
+          if ($version) {
+            $cmakeArgs += "-DCOREHOST_VERSION=$version"
+          }
+
+          cmake @cmakeArgs
+          cmake --build build-release-arm64 --target corehost
+
+          if (!(Test-Path "build-release-arm64/Release/corehost.exe")) {
+            echo "::error::ARM64 corehost.exe was not produced"
+            exit 1
+          }
+
+          Copy-Item "build-release-arm64/Release/corehost.exe" "corehost_arm64.exe" -Force
+
+      - name: Upload to Release
+        if: ${{ inputs.release_id != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          ASSET_URL: https://uploads.github.com/repos/${{ github.repository }}/releases
+        shell: pwsh
+        run: |
+          $headers = @{
+            "Authorization" = "Bearer $env:GH_TOKEN"
+            "Content-Type" = "application/octet-stream"
+          }
+
+          foreach ($assetName in @("corehost_x64.exe", "corehost_arm64.exe")) {
+            if (!(Test-Path $assetName)) {
+              echo "::error::Release asset not found: ${assetName}"
+              exit 1
+            }
+
+            $url = "$env:ASSET_URL/$env:RELEASE_ID/assets?name=${assetName}"
+            Invoke-RestMethod -Uri $url -Method POST -Headers $headers -InFile $assetName
+          }
+
+      - name: Upload artifacts
+        if: ${{ inputs.release_id == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: |
+            corehost_x64.exe
+            corehost_arm64.exe
+          if-no-files-found: error

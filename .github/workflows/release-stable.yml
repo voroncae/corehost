@@ -1,0 +1,22 @@
+name: Release build (stable)
+
+on:
+  push:
+    branches:
+      - stable
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp into the binaries (e.g. 1.2.3.4). Empty uses the CMake default."
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: ${{ inputs.version }}
+      artifact_name: corehost-stable-${{ github.sha }}
