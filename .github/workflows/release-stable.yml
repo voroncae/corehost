@@ -20,3 +20,4 @@ jobs:
     with:
       version: ${{ inputs.version }}
       artifact_name: corehost-stable-${{ github.sha }}
+      build_gui: true

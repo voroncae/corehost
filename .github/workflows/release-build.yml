@@ -18,6 +18,11 @@ on:
         required: false
         type: string
         default: "corehost-release"
+      build_gui:
+        description: "Also build corehostw, the graphical terminal, and ship it as corehostw_<arch>.exe."
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -35,6 +40,7 @@ jobs:
       - name: Build x64
         env:
           COREHOST_VER: ${{ inputs.version }}
+          BUILD_GUI: ${{ inputs.build_gui }}
         shell: pwsh
         run: |
           & "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
@@ -52,19 +58,28 @@ jobs:
             $cmakeArgs += "-DCOREHOST_VERSION=$version"
           }
 
-          cmake @cmakeArgs
-          cmake --build build-release-x64 --target corehost
-
-          if (!(Test-Path "build-release-x64/Release/corehost.exe")) {
-            echo "::error::x64 corehost.exe was not produced"
-            exit 1
+          $targets = @("corehost")
+          if ($env:BUILD_GUI -eq "true") {
+            $targets += "corehostw"
           }
 
-          Copy-Item "build-release-x64/Release/corehost.exe" "corehost_x64.exe" -Force
+          cmake @cmakeArgs
+
+          foreach ($t in $targets) {
+            cmake --build build-release-x64 --target $t
+
+            if (!(Test-Path "build-release-x64/Release/${t}.exe")) {
+              echo "::error::x64 ${t}.exe was not produced"
+              exit 1
+            }
+
+            Copy-Item "build-release-x64/Release/${t}.exe" "${t}_x64.exe" -Force
+          }
 
       - name: Build ARM64
         env:
           COREHOST_VER: ${{ inputs.version }}
+          BUILD_GUI: ${{ inputs.build_gui }}
         shell: pwsh
         run: |
           & "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch arm64 -HostArch amd64 -SkipAutomaticLocation
@@ -83,20 +98,29 @@ jobs:
             $cmakeArgs += "-DCOREHOST_VERSION=$version"
           }
 
-          cmake @cmakeArgs
-          cmake --build build-release-arm64 --target corehost
-
-          if (!(Test-Path "build-release-arm64/Release/corehost.exe")) {
-            echo "::error::ARM64 corehost.exe was not produced"
-            exit 1
+          $targets = @("corehost")
+          if ($env:BUILD_GUI -eq "true") {
+            $targets += "corehostw"
           }
 
-          Copy-Item "build-release-arm64/Release/corehost.exe" "corehost_arm64.exe" -Force
+          cmake @cmakeArgs
+
+          foreach ($t in $targets) {
+            cmake --build build-release-arm64 --target $t
+
+            if (!(Test-Path "build-release-arm64/Release/${t}.exe")) {
+              echo "::error::ARM64 ${t}.exe was not produced"
+              exit 1
+            }
+
+            Copy-Item "build-release-arm64/Release/${t}.exe" "${t}_arm64.exe" -Force
+          }
 
       - name: Upload to Release
         if: ${{ inputs.release_id != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_GUI: ${{ inputs.build_gui }}
           RELEASE_ID: ${{ inputs.release_id }}
           ASSET_URL: https://uploads.github.com/repos/${{ github.repository }}/releases
         shell: pwsh
@@ -106,7 +130,12 @@ jobs:
             "Content-Type" = "application/octet-stream"
           }
 
-          foreach ($assetName in @("corehost_x64.exe", "corehost_arm64.exe")) {
+          $assets = @("corehost_x64.exe", "corehost_arm64.exe")
+          if ($env:BUILD_GUI -eq "true") {
+            $assets += "corehostw_x64.exe", "corehostw_arm64.exe"
+          }
+
+          foreach ($assetName in $assets) {
             if (!(Test-Path $assetName)) {
               echo "::error::Release asset not found: ${assetName}"
               exit 1
@@ -121,7 +150,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.artifact_name }}
-          path: |
-            corehost_x64.exe
-            corehost_arm64.exe
+          path: corehost*.exe
           if-no-files-found: error
