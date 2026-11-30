@@ -11,7 +11,7 @@
 
 namespace corehost::d3d12ui
 {
-class d3d12_text_quad_batch final
+class d3d12_text_quad_batch
 {
   public:
     d3d12_text_quad_batch() = default;

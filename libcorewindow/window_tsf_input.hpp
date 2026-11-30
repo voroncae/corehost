@@ -20,7 +20,7 @@ namespace corehost::window
 // TSF input adapter. It must be constructed and destroyed on the HWND thread
 // because tsf_host/ITfThreadMgr are apartment-bound. The public surface is
 // non-virtual; the ITf* sink implementation is the external COM requirement.
-class window_tsf_input final
+class window_tsf_input
 {
   public:
     struct event
@@ -44,9 +44,9 @@ class window_tsf_input final
 
     void start(HWND window, std::int32_t candidate_offset_cells = 2, bool enabled = true) noexcept
     {
-        host_.initialize(window, tsf_host::callbacks{this, &window_tsf_input::on_commit,
-                                                    &window_tsf_input::on_composition, &window_tsf_input::on_caret,
-                                                    candidate_offset_cells, enabled});
+        host_.initialize(window,
+                         tsf_host::callbacks{this, &window_tsf_input::on_commit, &window_tsf_input::on_composition,
+                                             &window_tsf_input::on_caret, candidate_offset_cells, enabled});
     }
 
     [[nodiscard]] bool active() const noexcept

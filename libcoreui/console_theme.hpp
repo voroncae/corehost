@@ -43,8 +43,7 @@ namespace corehost::window
     return foreground ? palette.default_foreground : palette.default_background;
 }
 
-[[nodiscard]] inline console_color foreground_color(const screen::text_style &style,
-                                                    const console_palette &palette,
+[[nodiscard]] inline console_color foreground_color(const screen::text_style &style, const console_palette &palette,
                                                     bool bold_is_bright = false) noexcept
 {
     auto effective = style;
@@ -60,8 +59,7 @@ namespace corehost::window
                     : resolve_color(effective.foreground, palette, true);
 }
 
-[[nodiscard]] inline std::uint8_t blend_channel(std::uint8_t foreground, std::uint8_t background,
-                                                float amount) noexcept
+[[nodiscard]] inline std::uint8_t blend_channel(std::uint8_t foreground, std::uint8_t background, float amount) noexcept
 {
     return static_cast<std::uint8_t>(static_cast<float>(foreground) * (1.0f - amount) +
                                      static_cast<float>(background) * amount);
@@ -78,7 +76,8 @@ namespace corehost::window
 [[nodiscard]] inline console_color background_color(const screen::text_style &style,
                                                     const console_palette &palette) noexcept
 {
-    const bool negative = (style.attributes & screen::text_style_attribute_bit(screen::text_style_attribute::negative)) != 0;
+    const bool negative =
+        (style.attributes & screen::text_style_attribute_bit(screen::text_style_attribute::negative)) != 0;
     return negative ? resolve_color(style.foreground, palette, true) : resolve_color(style.background, palette, false);
 }
 

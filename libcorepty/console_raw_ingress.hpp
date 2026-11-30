@@ -19,7 +19,7 @@ namespace corehost::conpty
 
 // Raw input engine, initially limited to the non-cooked byte path. Cooked line
 // editing and pending server reads are intentionally not faked here.
-class console_raw_ingress final
+class console_raw_ingress
 {
   public:
     explicit console_raw_ingress(console::console_kernel &kernel) noexcept : kernel_{kernel}
@@ -201,9 +201,8 @@ class console_raw_ingress final
         auto &screen = kernel_.screen();
         auto &state = kernel_.state();
         const auto text = line_.text();
-        const bool append_only =
-            line_.cursor() == text.size() && text.size() >= line_echo_text_.size() &&
-            std::u16string_view{text}.substr(0, line_echo_text_.size()) == line_echo_text_;
+        const bool append_only = line_.cursor() == text.size() && text.size() >= line_echo_text_.size() &&
+                                 std::u16string_view{text}.substr(0, line_echo_text_.size()) == line_echo_text_;
         if (append_only)
         {
             const auto suffix = text.substr(line_echo_text_.size());

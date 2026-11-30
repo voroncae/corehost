@@ -22,7 +22,7 @@ namespace corehost::conptyio
 // ConPTY vt_in source. It owns the existing vt_input_thread and publishes
 // decoded input batches through a one-slot mailbox. It does not touch console
 // state, terminal_writer, or the old session.
-class pty_input_source final
+class pty_input_source
 {
   public:
     struct batch

@@ -17,7 +17,7 @@ namespace corehost::d3d12ui
 // Owns the direct command queue, the single allocator/command list pair and
 // the fence used to serialize reuse. Recording is exposed as a callback so
 // callers never receive the owned COM objects.
-class d3d12_command_context final
+class d3d12_command_context
 {
   public:
     d3d12_command_context() = default;
@@ -28,21 +28,19 @@ class d3d12_command_context final
     {
         D3D12_COMMAND_QUEUE_DESC queue_desc{};
         queue_desc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-        if (const auto result =
-                check_result(device->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(queue_.put())));
+        if (const auto result = check_result(device->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(queue_.put())));
             result != device_result::success)
         {
             return result;
         }
-        if (const auto result = check_result(device->CreateCommandAllocator(
-                D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator_.put())));
+        if (const auto result = check_result(
+                device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator_.put())));
             result != device_result::success)
         {
             return result;
         }
         if (const auto result = check_result(device->CreateCommandList(
-                0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator_.get(), nullptr,
-                IID_PPV_ARGS(command_list_.put())));
+                0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator_.get(), nullptr, IID_PPV_ARGS(command_list_.put())));
             result != device_result::success)
         {
             return result;
@@ -99,8 +97,7 @@ class d3d12_command_context final
             return device_result::success;
         }
         const auto value = ++fence_value_;
-        if (const auto result = check_result(queue_->Signal(fence_.get(), value));
-            result != device_result::success)
+        if (const auto result = check_result(queue_->Signal(fence_.get(), value)); result != device_result::success)
         {
             return result;
         }
@@ -126,8 +123,8 @@ class d3d12_command_context final
             return result;
         }
         winrt::com_ptr<IDXGISwapChain1> created;
-        if (const auto result = check_result(
-                factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, created.put()));
+        if (const auto result =
+                check_result(factory->CreateSwapChainForComposition(queue_.get(), &desc, nullptr, created.put()));
             result != device_result::success)
         {
             return result;

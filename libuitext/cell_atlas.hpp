@@ -15,7 +15,7 @@
 namespace corehost::uitext
 {
 
-struct atlas_region final
+struct atlas_region
 {
     std::uint32_t x{};
     std::uint32_t y{};
@@ -28,7 +28,7 @@ struct atlas_region final
 // Alpha-only atlas. Persistent entries are keyed by a single BMP scalar.
 // Bold scalars, non-BMP scalars and grapheme clusters are rasterized into the
 // transient top region and are rebuilt for every frame that uses them.
-class cell_atlas final
+class cell_atlas
 {
   public:
     cell_atlas(text_engine &engine, std::uint32_t size = 1024)
@@ -103,8 +103,8 @@ class cell_atlas final
         return &entries_.emplace(scalar, region).first->second;
     }
 
-    [[nodiscard]] const atlas_region *find_or_add_mask(std::uint32_t key, std::uint32_t width,
-                                                       std::uint32_t height, std::span<const std::uint8_t> alpha)
+    [[nodiscard]] const atlas_region *find_or_add_mask(std::uint32_t key, std::uint32_t width, std::uint32_t height,
+                                                       std::span<const std::uint8_t> alpha)
     {
         if (const auto found = mask_entries_.find(key); found != mask_entries_.end())
         {
@@ -132,7 +132,7 @@ class cell_atlas final
     }
 
     [[nodiscard]] const atlas_region *find_or_add_transient(std::u16string_view text, bool bold = false,
-                                                                    bool italic = false)
+                                                            bool italic = false)
     {
         if (text.empty())
         {
@@ -218,8 +218,7 @@ class cell_atlas final
         for (std::uint32_t row = 0; row < region.height; ++row)
         {
             const auto source = glyph.alpha.subspan(static_cast<std::size_t>(row) * region.width, region.width);
-            auto *destination =
-                pixels_.data() + static_cast<std::size_t>(region.y + row) * size_ + region.x;
+            auto *destination = pixels_.data() + static_cast<std::size_t>(region.y + row) * size_ + region.x;
             std::copy(source.begin(), source.end(), destination);
         }
     }

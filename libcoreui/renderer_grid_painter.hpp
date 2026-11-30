@@ -28,10 +28,10 @@ using namespace renderer_config;
 // Builds the text and color quads for the visible cell grid. The painter owns
 // the temporary composition cell buffer and all per-cell painting decisions;
 // the worker only supplies the immutable frame description.
-class renderer_grid_painter final
+class renderer_grid_painter
 {
   public:
-    struct frame final
+    struct frame
     {
         std::size_t columns{};
         std::size_t rows{};
@@ -47,8 +47,8 @@ class renderer_grid_painter final
                           const renderer_snapshot_state &snapshot, const renderer_row_cache &rows,
                           renderer_glyph_cache &glyphs, const renderer_scroll_state &scroll,
                           renderer_presenter &presenter) noexcept
-        : config_{config}, scheme_{scheme}, snapshot_{snapshot}, rows_{rows}, glyphs_{glyphs},
-          scroll_{scroll}, presenter_{presenter}
+        : config_{config}, scheme_{scheme}, snapshot_{snapshot}, rows_{rows}, glyphs_{glyphs}, scroll_{scroll},
+          presenter_{presenter}
     {
     }
 
@@ -72,8 +72,8 @@ class renderer_grid_painter final
                            console_color background, screen::cell_width width, float text_alpha);
     void paint_solid_line(float left, float top, float width, console_color color, float sample, float alpha);
     void paint_image(std::size_t x, std::size_t y, const screen::cell &value);
-    bool paint_text(std::size_t x, std::size_t y, const screen::cell &value, console_color foreground,
-                    float text_alpha, bool bold);
+    bool paint_text(std::size_t x, std::size_t y, const screen::cell &value, console_color foreground, float text_alpha,
+                    bool bold);
     bool paint_color_glyph(std::size_t x, std::size_t y, const screen::cell &value, console_color foreground,
                            float text_alpha);
     [[nodiscard]] bool is_composition_cell(std::size_t x, std::size_t y) const noexcept;
@@ -124,9 +124,8 @@ inline void renderer_grid_painter::build_composition_cells()
         {
             width = 2;
         }
-        composition_cells_.push_back(screen::cell::scalar(character, screen::default_cell_style,
-                                                         width == 2 ? screen::cell_width::wide
-                                                                    : screen::cell_width::narrow));
+        composition_cells_.push_back(screen::cell::scalar(
+            character, screen::default_cell_style, width == 2 ? screen::cell_width::wide : screen::cell_width::narrow));
         if (width == 2)
         {
             composition_cells_.push_back(screen::cell::tail(screen::default_cell_style));
@@ -207,14 +206,13 @@ inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y,
         return;
     }
     const auto sample = glyph_sample_;
-    target_->add_text_line(static_cast<float>(x) * cell_width_,
-                         static_cast<float>(y) * cell_height_ + scroll_shift_,
-                         cell_width_ * (width == screen::cell_width::wide ? 2.0f : 1.0f), cell_height_,
-                         blend_color(foreground, background, 0.35f), sample, 1.0f);
+    target_->add_text_line(static_cast<float>(x) * cell_width_, static_cast<float>(y) * cell_height_ + scroll_shift_,
+                           cell_width_ * (width == screen::cell_width::wide ? 2.0f : 1.0f), cell_height_,
+                           blend_color(foreground, background, 0.35f), sample, 1.0f);
 }
 
 inline void renderer_grid_painter::paint_solid_line(float left, float top, float width, console_color color,
-                                                   float sample, float alpha)
+                                                    float sample, float alpha)
 {
     target_->add_text_line(left, top, width, 1.0f, color, sample, alpha);
 }
@@ -250,14 +248,14 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
             for (float offset = 0.0f; offset < line_width; offset += 4.0f)
             {
                 target_->add_text_line(left + offset, top, std::min(2.0f, line_width - offset), 1.0f, line_color,
-                                     sample, alpha);
+                                       sample, alpha);
             }
             break;
         case text_underline_style::dashed:
             for (float offset = 0.0f; offset < line_width; offset += 7.0f)
             {
                 target_->add_text_line(left + offset, top, std::min(4.0f, line_width - offset), 1.0f, line_color,
-                                     sample, alpha);
+                                       sample, alpha);
             }
             break;
         case text_underline_style::single:
@@ -387,8 +385,8 @@ inline bool renderer_grid_painter::paint_text(std::size_t x, std::size_t y, cons
         return true;
     }
 
-    const auto *region = value.is_scalar() && !bold ? glyphs_.find_glyph(value.primary())
-                                                    : glyphs_.find_transient(text, bold);
+    const auto *region =
+        value.is_scalar() && !bold ? glyphs_.find_glyph(value.primary()) : glyphs_.find_transient(text, bold);
     if (region == nullptr)
     {
         return true;
@@ -397,7 +395,7 @@ inline bool renderer_grid_painter::paint_text(std::size_t x, std::size_t y, cons
     const auto atlas_scale = atlas_scale_;
     const auto left = std::round(static_cast<float>(x) * cell_width_ + static_cast<float>(region->left));
     const auto top = std::round(static_cast<float>(y) * cell_height_ + metrics.ascent +
-                               static_cast<float>(region->top) + scroll_shift_);
+                                static_cast<float>(region->top) + scroll_shift_);
     d3d12ui::text_quad quad{
         .x = left,
         .y = top,
@@ -457,22 +455,21 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
         const auto sample = glyph_sample_;
         const auto span = cell.width() == screen::cell_width::wide ? 2.0f : 1.0f;
         target_->add_text_line(static_cast<float>(x) * cell_width_,
-                             static_cast<float>(y) * cell_height_ + scroll_shift_, cell_width_ * span,
-                             cell_height_, blend_color(palette.default_foreground, palette.default_background, 0.25f),
-                             sample, 1.0f);
+                               static_cast<float>(y) * cell_height_ + scroll_shift_, cell_width_ * span, cell_height_,
+                               blend_color(palette.default_foreground, palette.default_background, 0.25f), sample,
+                               1.0f);
     }
     paint_selection(x, y, foreground, background, cell.width());
 
     paint_decorations(x, y, style, foreground, background, cell.width(), text_alpha_);
 
-    if (frame_->hovered_hyperlink != screen::no_cell_hyperlink &&
-        cell.hyperlink() == frame_->hovered_hyperlink)
+    if (frame_->hovered_hyperlink != screen::no_cell_hyperlink && cell.hyperlink() == frame_->hovered_hyperlink)
     {
         const auto metrics = frame_->metrics;
         target_->add_text_line(static_cast<float>(x) * cell_width_,
-                             static_cast<float>(y) * cell_height_ + metrics.ascent + 2.0f + scroll_shift_,
-                             cell_width_ * (cell.width() == screen::cell_width::wide ? 2.0f : 1.0f), 1.0f,
-                             foreground, glyph_sample_, 1.0f);
+                               static_cast<float>(y) * cell_height_ + metrics.ascent + 2.0f + scroll_shift_,
+                               cell_width_ * (cell.width() == screen::cell_width::wide ? 2.0f : 1.0f), 1.0f, foreground,
+                               glyph_sample_, 1.0f);
     }
 
     if (cell.has_image())

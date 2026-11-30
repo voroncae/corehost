@@ -56,10 +56,9 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
             return 0;
         }
 
-        corehost::corepty::conpty_entry(handoff.server.view(), handoff.event.view(),
-                                        std::move(handoff.condrv_input), std::move(handoff.condrv_output),
-                                        handoff.vt_in.view(), handoff.vt_out.view(), std::move(handoff.signal),
-                                        handoff.width, handoff.height, false,
+        corehost::corepty::conpty_entry(handoff.server.view(), handoff.event.view(), std::move(handoff.condrv_input),
+                                        std::move(handoff.condrv_output), handoff.vt_in.view(), handoff.vt_out.view(),
+                                        std::move(handoff.signal), handoff.width, handoff.height, false,
                                         corehost::screen::text_measurement::graphemes, true);
         return 0;
     }

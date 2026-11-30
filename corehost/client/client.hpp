@@ -28,8 +28,8 @@ inline void client_entry(win32::u16cstring_view title, std::u16string client_com
     win32::process_information pi{};
     // lpApplicationName=NULL, lpCommandLine=full command line
     // (CreateProcessW may modify lpCommandLine, so pass .data() of mutable wstring)
-    if (!::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(client_command_line.data()), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr,
-                          nullptr, &si, reinterpret_cast<::PPROCESS_INFORMATION>(&pi)))
+    if (!::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(client_command_line.data()), nullptr, nullptr, FALSE,
+                          CREATE_NEW_CONSOLE, nullptr, nullptr, &si, reinterpret_cast<::PPROCESS_INFORMATION>(&pi)))
         win32::throw_last_error();
 }
 

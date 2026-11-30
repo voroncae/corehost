@@ -37,7 +37,9 @@ struct window_console_handoff final : com::implements<window_console_handoff, IC
     win32::event &notifier;
     window_handoff_result &result;
 
-    window_console_handoff(win32::event &n, window_handoff_result &r) noexcept : notifier(n), result(r) {}
+    window_console_handoff(win32::event &n, window_handoff_result &r) noexcept : notifier(n), result(r)
+    {
+    }
 
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown *outer, REFIID riid, void **obj) noexcept override
     {

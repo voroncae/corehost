@@ -11,7 +11,7 @@ namespace corehost::screen
 
 // Platform-neutral CHAR_INFO used inside libscreen. libinterop owns the ABI
 // layout; conversion is explicit at the boundary.
-struct char_info final
+struct char_info
 {
     char16_t character{u' '};
     std::uint16_t attributes{interop::win32::default_attributes};

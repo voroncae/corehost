@@ -93,8 +93,7 @@ inline double parse_double_field(std::string_view value, const char *field_name)
 {
     std::u16string temp;
     temp.resize(MAX_PATH);
-    const DWORD length =
-        ::GetTempPathW(static_cast<DWORD>(temp.size()), reinterpret_cast<wchar_t *>(temp.data()));
+    const DWORD length = ::GetTempPathW(static_cast<DWORD>(temp.size()), reinterpret_cast<wchar_t *>(temp.data()));
     if (length == 0 || length > temp.size())
     {
         print_and_abort("GetTempPathW failed: %lu\n", ::GetLastError());

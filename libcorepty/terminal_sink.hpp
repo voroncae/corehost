@@ -26,7 +26,7 @@ namespace corehost::conptyio
 // own thread into the existing terminal_writer buffer; a dedicated writer
 // thread drains the resulting bytes to vt_out. The queue is one batch plus the
 // batch currently being written, so a slow terminal cannot grow memory.
-class terminal_sink final
+class terminal_sink
 {
   public:
     explicit terminal_sink(terminal_writer &writer)
@@ -161,7 +161,8 @@ class terminal_sink final
 
             if (!bytes.empty())
             {
-                const auto result = win32::write_all(writer_.output(), std::span<const char8_t>{bytes.data(), bytes.size()});
+                const auto result =
+                    win32::write_all(writer_.output(), std::span<const char8_t>{bytes.data(), bytes.size()});
                 if (result.closed())
                 {
                     (void)::SetEvent(closed_.get());

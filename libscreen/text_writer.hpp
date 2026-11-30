@@ -114,7 +114,7 @@ template <text_measurement Mode, bool AmbiguousIsWide = false>
     return codepoint_width<Mode, AmbiguousIsWide>(value);
 }
 
-struct codepoint_result final
+struct codepoint_result
 {
     char32_t value{};
     std::size_t units{};
@@ -192,14 +192,14 @@ template <std::output_iterator<char32_t> Output>
     return std::copy(text.begin(), text.end(), output);
 }
 
-struct grapheme_cluster final
+struct grapheme_cluster
 {
     std::span<const char16_t> text;
     int width{};
 };
 
 template <text_measurement Mode, bool AmbiguousIsWide = false>
-class grapheme_iterator final
+class grapheme_iterator
 {
   public:
     using iterator_concept = std::forward_iterator_tag;
@@ -240,7 +240,7 @@ class grapheme_iterator final
     }
 
   private:
-    struct scan_result final
+    struct scan_result
     {
         std::size_t end{};
         int width{};
@@ -281,7 +281,7 @@ class grapheme_iterator final
 };
 
 template <text_measurement Mode, bool AmbiguousIsWide = false>
-class grapheme_range final
+class grapheme_range
 {
   public:
     explicit grapheme_range(std::u16string_view text) noexcept : text_{text}

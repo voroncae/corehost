@@ -9,10 +9,12 @@
 
 namespace corehost::window
 {
-class clipboard_lock final
+class clipboard_lock
 {
   public:
-    explicit clipboard_lock(HWND owner) noexcept : opened_{::OpenClipboard(owner) != FALSE} {}
+    explicit clipboard_lock(HWND owner) noexcept : opened_{::OpenClipboard(owner) != FALSE}
+    {
+    }
     ~clipboard_lock()
     {
         if (opened_)
@@ -24,13 +26,16 @@ class clipboard_lock final
     clipboard_lock(const clipboard_lock &) = delete;
     clipboard_lock &operator=(const clipboard_lock &) = delete;
 
-    [[nodiscard]] bool opened() const noexcept { return opened_; }
+    [[nodiscard]] bool opened() const noexcept
+    {
+        return opened_;
+    }
 
   private:
     bool opened_{};
 };
 
-class clipboard_text final
+class clipboard_text
 {
   public:
     clipboard_text() = default;
@@ -61,8 +66,7 @@ class clipboard_text final
 
     clipboard_text(const clipboard_text &) = delete;
     clipboard_text &operator=(const clipboard_text &) = delete;
-    clipboard_text(clipboard_text &&other) noexcept
-        : data_{other.data_}, text_{other.text_}, length_{other.length_}
+    clipboard_text(clipboard_text &&other) noexcept : data_{other.data_}, text_{other.text_}, length_{other.length_}
     {
         other.text_ = nullptr;
         other.data_ = nullptr;
@@ -70,8 +74,14 @@ class clipboard_text final
     }
     clipboard_text &operator=(clipboard_text &&) = delete;
 
-    [[nodiscard]] bool valid() const noexcept { return text_ != nullptr; }
-    [[nodiscard]] std::u16string_view view() const noexcept { return {text_, length_}; }
+    [[nodiscard]] bool valid() const noexcept
+    {
+        return text_ != nullptr;
+    }
+    [[nodiscard]] std::u16string_view view() const noexcept
+    {
+        return {text_, length_};
+    }
 
   private:
     HANDLE data_{};
@@ -79,15 +89,20 @@ class clipboard_text final
     std::size_t length_{};
 };
 
-class clipboard final
+class clipboard
 {
   public:
-    explicit clipboard(HWND owner) noexcept : lock_{owner} {}
+    explicit clipboard(HWND owner) noexcept : lock_{owner}
+    {
+    }
 
     clipboard(const clipboard &) = delete;
     clipboard &operator=(const clipboard &) = delete;
 
-    [[nodiscard]] bool opened() const noexcept { return lock_.opened(); }
+    [[nodiscard]] bool opened() const noexcept
+    {
+        return lock_.opened();
+    }
 
     [[nodiscard]] std::optional<clipboard_text> read_text() const
     {

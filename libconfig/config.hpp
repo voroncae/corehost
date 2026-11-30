@@ -142,7 +142,7 @@ enum class graphics_file_policy : unsigned char
     allow,
 };
 
-struct color_scheme final
+struct color_scheme
 {
     console_color foreground{};
     console_color background{};
@@ -159,14 +159,14 @@ struct color_scheme final
     float faint_opacity{0.5f};
 };
 
-struct color_config final
+struct color_config
 {
     theme_mode mode{theme_mode::auto_mode};
     color_scheme light{};
     color_scheme dark{};
 };
 
-struct background_config final
+struct background_config
 {
     std::u16string image;
     float opacity{1.0f};
@@ -175,14 +175,14 @@ struct background_config final
 
 static_assert(sizeof(background_config) == 40);
 
-struct cursor_config final
+struct cursor_config
 {
     cursor_style style{cursor_style::automatic};
     bool blink{true};
     std::uint32_t blink_rate{530};
 };
 
-struct font_config final
+struct font_config
 {
     font_fallback_list family_fallback_list{default_font_fallbacks()};
     std::array<uitext::font_axis, 5> variation{uitext::default_font_variation()};
@@ -198,7 +198,7 @@ struct font_config final
     uitext::text_options text_options{};
 };
 
-struct text_style_config final
+struct text_style_config
 {
     bool bold_is_bright{};
     text_underline_style underline{text_underline_style::single};
@@ -206,7 +206,7 @@ struct text_style_config final
     bool blink_enable{};
 };
 
-struct window_behavior_config final
+struct window_behavior_config
 {
     bool shadow{true};
     launch_mode launch{launch_mode::automatic};
@@ -221,7 +221,7 @@ struct window_behavior_config final
     client_exit_policy exit_policy{default_exit_policy};
 };
 
-struct mouse_config final
+struct mouse_config
 {
     bool hide_while_typing{};
     mouse_shift_capture shift_capture{mouse_shift_capture::shift};
@@ -237,7 +237,7 @@ struct mouse_config final
     std::uint32_t selection_auto_scroll_edge_rows{default_selection_auto_scroll_edge_rows};
 };
 
-struct clipboard_config final
+struct clipboard_config
 {
     std::uint32_t paste_max_size{};
     clipboard_policy read_policy{clipboard_policy::allow};
@@ -268,7 +268,7 @@ inline bool clipboard_paste_fits(const clipboard_config &config, std::uint32_t b
     return bytes <= limit;
 }
 
-struct hyperlink_config final
+struct hyperlink_config
 {
     bool enable{true};
     text_underline_style underline{text_underline_style::single};
@@ -277,12 +277,12 @@ struct hyperlink_config final
     hyperlink_modifier modifier{default_hyperlink_modifier};
 };
 
-struct title_config final
+struct title_config
 {
     bool force_corehost{};
 };
 
-struct scrollback_config final
+struct scrollback_config
 {
     std::int32_t lines{3000};
     bool smooth{};
@@ -292,12 +292,12 @@ struct scrollback_config final
     float width{16.0f};
 };
 
-struct bell_config final
+struct bell_config
 {
     bell_mode_full mode{bell_mode_full::visual};
 };
 
-struct notification_config final
+struct notification_config
 {
     bool enable{};
     clipboard_policy policy{clipboard_policy::deny};
@@ -305,13 +305,13 @@ struct notification_config final
     bool only_when_unfocused{true};
 };
 
-struct progress_config final
+struct progress_config
 {
     progress_display display{progress_display::none};
     bool allow_program{};
 };
 
-struct term_config final
+struct term_config
 {
     std::u16string name{u"corehost"};
     std::u16string colorterm{u"true"};
@@ -319,7 +319,7 @@ struct term_config final
     std::u16string program_version{};
 };
 
-struct graphics_config final
+struct graphics_config
 {
     bool sixel{true};
     bool kitty{};
@@ -329,14 +329,14 @@ struct graphics_config final
     graphics_file_policy file_path_policy{graphics_file_policy::deny};
 };
 
-struct render_config final
+struct render_config
 {
     std::uint32_t frame_rate_limit{};
     colorspace_mode colorspace{colorspace_mode::srgb};
     bool retro_effect{};
 };
 
-struct ime_config final
+struct ime_config
 {
     std::uint32_t candidate_offset_cells{2};
     bool tsf_enabled{true};
@@ -345,7 +345,7 @@ struct ime_config final
 
 static_assert(sizeof(ime_config) == 8);
 
-struct accessibility_config final
+struct accessibility_config
 {
     std::uint32_t high_contrast{};
     bool uia_enable{true};
@@ -383,14 +383,12 @@ inline color_scheme one_half_light_scheme()
     result.scrollbar = console_color{0x80, 0x80, 0x80};
     result.scrollbar_background = console_color{0xE0, 0xE0, 0xE0};
     result.ansi = {
-        console_color{0x38, 0x3A, 0x42}, console_color{0xE4, 0x56, 0x49},
-        console_color{0x50, 0xA1, 0x4F}, console_color{0xC1, 0x84, 0x01},
-        console_color{0x01, 0x84, 0xBC}, console_color{0xA6, 0x26, 0xA4},
-        console_color{0x09, 0x97, 0xB3}, console_color{0xB3, 0xB3, 0xB3},
-        console_color{0x4F, 0x52, 0x5E}, console_color{0xE0, 0x6C, 0x75},
-        console_color{0x98, 0xC3, 0x79}, console_color{0xE5, 0xC0, 0x7B},
-        console_color{0x61, 0xAF, 0xEF}, console_color{0xC6, 0x78, 0xDD},
-        console_color{0x56, 0xB6, 0xC2}, console_color{0xDB, 0xDB, 0xDB},
+        console_color{0x38, 0x3A, 0x42}, console_color{0xE4, 0x56, 0x49}, console_color{0x50, 0xA1, 0x4F},
+        console_color{0xC1, 0x84, 0x01}, console_color{0x01, 0x84, 0xBC}, console_color{0xA6, 0x26, 0xA4},
+        console_color{0x09, 0x97, 0xB3}, console_color{0xB3, 0xB3, 0xB3}, console_color{0x4F, 0x52, 0x5E},
+        console_color{0xE0, 0x6C, 0x75}, console_color{0x98, 0xC3, 0x79}, console_color{0xE5, 0xC0, 0x7B},
+        console_color{0x61, 0xAF, 0xEF}, console_color{0xC6, 0x78, 0xDD}, console_color{0x56, 0xB6, 0xC2},
+        console_color{0xDB, 0xDB, 0xDB},
     };
     result.palette.indexed = result.ansi;
     result.palette.default_foreground = result.foreground;
@@ -407,7 +405,7 @@ inline corehost::window::color_config default_color_config()
     };
 }
 
-struct corehost_config final
+struct corehost_config
 {
     console_config console;
     color_config color{default_color_config()};

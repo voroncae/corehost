@@ -12,7 +12,7 @@ namespace corehost::consoleinput
 {
 
 // Incremental UTF-16 line state shared by the raw and cooked input paths.
-class line_editor final
+class line_editor
 {
   public:
     enum class change

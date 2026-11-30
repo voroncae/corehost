@@ -23,7 +23,7 @@ namespace corehost::conptyio
 // ConPTY signal source. The existing pty_signal_thread owns the pipe reader;
 // this source exposes one exact, protocol-sized message slot and lets the
 // consumer apply resize/clear/control outside the reader thread.
-class pty_signal_source final
+class pty_signal_source
 {
   public:
     struct message

@@ -1,6 +1,5 @@
 #include "defterm.hpp"
 
-
 #include "defterm_app.hpp"
 #include "registry_config.hpp"
 #include "win32_transport.hpp"
@@ -26,7 +25,7 @@ namespace corehost::defterm
 
 {
 
-struct connect_decision final
+struct connect_decision
 {
     bool start_terminal{};
     bool open_window{};
@@ -41,7 +40,8 @@ connect_decision handle_connect(win32::handle_view server, win32::handle_view in
 
     if (info != nullptr && should_start_terminal_window(*info, false))
     {
-        if (!env::is_elevated() && try_terminal_handoff(server, input_event, make_portable_attach_msg(message), client_pid))
+        if (!env::is_elevated() &&
+            try_terminal_handoff(server, input_event, make_portable_attach_msg(message), client_pid))
         {
             LOG("defterm: terminal handoff completed");
             return {.start_terminal = true};
@@ -105,15 +105,17 @@ void defterm_entry(std::uintptr_t condrv_handle)
 #ifdef COREHOST_WINDOW
         if (decision.open_window)
         {
-            const auto connect_width = message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
-                                           ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.X
-                                           : 120;
-            const auto connect_height = message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
-                                            ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.Y
-                                            : 30;
-            corehost::window::window_connected_entry(server.view(), message,
-                                                     static_cast<short>(connect_width > 0 ? connect_width : 120),
-                                                     static_cast<short>(connect_height > 0 ? connect_height : 30), config);
+            const auto connect_width =
+                message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
+                    ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.X
+                    : 120;
+            const auto connect_height =
+                message.descriptor.InputSize >= sizeof(CONSOLE_SERVER_MSG)
+                    ? reinterpret_cast<const CONSOLE_SERVER_MSG *>(message.body)->ScreenBufferSize.Y
+                    : 30;
+            corehost::window::window_connected_entry(
+                server.view(), message, static_cast<short>(connect_width > 0 ? connect_width : 120),
+                static_cast<short>(connect_height > 0 ? connect_height : 30), config);
             return;
         }
 #endif
@@ -127,11 +129,14 @@ void defterm_entry(std::uintptr_t condrv_handle)
 
         win32::event transport_stop{win32::create_tag, true, false};
         coreio::win32_transport transport{server.view(), input_event.view(), transport_stop.view()};
-        conpty::defterm_app app{transport, server.view(), &message,
-                               static_cast<short>(width > 0 ? width : 120),
-                               static_cast<short>(height > 0 ? height : 30),
-                               config.console.text_measurement, config.console.ambiguous_is_wide,
-                               transport_stop.view()};
+        conpty::defterm_app app{transport,
+                                server.view(),
+                                &message,
+                                static_cast<short>(width > 0 ? width : 120),
+                                static_cast<short>(height > 0 ? height : 30),
+                                config.console.text_measurement,
+                                config.console.ambiguous_is_wide,
+                                transport_stop.view()};
         app.run();
         return;
     }

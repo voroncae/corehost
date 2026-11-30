@@ -25,14 +25,14 @@ enum class image_layer : std::uint8_t
 
 // A cell-sized fragment of an image. Actual pixel storage/decoding belongs to
 // the renderer; the screen buffer only needs stable placement metadata.
-struct image_pixels final
+struct image_pixels
 {
     std::uint32_t width{};
     std::uint32_t height{};
     utility::raw_byte_vector<std::uint8_t> rgba;
 };
 
-struct image_fragment final
+struct image_fragment
 {
     std::uint32_t image_id{};
     std::uint32_t placement_id{};
@@ -46,7 +46,7 @@ struct image_fragment final
     friend constexpr auto operator<=>(const image_fragment &, const image_fragment &) noexcept = default;
 };
 
-class image_table final
+class image_table
 {
   public:
     [[nodiscard]] std::uint32_t intern(const image_fragment &fragment)

@@ -12,7 +12,7 @@ namespace corehost::conpty
 
 // Routes one ConDrv message to the appropriate ingress. It does not own a
 // server handle or a console session; the caller owns the frame lifetime.
-class console_server_ingress final
+class console_server_ingress
 {
   public:
     console_server_ingress(console_connection_ingress &connection, console::console_kernel_ingress &kernel,

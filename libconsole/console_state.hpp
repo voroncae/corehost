@@ -67,7 +67,7 @@ enum class cursor_style : std::uint8_t
     bar = 2,
 };
 
-struct cursor_state final
+struct cursor_state
 {
     std::uint32_t size{25};
     cursor_style style{cursor_style::bar};
@@ -81,7 +81,7 @@ struct cursor_state final
 
 static_assert(sizeof(cursor_state) == 24);
 
-class tab_stop_table final
+class tab_stop_table
 {
   public:
     void assign(std::size_t columns, bool value);
@@ -102,7 +102,7 @@ enum class selection_mode : std::uint8_t
     text = 2,
 };
 
-struct selection_range final
+struct selection_range
 {
     bool active{};
     selection_mode mode{selection_mode::block};
@@ -117,7 +117,7 @@ struct selection_range final
 // DEC private modes are sparse but the valid range is 0..2047. This small
 // fixed bitset keeps the same range while avoiding std::bitset's checked
 // narrow API on the per-input mouse_tracking() path.
-class private_mode_set final
+class private_mode_set
 {
   public:
     static constexpr std::size_t capacity = 2048;
@@ -164,7 +164,7 @@ class private_mode_set final
 // Console-level state shared by VT and Console API paths. This deliberately
 // remains separate from page/cell storage: cursor, tabs, margins, selection and
 // search matches are screen state, not persistent cell content.
-class console_state final
+class console_state
 {
   public:
     console_state(std::size_t width, std::size_t height);
@@ -287,7 +287,7 @@ class console_state final
     text_measurement measurement{text_measurement::console};
     bool ambiguous_is_wide{false};
 
-    struct saved_cursor_state final
+    struct saved_cursor_state
     {
         cursor_state cursor;
         cell_style style{default_cell_style};
@@ -824,9 +824,8 @@ inline void console_state::selected_text_into(const screen_buffer &buffer, Strin
     const auto right = std::max(selection_.anchor_x, selection_.caret_x);
     const auto top = std::min(selection_.anchor_y, selection_.caret_y);
     const auto bottom = std::max(selection_.anchor_y, selection_.caret_y);
-    const bool forward =
-        selection_.anchor_y < selection_.caret_y ||
-        (selection_.anchor_y == selection_.caret_y && selection_.anchor_x <= selection_.caret_x);
+    const bool forward = selection_.anchor_y < selection_.caret_y ||
+                         (selection_.anchor_y == selection_.caret_y && selection_.anchor_x <= selection_.caret_x);
     const auto start_x = forward ? selection_.anchor_x : selection_.caret_x;
     const auto end_x = forward ? selection_.caret_x : selection_.anchor_x;
 

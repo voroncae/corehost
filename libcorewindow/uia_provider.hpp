@@ -88,13 +88,9 @@ class uia_text_range : public winrt::implements<uia_text_range, ITextRangeProvid
     std::size_t end_{};
 };
 
-class uia_provider : public winrt::implements<uia_provider,
-                                                    IRawElementProviderSimple,
-                                                    IRawElementProviderFragment,
-                                                    IRawElementProviderFragmentRoot,
-                                                    ITextProvider,
-                                                    IScrollProvider,
-                                                    IUiaEvents>
+class uia_provider
+    : public winrt::implements<uia_provider, IRawElementProviderSimple, IRawElementProviderFragment,
+                               IRawElementProviderFragmentRoot, ITextProvider, IScrollProvider, IUiaEvents>
 {
   public:
     uia_provider(HWND window, renderer_view &document, win32::srwlock &document_mutex) noexcept
@@ -120,8 +116,7 @@ class uia_provider : public winrt::implements<uia_provider,
 
     HRESULT STDMETHODCALLTYPE GetSelection(SAFEARRAY **selection) override;
     HRESULT STDMETHODCALLTYPE GetVisibleRanges(SAFEARRAY **ranges) override;
-    HRESULT STDMETHODCALLTYPE RangeFromChild(IRawElementProviderSimple *child,
-                                             ITextRangeProvider **range) override;
+    HRESULT STDMETHODCALLTYPE RangeFromChild(IRawElementProviderSimple *child, ITextRangeProvider **range) override;
     HRESULT STDMETHODCALLTYPE RangeFromPoint(UiaPoint point, ITextRangeProvider **range) override;
     HRESULT STDMETHODCALLTYPE get_DocumentRange(ITextRangeProvider **range) override;
     HRESULT STDMETHODCALLTYPE get_SupportedTextSelection(SupportedTextSelection *supported) override;
@@ -140,7 +135,7 @@ class uia_provider : public winrt::implements<uia_provider,
     HRESULT STDMETHODCALLTYPE NotifyTextChanged() override;
     HRESULT STDMETHODCALLTYPE NotifySelectionChanged() override;
 
-    struct text_snapshot final
+    struct text_snapshot
     {
         std::u16string text;
         utility::raw_byte_vector<std::size_t> row_offsets;
@@ -148,7 +143,8 @@ class uia_provider : public winrt::implements<uia_provider,
     };
 
     [[nodiscard]] text_snapshot snapshot();
-    [[nodiscard]] std::size_t character_offset(std::size_t row, std::size_t column, const text_snapshot &snapshot) const;
+    [[nodiscard]] std::size_t character_offset(std::size_t row, std::size_t column,
+                                               const text_snapshot &snapshot) const;
     [[nodiscard]] std::pair<std::size_t, std::size_t> selection_offsets(text_snapshot &snapshot);
     [[nodiscard]] winrt::com_ptr<ITextRangeProvider> make_range(std::size_t start, std::size_t end);
     void select_offsets(std::size_t start, std::size_t end);
@@ -327,8 +323,8 @@ inline HRESULT uia_text_range::GetText(int max_length, BSTR *text)
     {
         count = std::min<std::size_t>(count, static_cast<std::size_t>(max_length));
     }
-    *text = SysAllocStringLen(reinterpret_cast<const OLECHAR *>(snapshot.text.data() + begin),
-                              static_cast<UINT>(count));
+    *text =
+        SysAllocStringLen(reinterpret_cast<const OLECHAR *>(snapshot.text.data() + begin), static_cast<UINT>(count));
     return *text != nullptr ? S_OK : E_OUTOFMEMORY;
 }
 
@@ -360,9 +356,9 @@ inline HRESULT uia_text_range::Move(TextUnit unit, int count, int *moved)
     delta = std::min(delta, length);
     const auto amount = count < 0 ? -static_cast<std::ptrdiff_t>(delta) : static_cast<std::ptrdiff_t>(delta);
     const auto new_start = std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(start_) + amount, 0,
-                                                       static_cast<std::ptrdiff_t>(length));
-    const auto new_end = std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(end_) + amount, 0,
-                                                     static_cast<std::ptrdiff_t>(length));
+                                                      static_cast<std::ptrdiff_t>(length));
+    const auto new_end =
+        std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(end_) + amount, 0, static_cast<std::ptrdiff_t>(length));
     const auto actual = std::abs(new_start - static_cast<std::ptrdiff_t>(start_));
     start_ = static_cast<std::size_t>(new_start);
     end_ = static_cast<std::size_t>(new_end);
@@ -386,8 +382,8 @@ inline HRESULT uia_text_range::MoveEndpointByUnit(TextPatternRangeEndpoint endpo
     auto &value = endpoint == TextPatternRangeEndpoint_Start ? start_ : end_;
     const auto delta = static_cast<std::ptrdiff_t>(std::abs(count));
     const auto amount = count < 0 ? -delta : delta;
-    const auto next = std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(value) + amount, 0,
-                                                 static_cast<std::ptrdiff_t>(length));
+    const auto next =
+        std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(value) + amount, 0, static_cast<std::ptrdiff_t>(length));
     if (unit == TextUnit_Line && next != 0 && next != length)
     {
         const auto found = snapshot.text.find(amount > 0 ? u'\n' : u'\n', static_cast<std::size_t>(next));
@@ -501,8 +497,7 @@ inline HRESULT uia_provider::GetPropertyValue(PROPERTYID property, VARIANT *valu
     VariantInit(value);
     switch (property)
     {
-    case UIA_NamePropertyId:
-    {
+    case UIA_NamePropertyId: {
         wchar_t title[512]{};
         const auto length = ::GetWindowTextW(window_, title, static_cast<int>(std::size(title)));
         value->vt = VT_BSTR;
@@ -589,9 +584,9 @@ inline HRESULT uia_provider::get_BoundingRectangle(UiaRect *rectangle)
     {
         return HRESULT_FROM_WIN32(::GetLastError());
     }
-    *rectangle = UiaRect{static_cast<double>(bounds.left), static_cast<double>(bounds.top),
-                         static_cast<double>(bounds.right - bounds.left),
-                         static_cast<double>(bounds.bottom - bounds.top)};
+    *rectangle =
+        UiaRect{static_cast<double>(bounds.left), static_cast<double>(bounds.top),
+                static_cast<double>(bounds.right - bounds.left), static_cast<double>(bounds.bottom - bounds.top)};
     return S_OK;
 }
 
@@ -812,8 +807,7 @@ inline HRESULT uia_provider::get_VerticalViewSize(double *size)
     }
     std::unique_lock<win32::srwlock> lock{document_mutex_};
     const auto total = document_.history_size() + document_.buffer().height();
-    *size = total == 0 ? 100.0 : 100.0 * static_cast<double>(document_.buffer().height()) /
-                                       static_cast<double>(total);
+    *size = total == 0 ? 100.0 : 100.0 * static_cast<double>(document_.buffer().height()) / static_cast<double>(total);
     return S_OK;
 }
 
@@ -968,8 +962,8 @@ inline void uia_provider::select_offsets(std::size_t start, std::size_t end)
         {
             ++row;
         }
-        const auto column = std::min(offset, snapshot.row_offsets[row] + snapshot.row_lengths[row]) -
-                            snapshot.row_offsets[row];
+        const auto column =
+            std::min(offset, snapshot.row_offsets[row] + snapshot.row_lengths[row]) - snapshot.row_offsets[row];
         return std::pair{row, column};
     };
     const auto [anchor_y, anchor_x] = locate(start);

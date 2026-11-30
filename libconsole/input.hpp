@@ -15,7 +15,10 @@
 #include <span>
 #include <utility>
 
-namespace win32 { class event; }
+namespace win32
+{
+class event;
+}
 
 namespace corehost::consoleinput
 {
@@ -46,7 +49,7 @@ enum class virtual_key : std::uint16_t
     f12 = 0x7B,
 };
 
-struct mouse_event final
+struct mouse_event
 {
     std::int32_t x{};
     std::int32_t y{};
@@ -55,13 +58,13 @@ struct mouse_event final
     std::uint32_t event_flags{};
 };
 
-struct window_event final
+struct window_event
 {
     std::int16_t width{};
     std::int16_t height{};
 };
 
-struct key_event final
+struct key_event
 {
     char16_t character{};
     virtual_key key{};
@@ -110,7 +113,7 @@ enum class input_event_type : std::uint8_t
     text,
 };
 
-struct input_event final
+struct input_event
 {
     input_event_type type{input_event_type::key};
     key_event key;
@@ -134,7 +137,7 @@ struct input_event final
 
 // Batch-oriented input queue. read() copies a whole span and pops from the
 // front; an intrusive deque avoids vector front-erase and keeps push_front O(1).
-class input_queue final
+class input_queue
 {
   public:
     static constexpr std::size_t max_events = 4096;

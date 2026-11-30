@@ -31,7 +31,7 @@ inline ULONG console_ctrl_flags(DWORD event) noexcept
 
 // Delivers a console control event to one client process through
 // user32!ConsoleControl(ConsoleEndTask).
-class ctrl_delivery final
+class ctrl_delivery
 {
   public:
     ctrl_delivery() : control_{resolve_console_control()}

@@ -43,7 +43,7 @@ struct window_snapshot
 
 // Real-window output sink. It copies only the damaged row ranges into an owned
 // snapshot; the renderer never reads live console state.
-class window_snapshot_sink final
+class window_snapshot_sink
 {
   public:
     window_snapshot_sink() = default;
@@ -118,8 +118,8 @@ class window_snapshot_sink final
     }
 
   private:
-    static void copy_row(const screen::screen_buffer &screen, std::size_t y,
-                         std::size_t begin, std::size_t end, snapshot_row &row)
+    static void copy_row(const screen::screen_buffer &screen, std::size_t y, std::size_t begin, std::size_t end,
+                         snapshot_row &row)
     {
         row.y = y;
         row.begin = begin;

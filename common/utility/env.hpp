@@ -53,7 +53,9 @@ inline void show_elevated_notification(std::u16string_view report_path) noexcept
     {
         const auto report_uri = detail::file_uri_from_path(report_path);
         const std::array actions{
-            notification::action{L"Open report", win32::wcstring_view{reinterpret_cast<const wchar_t *>(report_uri.data()), report_uri.size()}},
+            notification::action{
+                L"Open report",
+                win32::wcstring_view{reinterpret_cast<const wchar_t *>(report_uri.data()), report_uri.size()}},
         };
         notification::send(L"Execution blocked by security policy",
                            L"CoreHost cannot start the default terminal for an elevated process. A diagnostic report "
@@ -79,7 +81,9 @@ inline void show_not_found_notification(std::u16string_view report_path) noexcep
         const auto report_uri = detail::file_uri_from_path(report_path);
         const std::array actions{
             store_action,
-            notification::action{L"Open report", win32::wcstring_view{reinterpret_cast<const wchar_t *>(report_uri.data()), report_uri.size()}},
+            notification::action{
+                L"Open report",
+                win32::wcstring_view{reinterpret_cast<const wchar_t *>(report_uri.data()), report_uri.size()}},
         };
         notification::send(L"No terminal available",
                            L"No default terminal application was found. A diagnostic report was written to the "

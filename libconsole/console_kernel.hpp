@@ -14,13 +14,13 @@ namespace corehost::console
 
 // Mode-neutral owner of console state. It deliberately knows nothing about
 // HWNDs, ConDrv, ConPTY handles, rendering, or terminal serialization.
-class console_kernel final
+class console_kernel
 {
   public:
     console_kernel(std::size_t width, std::size_t height, std::size_t scrollback_lines = 3000,
                    coreio::input_payload_reader *payload = nullptr)
-        : screen_{width, height, scrollback_lines}, state_{width, height}, input_{},
-          processes_{}, api_{screen_, state_, &input_, 0, &processes_, payload}
+        : screen_{width, height, scrollback_lines}, state_{width, height}, input_{}, processes_{},
+          api_{screen_, state_, &input_, 0, &processes_, payload}
     {
     }
 

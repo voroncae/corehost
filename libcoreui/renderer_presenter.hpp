@@ -22,7 +22,7 @@ namespace corehost::window
 // Owns the D3D window renderer and the presentation policy around it. The
 // worker requests frames through this class instead of touching the renderer
 // or device-recovery routines directly.
-class renderer_presenter final
+class renderer_presenter
 {
   public:
     renderer_presenter() = default;
@@ -90,8 +90,7 @@ class renderer_presenter final
     }
 
     [[nodiscard]] bool recover_device(HWND window, uitext::text_engine &text, renderer_glyph_cache &glyphs,
-                                      const font_config &font, const console_palette &palette,
-                                      win32::event &stop_event)
+                                      const font_config &font, const console_palette &palette, win32::event &stop_event)
     {
         return renderer_device_recovery::recover_renderer(renderer_, window, text, glyphs, font, palette, transparent_,
                                                           full_redraw_, stop_event);

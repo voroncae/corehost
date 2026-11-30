@@ -16,7 +16,7 @@ namespace corehost::coreio
 // The OS queue/pipe/ConDrv remains the real buffer; this mailbox only holds
 // one event so a slow consumer cannot grow application queues.
 template <typename T>
-class source_mailbox final
+class source_mailbox
 {
   public:
     source_mailbox() : ready_{win32::create_tag, true, false}, space_{win32::create_tag, false, false}

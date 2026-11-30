@@ -15,7 +15,7 @@ namespace corehost::window
 // Owns the glyph/color atlases and the per-frame image visibility state. The
 // worker and quad builder drive it through these operations instead of
 // touching atlas containers directly.
-class renderer_glyph_cache final
+class renderer_glyph_cache
 {
   public:
     explicit renderer_glyph_cache(uitext::text_engine &text) noexcept : atlas_{text}, color_atlas_{text}
@@ -98,8 +98,7 @@ class renderer_glyph_cache final
         return atlas_.find_or_add_transient(text, bold);
     }
 
-    [[nodiscard]] const uitext::atlas_region *find_mask(std::uint32_t key, std::uint32_t width,
-                                                        std::uint32_t height,
+    [[nodiscard]] const uitext::atlas_region *find_mask(std::uint32_t key, std::uint32_t width, std::uint32_t height,
                                                         std::span<const std::uint8_t> alpha)
     {
         return atlas_.find_or_add_mask(key, width, height, alpha);

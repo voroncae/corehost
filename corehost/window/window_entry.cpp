@@ -17,8 +17,7 @@
 
 namespace corehost::window
 {
-void window_entry(win32::u16cstring_view title, std::u16string client_command_line,
-                  const corehost_config &config)
+void window_entry(win32::u16cstring_view title, std::u16string client_command_line, const corehost_config &config)
 {
     auto server = condrv::create_server_handle();
     win32::event server_event{win32::create_tag, true, false};
@@ -29,10 +28,9 @@ void window_entry(win32::u16cstring_view title, std::u16string client_command_li
     const auto initial_columns = effective.console.initial_cols;
     const auto initial_rows = effective.console.initial_rows;
     win32::com_apartment apartment{COINIT_APARTMENTTHREADED};
-    real_window_app<coreio::win32_transport> app{transport, server.view(), nullptr,
-                                                 static_cast<short>(initial_columns),
-                                                 static_cast<short>(initial_rows), effective,
-                                                 transport_stop.view()};
+    real_window_app<coreio::win32_transport> app{
+        transport, server.view(),        nullptr, static_cast<short>(initial_columns), static_cast<short>(initial_rows),
+        effective, transport_stop.view()};
     LOG2("window_entry app start");
     app.start();
     LOG2("window_entry app started");

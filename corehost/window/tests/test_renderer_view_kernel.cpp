@@ -12,8 +12,9 @@ int main()
     std::fprintf(stderr, "before capture\n");
     const auto view = corehost::window::capture_renderer_view(kernel, u"ni", true);
     std::fprintf(stderr, "after capture\n");
-    if (view.width != 20 || view.rows[0].cells[0].value.primary() != u'A' || view.rows[0].cells[1].value.primary() != u'B' ||
-        view.composition_ != u"ni" || !view.focused_ || !view.selection().active)
+    if (view.width != 20 || view.rows[0].cells[0].value.primary() != u'A' ||
+        view.rows[0].cells[1].value.primary() != u'B' || view.composition_ != u"ni" || !view.focused_ ||
+        !view.selection().active)
     {
         std::fprintf(stderr, "kernel renderer view failed\n");
         return EXIT_FAILURE;

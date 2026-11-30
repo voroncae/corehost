@@ -16,10 +16,10 @@ namespace corehost::window
 {
 // Owns viewport scroll offset and pending wheel/drag/row requests. Scrollbar
 // animation and drawing live in renderer_scrollbar_state/renderer.
-class renderer_scroll_state final
+class renderer_scroll_state
 {
   public:
-    struct requests final
+    struct requests
     {
         int wheel{};
         int drag{};
@@ -169,8 +169,7 @@ class renderer_scroll_state final
         const auto history = view.history_size();
         update_bounds(view, row_height, history);
         const auto pixels = view.scroll_pixels();
-        const auto changed = resized || first_update_ || std::abs(pixels - pixels_) > 0.01 ||
-                             history != history_size_;
+        const auto changed = resized || first_update_ || std::abs(pixels - pixels_) > 0.01 || history != history_size_;
         if (!changed)
         {
             return false;
@@ -250,20 +249,19 @@ class renderer_scroll_state final
         const auto wheel_delta = pending.wheel;
         if (wheel_delta != 0)
         {
-            apply_content_delta(view,
-                                static_cast<double>(wheel_delta) / 120.0 * 3.0 * row_height);
+            apply_content_delta(view, static_cast<double>(wheel_delta) / 120.0 * 3.0 * row_height);
         }
         const auto drag_delta = pending.drag;
         if (drag_delta == 0 || history_now == 0)
         {
             return;
         }
-        const auto client_height = client_height_ > 0.0f ? static_cast<double>(client_height_)
-                                                         : static_cast<double>(row_count) * row_height;
+        const auto client_height =
+            client_height_ > 0.0f ? static_cast<double>(client_height_) : static_cast<double>(row_count) * row_height;
         const auto track_height = std::max(1.0, client_height - 48.0);
-        const auto thumb_height = std::clamp(track_height * static_cast<double>(row_count) /
-                                                 static_cast<double>(history_now + row_count),
-                                             std::min(24.0, track_height), track_height);
+        const auto thumb_height =
+            std::clamp(track_height * static_cast<double>(row_count) / static_cast<double>(history_now + row_count),
+                       std::min(24.0, track_height), track_height);
         const auto travel = std::max(1.0, track_height - thumb_height);
         const auto max_scroll = static_cast<double>(history_now) * row_height;
         apply_content_delta(view, static_cast<double>(drag_delta) * max_scroll / travel);

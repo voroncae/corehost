@@ -13,7 +13,7 @@ namespace corehost::window
 {
 // Owns the latest renderer snapshot and the two handoff paths into it:
 // an optional synchronous provider and an asynchronous source queue.
-class renderer_snapshot_state final
+class renderer_snapshot_state
 {
   public:
     using view_provider = bool (*)(void *context, renderer_view &view);

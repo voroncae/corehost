@@ -90,7 +90,7 @@ int main()
     ::CloseHandle(pipe_write);
     ::CloseHandle(pipe_read);
 
-    struct recording_sink final
+    struct recording_sink
     {
         std::string bytes;
         bool eof{};
@@ -141,7 +141,7 @@ int main()
     stop_thread.stop_and_join();
     ::CloseHandle(stop_write);
     ::CloseHandle(stop_read);
-    struct recording_signal_sink final
+    struct recording_signal_sink
     {
         std::uint16_t id{};
         std::vector<std::byte> payload;

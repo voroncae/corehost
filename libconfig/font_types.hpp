@@ -35,23 +35,22 @@ enum class font_rendering_mode : int
 
 inline constexpr font_rendering_mode default_rendering_mode = font_rendering_mode::default_mode;
 
-struct font_axis final
+struct font_axis
 {
     std::uint32_t tag{};
     float value{};
 };
 
-inline constexpr std::uint32_t font_axis_weight = 0x77676874; // wght
-inline constexpr std::uint32_t font_axis_width = 0x77647468;  // wdth
-inline constexpr std::uint32_t font_axis_italic = 0x6974616C; // ital
-inline constexpr std::uint32_t font_axis_slant = 0x736C6E74;  // slnt
+inline constexpr std::uint32_t font_axis_weight = 0x77676874;       // wght
+inline constexpr std::uint32_t font_axis_width = 0x77647468;        // wdth
+inline constexpr std::uint32_t font_axis_italic = 0x6974616C;       // ital
+inline constexpr std::uint32_t font_axis_slant = 0x736C6E74;        // slnt
 inline constexpr std::uint32_t font_axis_optical_size = 0x6F70737A; // opsz
 
 inline constexpr std::array<font_axis, 5> default_font_variation()
 {
-    return {font_axis{font_axis_weight, 400.0f}, font_axis{font_axis_width, 100.0f},
-            font_axis{font_axis_italic, 0.0f}, font_axis{font_axis_slant, 0.0f},
-            font_axis{font_axis_optical_size, 16.0f}};
+    return {font_axis{font_axis_weight, 400.0f}, font_axis{font_axis_width, 100.0f}, font_axis{font_axis_italic, 0.0f},
+            font_axis{font_axis_slant, 0.0f}, font_axis{font_axis_optical_size, 16.0f}};
 }
 
 inline constexpr std::array<font_axis, 5> default_font_variation_bold()
@@ -75,7 +74,7 @@ inline constexpr std::array<font_axis, 5> default_font_variation_bold_italic()
     return value;
 }
 
-struct text_options final
+struct text_options
 {
     font_family font{default_font_family};
     bool contrast{default_contrast};

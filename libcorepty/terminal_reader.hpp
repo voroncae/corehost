@@ -14,7 +14,7 @@ namespace corehost::conptyio
 
 // Batched vt_in reader. Bytes are read into a reusable buffer, decoded into a
 // reusable UTF-16 buffer, and incomplete UTF-8 tails are retained across reads.
-class terminal_reader final
+class terminal_reader
 {
   public:
     explicit terminal_reader(win32::handle_view input) noexcept : input_{input}

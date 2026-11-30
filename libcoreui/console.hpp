@@ -31,7 +31,7 @@ enum class read_termination : std::uint8_t
     ctrl_break,
 };
 
-class console final
+class console
 {
   public:
     console(std::size_t width, std::size_t height, std::size_t history_limit = 1000)
@@ -172,7 +172,7 @@ class console final
     {
         screen_.set_history_limit(limit);
         scroll_pixels_ = std::min(scroll_pixels_, static_cast<double>(screen_.history_size()) *
-                                                     static_cast<double>(scroll_row_height()));
+                                                      static_cast<double>(scroll_row_height()));
         state_.set_scroll_offset(std::min(state_.scroll_offset(), screen_.history_size()));
     }
 
@@ -222,8 +222,8 @@ class console final
         set_view_selection(anchor_x, anchor_y, caret_x, caret_y, mode);
         if (anchor_y >= screen_.history_size() && caret_y >= screen_.history_size())
         {
-            state_.set_selection(anchor_x, anchor_y - screen_.history_size(), caret_x,
-                                 caret_y - screen_.history_size(), mode);
+            state_.set_selection(anchor_x, anchor_y - screen_.history_size(), caret_x, caret_y - screen_.history_size(),
+                                 mode);
         }
         else
         {
@@ -377,8 +377,7 @@ class console final
                 cells.push_back(column);
                 continue;
             }
-            const auto converted = unicode::convert_to<char32_t>(
-                std::u16string_view{cluster.data(), cluster.size()});
+            const auto converted = unicode::convert_to<char32_t>(std::u16string_view{cluster.data(), cluster.size()});
             for (const auto codepoint : converted)
             {
                 text.push_back(codepoint);
@@ -446,10 +445,9 @@ class console final
         line.clear();
         line.reserve(width);
 
-        const bool forward =
-            view_selection_.anchor_y < view_selection_.caret_y ||
-            (view_selection_.anchor_y == view_selection_.caret_y &&
-             view_selection_.anchor_x <= view_selection_.caret_x);
+        const bool forward = view_selection_.anchor_y < view_selection_.caret_y ||
+                             (view_selection_.anchor_y == view_selection_.caret_y &&
+                              view_selection_.anchor_x <= view_selection_.caret_x);
         const auto start_x = forward ? view_selection_.anchor_x : view_selection_.caret_x;
         const auto end_x = forward ? view_selection_.caret_x : view_selection_.anchor_x;
 
@@ -567,11 +565,9 @@ class console final
 
     void scroll_by_pixels(double pixels) noexcept
     {
-        const auto max_pixels = static_cast<double>(screen_.history_size()) *
-                                static_cast<double>(scroll_row_height());
+        const auto max_pixels = static_cast<double>(screen_.history_size()) * static_cast<double>(scroll_row_height());
         scroll_pixels_ = std::clamp(scroll_pixels_ + pixels, 0.0, max_pixels);
-        state_.set_scroll_offset(static_cast<std::size_t>(scroll_pixels_ /
-                                                          static_cast<double>(scroll_row_height())));
+        state_.set_scroll_offset(static_cast<std::size_t>(scroll_pixels_ / static_cast<double>(scroll_row_height())));
     }
 
     void scroll_to_bottom() noexcept
@@ -582,8 +578,7 @@ class console final
 
     void scroll_to_top() noexcept
     {
-        scroll_pixels_ = static_cast<double>(screen_.history_size()) *
-                         static_cast<double>(scroll_row_height());
+        scroll_pixels_ = static_cast<double>(screen_.history_size()) * static_cast<double>(scroll_row_height());
         state_.set_scroll_offset(screen_.history_size());
     }
 

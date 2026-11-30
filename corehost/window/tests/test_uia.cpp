@@ -50,15 +50,17 @@ int main(int argc, char **argv)
 
     std::string narrow_path{argv[1]};
     std::u16string path(narrow_path.begin(), narrow_path.end());
-    std::u16string command = u"\"" + path + u"\" powershell.exe -NoProfile -Command \"Write-Output UIA-HELLO; Start-Sleep -Seconds 10\"";
+    std::u16string command =
+        u"\"" + path + u"\" powershell.exe -NoProfile -Command \"Write-Output UIA-HELLO; Start-Sleep -Seconds 10\"";
 
     HWND cache_guard = ::CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPED, 0, 0, 1, 1, nullptr, nullptr,
-                                          ::GetModuleHandleW(nullptr), nullptr);
+                                         ::GetModuleHandleW(nullptr), nullptr);
 
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
-    if (::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(command.data()), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) == FALSE)
+    if (::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(command.data()), nullptr, nullptr, FALSE, 0, nullptr,
+                         nullptr, &startup, &process) == FALSE)
     {
         std::fprintf(stderr, "CreateProcess failed: %lu\n", ::GetLastError());
         return EXIT_FAILURE;
@@ -113,17 +115,15 @@ int main(int argc, char **argv)
     IUIAutomationTextRange *range = nullptr;
     BSTR text = nullptr;
 
-    if (SUCCEEDED(::CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
-                                     IID_PPV_ARGS(&automation))) &&
+    if (SUCCEEDED(::CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) &&
         SUCCEEDED(automation->ElementFromHandle(state.window, &root)))
     {
         CONTROLTYPEID control_type{};
         bool found = false;
         const auto type_hr = root->get_CurrentControlType(&control_type);
         const auto pattern_hr = root->GetCurrentPatternAs(UIA_TextPatternId, IID_PPV_ARGS(&text_pattern));
-        std::fprintf(stderr, "uia control_type=%u type_hr=%08x pattern_hr=%08x\n",
-                     static_cast<unsigned>(control_type), static_cast<unsigned>(type_hr),
-                     static_cast<unsigned>(pattern_hr));
+        std::fprintf(stderr, "uia control_type=%u type_hr=%08x pattern_hr=%08x\n", static_cast<unsigned>(control_type),
+                     static_cast<unsigned>(type_hr), static_cast<unsigned>(pattern_hr));
         if (SUCCEEDED(type_hr) && control_type == UIA_DocumentControlTypeId && SUCCEEDED(pattern_hr))
         {
             for (int attempt = 0; attempt < 50 && !found; ++attempt)
@@ -145,8 +145,8 @@ int main(int argc, char **argv)
                 }
                 else
                 {
-                    std::fprintf(stderr, "uia range_hr=%08x text_hr=%08x text=null\n",
-                                 static_cast<unsigned>(range_hr), static_cast<unsigned>(text_hr));
+                    std::fprintf(stderr, "uia range_hr=%08x text_hr=%08x text=null\n", static_cast<unsigned>(range_hr),
+                                 static_cast<unsigned>(text_hr));
                 }
                 if (SUCCEEDED(text_hr) && text != nullptr && std::wcsstr(text, L"UIA-HELLO") != nullptr)
                 {

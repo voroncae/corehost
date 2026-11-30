@@ -17,13 +17,13 @@
 namespace corehost::screen
 {
 
-struct hyperlink final
+struct hyperlink
 {
     utility::raw_u16string uri;
     utility::raw_u16string id;
 };
 
-class hyperlink_table final
+class hyperlink_table
 {
   public:
     [[nodiscard]] cell_hyperlink intern(std::u16string_view uri, std::u16string_view id = {})

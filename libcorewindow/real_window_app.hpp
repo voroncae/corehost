@@ -35,22 +35,22 @@ namespace corehost::window
 // Real-window composition: real HWND input, ConDrv server, console kernel and
 // renderer_view worker. Clipboard/UIA/TSF composition are separate modules.
 template <typename Transport>
-class real_window_app final
+class real_window_app
 {
   public:
     real_window_app(Transport &transport, win32::handle_view server, coreio::io_msg *initial_connect, short width,
                     short height, const corehost_config &config, win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_, config.console.text_measurement, config.console.ambiguous_is_wide},
-          connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
-          raw_{kernel_}, server_ingress_{connection_, kernel_ingress_, raw_, server},
-          server_{transport_}, pump_{server_ingress_}, server_handle_{server}, transport_stop_{transport_stop},
+          connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_}, raw_{kernel_},
+          server_ingress_{connection_, kernel_ingress_, raw_, server}, server_{transport_}, pump_{server_ingress_},
+          server_handle_{server}, transport_stop_{transport_stop},
           window_{static_cast<short>(width * 8), static_cast<short>(height * 16)}, config_{config},
           clipboard_{config.clipboard}, renderer_{config_, u"corehost"}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
-        LOG2("app console text_measurement=%d ambiguous_is_wide=%d",
-             static_cast<int>(config.console.text_measurement), config.console.ambiguous_is_wide ? 1 : 0);
+        LOG2("app console text_measurement=%d ambiguous_is_wide=%d", static_cast<int>(config.console.text_measurement),
+             config.console.ambiguous_is_wide ? 1 : 0);
         kernel_.input().set_space_event(&input_space_);
         coreio::set_server_info(server, input_event_.view());
         if (initial_connect != nullptr && connection_.handle(*initial_connect))
@@ -171,7 +171,8 @@ class real_window_app final
     }
 
     void wait()
-    {        const HANDLE waits[] = {
+    {
+        const HANDLE waits[] = {
             quit_.get(),
             server_.ready_event().get(),
             server_.stopped_event().get(),
@@ -208,13 +209,12 @@ class real_window_app final
             }
             if (wait == WAIT_OBJECT_0 + 1)
             {
-                
+
                 typename decltype(server_)::frame frame;
                 while (server_.try_pop(frame))
                 {
-                    
+
                     pump_.handle(frame);
-                    
                 }
                 (void)kernel_.take_output();
                 if (!kernel_.input().empty())
@@ -260,14 +260,14 @@ class real_window_app final
                 if (columns > 1 && rows > 1 &&
                     (kernel_.screen().width() != columns || kernel_.screen().height() != rows))
                 {
-                    kernel_ingress_.apply_resize(static_cast<std::uint16_t>(columns),
-                                                 static_cast<std::uint16_t>(rows));
+                    kernel_ingress_.apply_resize(static_cast<std::uint16_t>(columns), static_cast<std::uint16_t>(rows));
                     kernel_.input().push(consoleinput::input_event{
                         .type = consoleinput::input_event_type::window,
-                        .window = consoleinput::window_event{
-                            .width = static_cast<std::int16_t>(columns),
-                            .height = static_cast<std::int16_t>(rows),
-                        },
+                        .window =
+                            consoleinput::window_event{
+                                .width = static_cast<std::int16_t>(columns),
+                                .height = static_cast<std::int16_t>(rows),
+                            },
                     });
                     input_event_.set();
                     (void)pump_.complete_pending();
@@ -319,7 +319,7 @@ class real_window_app final
         }
         if (!config_.window_behavior.shadow)
         {
-            const int policy = 1; // DWMNCRP_DISABLED
+            const int policy = 1;                                            // DWMNCRP_DISABLED
             (void)::DwmSetWindowAttribute(hwnd, 2, &policy, sizeof(policy)); // DWMWA_NCRENDERING_POLICY
         }
         if (config_.window_behavior.opacity < 255)
@@ -333,8 +333,7 @@ class real_window_app final
 
     bool handle_input(const window_input_event &event)
     {
-        LOG2("app input type=%u char=%04x", static_cast<unsigned>(event.type),
-             static_cast<unsigned>(event.character));
+        LOG2("app input type=%u char=%04x", static_cast<unsigned>(event.type), static_cast<unsigned>(event.character));
         consoleinput::key_event key{};
         switch (event.type)
         {
@@ -374,8 +373,7 @@ class real_window_app final
             }
             auto key = consoleinput::key_from_character(event.character);
             key.control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
-                                                            (event.shift ? 0x0010U : 0U) |
-                                                            (event.alt ? 0x0002U : 0U));
+                                                           (event.shift ? 0x0010U : 0U) | (event.alt ? 0x0002U : 0U));
             kernel_.input().push(consoleinput::input_event{
                 .type = consoleinput::input_event_type::key,
                 .key = key,
@@ -417,8 +415,8 @@ class real_window_app final
                     input_event_.set();
                     return false;
                 }
-                const auto sequence = vt_key_sequence(static_cast<std::uint16_t>(event.character), event.control,
-                                                     event.shift, event.alt);
+                const auto sequence =
+                    vt_key_sequence(static_cast<std::uint16_t>(event.character), event.control, event.shift, event.alt);
                 if (!sequence.empty())
                 {
                     push_vt_text(sequence);
@@ -459,8 +457,7 @@ class real_window_app final
             key = consoleinput::key_event{
                 .key = static_cast<consoleinput::virtual_key>(event.character),
                 .control_state = static_cast<std::uint32_t>((event.control ? 0x0008U : 0U) |
-                                                             (event.shift ? 0x0010U : 0U) |
-                                                             (event.alt ? 0x0002U : 0U)),
+                                                            (event.shift ? 0x0010U : 0U) | (event.alt ? 0x0002U : 0U)),
             };
             if (event.control && event.character >= u'A' && event.character <= u'Z')
             {
@@ -693,10 +690,9 @@ class real_window_app final
     {
         if (!event.moved)
         {
-            LOG2("mouse button=%d down=%d x=%d y=%d mode=%x tracking=%d alt=%d",
-                 static_cast<int>(event.button), event.button_down ? 1 : 0, event.mouse_x, event.mouse_y,
-                 kernel_.state().input_mode, kernel_.state().mouse_tracking() ? 1 : 0,
-                 kernel_.screen().alternate_active() ? 1 : 0);
+            LOG2("mouse button=%d down=%d x=%d y=%d mode=%x tracking=%d alt=%d", static_cast<int>(event.button),
+                 event.button_down ? 1 : 0, event.mouse_x, event.mouse_y, kernel_.state().input_mode,
+                 kernel_.state().mouse_tracking() ? 1 : 0, kernel_.screen().alternate_active() ? 1 : 0);
         }
         if (event.wheel_delta != 0)
         {
@@ -708,9 +704,9 @@ class real_window_app final
                     const auto columns = kernel_.screen().width();
                     const auto rows = kernel_.screen().height();
                     const auto cell_x = std::min(columns - 1, static_cast<std::size_t>(event.mouse_x) * columns /
-                                                                    static_cast<std::size_t>(client.right));
+                                                                  static_cast<std::size_t>(client.right));
                     const auto cell_y = std::min(rows - 1, static_cast<std::size_t>(event.mouse_y) * rows /
-                                                                static_cast<std::size_t>(client.bottom));
+                                                               static_cast<std::size_t>(client.bottom));
                     push_vt_mouse(static_cast<int>(cell_x), static_cast<int>(cell_y), 0, false, true,
                                   event.wheel_delta);
                     return;
@@ -724,18 +720,18 @@ class real_window_app final
             }
             kernel_.input().push(consoleinput::input_event{
                 .type = consoleinput::input_event_type::mouse,
-                .mouse = consoleinput::mouse_event{
-                    .x = 0,
-                    .y = 0,
-                    .button_state = static_cast<std::uint32_t>(static_cast<std::uint16_t>(event.wheel_delta)) << 16,
-                    .event_flags = 0x0004U,
-                },
+                .mouse =
+                    consoleinput::mouse_event{
+                        .x = 0,
+                        .y = 0,
+                        .button_state = static_cast<std::uint32_t>(static_cast<std::uint16_t>(event.wheel_delta)) << 16,
+                        .event_flags = 0x0004U,
+                    },
             });
             input_event_.set();
             return;
         }
-        if ((kernel_.state().input_mode & 0x0010) == 0 &&
-            !kernel_.state().mouse_tracking())
+        if ((kernel_.state().input_mode & 0x0010) == 0 && !kernel_.state().mouse_tracking())
         {
             return;
         }
@@ -782,12 +778,13 @@ class real_window_app final
 
         kernel_.input().push(consoleinput::input_event{
             .type = consoleinput::input_event_type::mouse,
-            .mouse = consoleinput::mouse_event{
-                .x = static_cast<std::int32_t>(cell_x),
-                .y = static_cast<std::int32_t>(cell_y),
-                .button_state = buttons,
-                .event_flags = event.moved ? 0x0001U : 0U,
-            },
+            .mouse =
+                consoleinput::mouse_event{
+                    .x = static_cast<std::int32_t>(cell_x),
+                    .y = static_cast<std::int32_t>(cell_y),
+                    .button_state = buttons,
+                    .event_flags = event.moved ? 0x0001U : 0U,
+                },
         });
         input_event_.set();
     }
@@ -799,8 +796,8 @@ class real_window_app final
         const auto width = (::GetClientRect(window_.handle(), &client) == TRUE) ? client.right - client.left : 0;
         if (kernel_.screen().history_size() != 0 && !kernel_.screen().alternate_active() && width > 0)
         {
-            hovered = event.mouse_x >= 0 && event.mouse_y >= 0 &&
-                      event.mouse_x >= width - 20 && event.mouse_y < client.bottom;
+            hovered = event.mouse_x >= 0 && event.mouse_y >= 0 && event.mouse_x >= width - 20 &&
+                      event.mouse_y < client.bottom;
         }
         if (dragging_scrollbar_)
         {
@@ -845,8 +842,7 @@ class real_window_app final
 
     bool handle_scroll_timer()
     {
-        if (repeat_action_ == scroll_repeat_action::none ||
-            kernel_.screen().alternate_active() ||
+        if (repeat_action_ == scroll_repeat_action::none || kernel_.screen().alternate_active() ||
             ::GetTickCount64() - repeat_started_ < 400)
         {
             return false;
@@ -913,8 +909,8 @@ class real_window_app final
         const auto scroll_row = std::min(renderer_.scroll_row(), history);
         const auto top = static_cast<double>(history - scroll_row);
         const scrollbar::state state{history + rows, rows, top};
-        const auto geometry = scrollbar::compute(width - bar_width, 0.0f, bar_width, height, state,
-                                                 scrollbar::track_inset * scale);
+        const auto geometry =
+            scrollbar::compute(width - bar_width, 0.0f, bar_width, height, state, scrollbar::track_inset * scale);
         const auto mouse_x = static_cast<float>(event.mouse_x);
         const auto mouse_y = static_cast<float>(event.mouse_y);
         const auto hit = scrollbar::hit_test(geometry, mouse_x, mouse_y);
@@ -954,8 +950,8 @@ class real_window_app final
             if (event.shift)
             {
                 const auto travel = std::max(1.0f, geometry.track_height - geometry.thumb_height);
-                const auto fraction = std::clamp((mouse_y - geometry.track_y - geometry.thumb_height * 0.5f) / travel,
-                                                 0.0f, 1.0f);
+                const auto fraction =
+                    std::clamp((mouse_y - geometry.track_y - geometry.thumb_height * 0.5f) / travel, 0.0f, 1.0f);
                 const auto jump_top = static_cast<double>(fraction) * static_cast<double>(history);
                 const auto jump_row = static_cast<std::size_t>(std::llround(static_cast<double>(history) - jump_top));
                 renderer_.set_scroll_row(std::min(jump_row, history));
@@ -1000,8 +996,8 @@ class real_window_app final
 
     bool handle_scrollbar_key(const window_input_event &event)
     {
-        if (!scrollbar_focused_ || event.control || event.alt ||
-            kernel_.screen().history_size() == 0 || kernel_.screen().alternate_active())
+        if (!scrollbar_focused_ || event.control || event.alt || kernel_.screen().history_size() == 0 ||
+            kernel_.screen().alternate_active())
         {
             return false;
         }
@@ -1050,11 +1046,10 @@ class real_window_app final
         const auto mouse_x = static_cast<std::size_t>(std::max<int>(0, event.mouse_x));
         const auto mouse_y = static_cast<std::size_t>(std::max<int>(0, event.mouse_y));
         const auto scale = static_cast<float>(::GetDpiForWindow(window_.handle())) / 96.0f;
-        const auto content_width =
-            std::max(1.0f, static_cast<float>(client_width) - scrollbar::default_width * scale);
+        const auto content_width = std::max(1.0f, static_cast<float>(client_width) - scrollbar::default_width * scale);
         const auto cell_x =
-            std::min(columns - 1, static_cast<std::size_t>(static_cast<float>(mouse_x) *
-                                                          static_cast<float>(columns) / content_width));
+            std::min(columns - 1, static_cast<std::size_t>(static_cast<float>(mouse_x) * static_cast<float>(columns) /
+                                                           content_width));
         const auto cell_y = std::min(rows - 1, mouse_y * rows / client_height);
         const auto presented = renderer_.presented_scroll();
         const auto scroll_row = std::min(presented.row, presented.history);
@@ -1123,10 +1118,8 @@ class real_window_app final
         if (virtual_selection_.active && virtual_selection_.anchor_y >= history &&
             virtual_selection_.caret_y >= history)
         {
-            kernel_.state().set_selection(virtual_selection_.anchor_x,
-                                          virtual_selection_.anchor_y - history,
-                                          virtual_selection_.caret_x,
-                                          virtual_selection_.caret_y - history,
+            kernel_.state().set_selection(virtual_selection_.anchor_x, virtual_selection_.anchor_y - history,
+                                          virtual_selection_.caret_x, virtual_selection_.caret_y - history,
                                           virtual_selection_.mode);
         }
         else
@@ -1201,8 +1194,8 @@ class real_window_app final
 
     void paste_clipboard()
     {
-        const auto text = clipboard_.read_text(window_.handle(), kernel_.screen().width() * kernel_.screen().height(),
-                                              false);
+        const auto text =
+            clipboard_.read_text(window_.handle(), kernel_.screen().width() * kernel_.screen().height(), false);
         if (!text)
         {
             return;
@@ -1231,15 +1224,15 @@ class real_window_app final
             stop_scroll_repeat();
         }
         auto view = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()},
-                                          focused_, false,
-                                          virtual_selection_.active ? &virtual_selection_ : nullptr);
+                                          focused_, false, virtual_selection_.active ? &virtual_selection_ : nullptr);
         const bool text_changed = view.dirty_full || !view.dirty_rows.empty();
         view.set_scrollbar_hovered(scrollbar_hovered_);
         renderer_.submit(std::move(view));
 
         if (config_.accessibility.uia_enable && (text_changed || !uia_text_initialized_))
         {
-            auto document = capture_renderer_view(kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_, false);
+            auto document = capture_renderer_view(
+                kernel_, std::u16string_view{composition_.data(), composition_.size()}, focused_, false);
             document.set_scrollbar_hovered(scrollbar_hovered_);
             {
                 std::unique_lock<win32::srwlock> lock{uia_mutex_};
@@ -1257,10 +1250,10 @@ class real_window_app final
         if (::GetClientRect(window_.handle(), &client) == TRUE && kernel_.screen().width() > 0 &&
             kernel_.screen().height() > 0)
         {
-            const auto cell_width = static_cast<LONG>(client.right - client.left) /
-                                    static_cast<LONG>(kernel_.screen().width());
-            const auto cell_height = static_cast<LONG>(client.bottom - client.top) /
-                                     static_cast<LONG>(kernel_.screen().height());
+            const auto cell_width =
+                static_cast<LONG>(client.right - client.left) / static_cast<LONG>(kernel_.screen().width());
+            const auto cell_height =
+                static_cast<LONG>(client.bottom - client.top) / static_cast<LONG>(kernel_.screen().height());
             const auto cursor = kernel_.state().cursor();
             RECT caret{static_cast<LONG>(cursor.x) * cell_width, static_cast<LONG>(cursor.y) * cell_height,
                        static_cast<LONG>(cursor.x + 1) * cell_width, static_cast<LONG>(cursor.y + 1) * cell_height};
@@ -1288,12 +1281,11 @@ class real_window_app final
             uia_events_ = nullptr;
         }
         server_.stop_and_join();
-        
+
         renderer_.stop();
-        
-        window_.stop_tsf();        
+
+        window_.stop_tsf();
         window_.stop_and_join();
-        
     }
 
     Transport &transport_;

@@ -23,7 +23,7 @@
 namespace corehost::uitext
 {
 
-struct cell_metrics final
+struct cell_metrics
 {
     float ascent{};
     float descent{};
@@ -31,7 +31,7 @@ struct cell_metrics final
     float advance{};
 };
 
-struct glyph_bitmap final
+struct glyph_bitmap
 {
     int width{};
     int height{};
@@ -46,7 +46,7 @@ enum class glyph_color_kind : std::uint8_t
     color,
 };
 
-struct color_glyph_bitmap final
+struct color_glyph_bitmap
 {
     std::span<const std::uint8_t> alpha;
     std::uint32_t rgb{0xFFFFFF};
@@ -62,7 +62,7 @@ static_assert(sizeof(color_glyph_bitmap) <= 32);
 
 // family is a borrowed view. The caller must keep the backing string alive
 // for the entire lifetime of text_engine.
-struct font_fallback_entry final
+struct font_fallback_entry
 {
     win32::u16cstring_view family;
     DWRITE_UNICODE_RANGE range{0, 0x10FFFF};
@@ -92,7 +92,7 @@ struct font_fallback_entry final
 // the primary face's 2-cell ideograph width. Windows Terminal instead keeps
 // the fallback glyph size and forces the shaped advance to 2 cells. The
 // current implementation does neither; see doc/window/0009-cjk-font-metrics.md.
-class text_engine final
+class text_engine
 {
   public:
     explicit text_engine(std::span<const font_fallback_entry> families, float size, bool ligatures = false,
@@ -140,8 +140,7 @@ class text_engine final
             assert(!entry.family.empty());
             assert(entry.range.first <= entry.range.last);
             const WCHAR *name = reinterpret_cast<const wchar_t *>(entry.family.c_str());
-            winrt::check_hresult(
-                builder->AddMapping(&entry.range, 1, &name, 1, collection_.get()));
+            winrt::check_hresult(builder->AddMapping(&entry.range, 1, &name, 1, collection_.get()));
         }
 
         winrt::com_ptr<IDWriteFontFallback> system_fallback;
@@ -190,14 +189,14 @@ class text_engine final
         assert(!text.empty());
 
         winrt::com_ptr<IDWriteTextLayout> layout;
-        winrt::check_hresult(factory2_->CreateTextLayout(
-            reinterpret_cast<const WCHAR *>(text.data()), static_cast<UINT32>(text.size()),
-            format_for(bold, italic), 100000.0f, 100000.0f, layout.put()));
+        winrt::check_hresult(factory2_->CreateTextLayout(reinterpret_cast<const WCHAR *>(text.data()),
+                                                         static_cast<UINT32>(text.size()), format_for(bold, italic),
+                                                         100000.0f, 100000.0f, layout.put()));
         apply_typography(layout.get());
         if (italic)
         {
-            winrt::check_hresult(
-                layout->SetFontStyle(DWRITE_FONT_STYLE_OBLIQUE, DWRITE_TEXT_RANGE{0, static_cast<UINT32>(text.size())}));
+            winrt::check_hresult(layout->SetFontStyle(DWRITE_FONT_STYLE_OBLIQUE,
+                                                      DWRITE_TEXT_RANGE{0, static_cast<UINT32>(text.size())}));
         }
 
         auto renderer = winrt::make<run_renderer>(*this, false);
@@ -225,9 +224,9 @@ class text_engine final
         assert(!text.empty());
 
         winrt::com_ptr<IDWriteTextLayout> layout;
-        winrt::check_hresult(factory2_->CreateTextLayout(
-            reinterpret_cast<const WCHAR *>(text.data()), static_cast<UINT32>(text.size()), text_format_.get(),
-            100000.0f, 100000.0f, layout.put()));
+        winrt::check_hresult(factory2_->CreateTextLayout(reinterpret_cast<const WCHAR *>(text.data()),
+                                                         static_cast<UINT32>(text.size()), text_format_.get(),
+                                                         100000.0f, 100000.0f, layout.put()));
         apply_typography(layout.get());
 
         auto renderer = winrt::make<run_renderer>(*this, true);
@@ -287,7 +286,8 @@ class text_engine final
         }
 
         HRESULT DrawGlyphRun(void *, FLOAT baseline_x, FLOAT baseline_y, DWRITE_MEASURING_MODE,
-                             const DWRITE_GLYPH_RUN *glyph_run, const DWRITE_GLYPH_RUN_DESCRIPTION *, IUnknown *) noexcept
+                             const DWRITE_GLYPH_RUN *glyph_run, const DWRITE_GLYPH_RUN_DESCRIPTION *,
+                             IUnknown *) noexcept
         {
             if (glyph_run != nullptr && glyph_run->glyphCount != 0)
             {
@@ -323,7 +323,7 @@ class text_engine final
         bool color_mode_{};
     };
 
-    struct color_layer final
+    struct color_layer
     {
         std::size_t offset{};
         std::size_t size{};
@@ -338,7 +338,7 @@ class text_engine final
 
     static_assert(sizeof(color_layer) <= 32);
 
-    struct glyph_region final
+    struct glyph_region
     {
         int width{};
         int height{};
@@ -388,7 +388,8 @@ class text_engine final
         {
             UINT32 family_index = 0;
             BOOL exists = FALSE;
-            winrt::check_hresult(collection_->FindFamilyName(reinterpret_cast<const wchar_t *>(family.family.c_str()), &family_index, &exists));
+            winrt::check_hresult(collection_->FindFamilyName(reinterpret_cast<const wchar_t *>(family.family.c_str()),
+                                                             &family_index, &exists));
             if (exists == FALSE)
             {
                 continue;
@@ -481,8 +482,8 @@ class text_engine final
             const DWRITE_COLOR_GLYPH_RUN *layer = nullptr;
             winrt::check_hresult(layers->GetCurrentRun(&layer));
             assert(layer != nullptr);
-            rasterize_color_layer(layer->glyphRun, layer->baselineOriginX - origin_x,
-                                  layer->baselineOriginY - origin_y, layer->runColor, layer->paletteIndex);
+            rasterize_color_layer(layer->glyphRun, layer->baselineOriginX - origin_x, layer->baselineOriginY - origin_y,
+                                  layer->runColor, layer->paletteIndex);
         }
     }
 
@@ -491,12 +492,10 @@ class text_engine final
     {
         winrt::com_ptr<IDWriteGlyphRunAnalysis> analysis;
         winrt::check_hresult(factory2_->CreateGlyphRunAnalysis(
-            &run, nullptr, rendering_mode_, DWRITE_MEASURING_MODE_NATURAL,
-            DWRITE_GRID_FIT_MODE_DEFAULT, anti_alias_ == font_anti_alias::cleartype
-                                                     ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
-                                                     : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
-                                              origin_x, origin_y,
-            analysis.put()));
+            &run, nullptr, rendering_mode_, DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DEFAULT,
+            anti_alias_ == font_anti_alias::cleartype ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
+                                                      : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+            origin_x, origin_y, analysis.put()));
 
         RECT bounds{};
         winrt::check_hresult(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds));
@@ -509,9 +508,9 @@ class text_engine final
         const auto height = static_cast<std::size_t>(bounds.bottom - bounds.top);
         const auto offset = color_alpha_storage_.size();
         color_alpha_storage_.resize(offset + width * height);
-        winrt::check_hresult(analysis->CreateAlphaTexture(
-            DWRITE_TEXTURE_ALIASED_1x1, &bounds, color_alpha_storage_.data() + offset,
-            static_cast<UINT32>(width * height)));
+        winrt::check_hresult(analysis->CreateAlphaTexture(DWRITE_TEXTURE_ALIASED_1x1, &bounds,
+                                                          color_alpha_storage_.data() + offset,
+                                                          static_cast<UINT32>(width * height)));
 
         const auto kind = palette_index != 0xFFFF ? glyph_color_kind::color : glyph_color_kind::monochrome;
         const auto alpha_scale = kind == glyph_color_kind::color ? color_byte(color.a) : std::uint8_t{255};
@@ -520,9 +519,9 @@ class text_engine final
             .offset = offset,
             .size = width * height,
             .rgb = kind == glyph_color_kind::color ? (static_cast<std::uint32_t>(color_byte(color.r)) << 16 |
-                              static_cast<std::uint32_t>(color_byte(color.g)) << 8 |
-                              static_cast<std::uint32_t>(color_byte(color.b)))
-                           : 0xFFFFFFu,
+                                                      static_cast<std::uint32_t>(color_byte(color.g)) << 8 |
+                                                      static_cast<std::uint32_t>(color_byte(color.b)))
+                                                   : 0xFFFFFFu,
             .width = static_cast<std::int16_t>(width),
             .height = static_cast<std::int16_t>(height),
             .left = static_cast<std::int16_t>(bounds.left),
@@ -536,12 +535,10 @@ class text_engine final
     {
         winrt::com_ptr<IDWriteGlyphRunAnalysis> analysis;
         winrt::check_hresult(factory2_->CreateGlyphRunAnalysis(
-            &run, nullptr, rendering_mode_, DWRITE_MEASURING_MODE_NATURAL,
-            DWRITE_GRID_FIT_MODE_DEFAULT, anti_alias_ == font_anti_alias::cleartype
-                                                     ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
-                                                     : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
-                                              origin_x, origin_y,
-            analysis.put()));
+            &run, nullptr, rendering_mode_, DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DEFAULT,
+            anti_alias_ == font_anti_alias::cleartype ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
+                                                      : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+            origin_x, origin_y, analysis.put()));
 
         RECT bounds{};
         winrt::check_hresult(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds));
@@ -555,8 +552,7 @@ class text_engine final
         const auto offset = alpha_storage_.size();
         alpha_storage_.resize(offset + width * height);
         winrt::check_hresult(analysis->CreateAlphaTexture(
-            DWRITE_TEXTURE_ALIASED_1x1, &bounds, alpha_storage_.data() + offset,
-            static_cast<UINT32>(width * height)));
+            DWRITE_TEXTURE_ALIASED_1x1, &bounds, alpha_storage_.data() + offset, static_cast<UINT32>(width * height)));
 
         regions_.push_back(glyph_region{
             .width = static_cast<int>(width),

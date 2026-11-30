@@ -19,7 +19,7 @@
 
 namespace corehost::d3d12ui
 {
-class d3d12_image_cache final
+class d3d12_image_cache
 {
   public:
     d3d12_image_cache() = default;
@@ -31,8 +31,8 @@ class d3d12_image_cache final
         quads_.assign(quads.begin(), quads.end());
     }
 
-    device_result upload(ID3D12Device *device, d3d12_command_context &commands,
-                         std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height)
+    device_result upload(ID3D12Device *device, d3d12_command_context &commands, std::uint32_t texture_id,
+                         std::span<const std::uint8_t> rgba, UINT width, UINT height)
     {
         if (width == 0 || height == 0 ||
             rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4)
@@ -91,9 +91,9 @@ class d3d12_image_cache final
         resource_desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         resource_desc.SampleDesc.Count = 1;
         winrt::com_ptr<ID3D12Resource> texture;
-        if (const auto result = check_result(device->CreateCommittedResource(
-                &heap, D3D12_HEAP_FLAG_NONE, &resource_desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                IID_PPV_ARGS(texture.put())));
+        if (const auto result = check_result(
+                device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &resource_desc,
+                                                D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(texture.put())));
             result != device_result::success)
         {
             return result;
@@ -126,8 +126,7 @@ class d3d12_image_cache final
         }
 
         void *mapped{};
-        if (const auto result = check_result(upload->Map(0, nullptr, &mapped));
-            result != device_result::success)
+        if (const auto result = check_result(upload->Map(0, nullptr, &mapped)); result != device_result::success)
         {
             return result;
         }
@@ -187,9 +186,8 @@ class d3d12_image_cache final
         textures_.erase(found);
     }
 
-    void draw(ID3D12GraphicsCommandList *command_list, UINT width, UINT height,
-              const d3d12_pipeline_cache &pipelines, float contrast,
-              const std::array<float, 4> &gamma_ratios) const
+    void draw(ID3D12GraphicsCommandList *command_list, UINT width, UINT height, const d3d12_pipeline_cache &pipelines,
+              float contrast, const std::array<float, 4> &gamma_ratios) const
     {
         if (!srv_heap_ || quads_.empty())
         {
@@ -239,7 +237,7 @@ class d3d12_image_cache final
     }
 
   private:
-    struct image_texture final
+    struct image_texture
     {
         winrt::com_ptr<ID3D12Resource> texture;
         UINT descriptor_index{};

@@ -23,7 +23,7 @@ using namespace std::string_view_literals;
 
 namespace registry_detail
 {
-class reader final
+class reader
 {
   public:
     explicit reader(HKEY key) noexcept : key_{key}
@@ -55,7 +55,7 @@ class reader final
         }
         std::vector<char16_t> buffer(size / sizeof(wchar_t));
         result = ::RegGetValueW(key_, nullptr, wide_name(name), RRF_RT_REG_SZ, &type,
-                                 reinterpret_cast<wchar_t *>(buffer.data()), &size);
+                                reinterpret_cast<wchar_t *>(buffer.data()), &size);
         if (result != ERROR_SUCCESS || type != REG_SZ || size < sizeof(wchar_t))
         {
             return false;
@@ -157,7 +157,7 @@ inline void read_axes(const reader &source, win32::u16cstring_view prefix,
                       std::array<uitext::font_axis, 5> &axes) noexcept
 {
     static constexpr std::array<std::u16string_view, 5> names{u"weight", u"width", u"italic", u"slant",
-                                                             u"optical_size"};
+                                                              u"optical_size"};
     std::u16string key{prefix};
     key.reserve(prefix.size() + 16);
     key.push_back(L'.');
@@ -202,10 +202,10 @@ inline void read_scheme(const reader &source, win32::u16cstring_view prefix, col
                        scheme.palette.faint);
 
     static constexpr std::array<std::u16string_view, 16> ansi_names{
-        u"black",          u"red",          u"green",          u"yellow",
-        u"blue",           u"magenta",      u"cyan",           u"white",
-        u"bright_black",   u"bright_red",   u"bright_green",   u"bright_yellow",
-        u"bright_blue",    u"bright_magenta", u"bright_cyan",  u"bright_white",
+        u"black",        u"red",           u"green",       u"yellow",         u"blue",
+        u"magenta",      u"cyan",          u"white",       u"bright_black",   u"bright_red",
+        u"bright_green", u"bright_yellow", u"bright_blue", u"bright_magenta", u"bright_cyan",
+        u"bright_white",
     };
     for (std::size_t index = 0; index < ansi_names.size(); ++index)
     {
@@ -279,8 +279,7 @@ inline corehost_config load_config_from_registry() noexcept
 {
     const auto defaults = corehost_config{};
     auto config = defaults;
-    const auto key = win32::registry_key{win32::open_noexcept, win32::predefined_key::hkcu,
-                                         L"Software\\Corehost"};
+    const auto key = win32::registry_key{win32::open_noexcept, win32::predefined_key::hkcu, L"Software\\Corehost"};
     if (!key.valid())
     {
         return config;
@@ -365,8 +364,10 @@ inline corehost_config load_config_from_registry() noexcept
 
     source.boolean(u"mouse.hide_while_typing", config.mouse.hide_while_typing);
     source.enumeration(u"mouse.shift_capture",
-                       std::array{std::pair{u"never"sv, mouse_shift_capture::never}, std::pair{u"false"sv, mouse_shift_capture::never},
-                                  std::pair{u"always"sv, mouse_shift_capture::always}, std::pair{u"true"sv, mouse_shift_capture::always},
+                       std::array{std::pair{u"never"sv, mouse_shift_capture::never},
+                                  std::pair{u"false"sv, mouse_shift_capture::never},
+                                  std::pair{u"always"sv, mouse_shift_capture::always},
+                                  std::pair{u"true"sv, mouse_shift_capture::always},
                                   std::pair{u"shift"sv, mouse_shift_capture::shift}},
                        config.mouse.shift_capture);
     source.dword(u"mouse.scroll_multiplier", config.mouse.scroll_multiplier);
@@ -379,17 +380,16 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(u"mouse.selection_double_click", config.mouse.selection_double_click);
     source.boolean(u"mouse.selection_triple_click", config.mouse.selection_triple_click);
     source.boolean(u"mouse.selection_trim_block", config.mouse.selection_trim_block);
-    source.enumeration(u"mouse.right_click_action",
-                       std::array{std::pair{u"automatic"sv, right_click_action::automatic},
-                                  std::pair{u"copy"sv, right_click_action::copy},
-                                  std::pair{u"paste"sv, right_click_action::paste},
-                                  std::pair{u"menu"sv, right_click_action::menu},
-                                  std::pair{u"none"sv, right_click_action::none}},
-                       config.mouse.right_click);
+    source.enumeration(
+        u"mouse.right_click_action",
+        std::array{std::pair{u"automatic"sv, right_click_action::automatic},
+                   std::pair{u"copy"sv, right_click_action::copy}, std::pair{u"paste"sv, right_click_action::paste},
+                   std::pair{u"menu"sv, right_click_action::menu}, std::pair{u"none"sv, right_click_action::none}},
+        config.mouse.right_click);
     source.boolean(u"mouse.middle_click_paste", config.mouse.middle_click_paste);
 
-    constexpr auto policy_values = std::array{std::pair{u"deny"sv, clipboard_policy::deny},
-                                               std::pair{u"allow"sv, clipboard_policy::allow}};
+    constexpr auto policy_values =
+        std::array{std::pair{u"deny"sv, clipboard_policy::deny}, std::pair{u"allow"sv, clipboard_policy::allow}};
     source.enumeration(u"clipboard.read_policy", policy_values, config.clipboard.read_policy);
     source.enumeration(u"clipboard.write_policy", policy_values, config.clipboard.write_policy);
     source.enumeration(u"clipboard.selection_policy", policy_values, config.clipboard.selection_policy);
@@ -416,17 +416,17 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{u"deny"sv, hyperlink_open_policy::deny}},
                        config.hyperlink.open_policy);
     source.boolean(u"hyperlink.ctrl_click", config.hyperlink.ctrl_click);
-    source.enumeration(u"hyperlink.modifier",
-                       std::array{std::pair{u"none"sv, hyperlink_modifier::none},
-                                  std::pair{u"control"sv, hyperlink_modifier::control},
-                                  std::pair{u"alt"sv, hyperlink_modifier::alt},
-                                  std::pair{u"shift"sv, hyperlink_modifier::shift}},
-                       config.hyperlink.modifier);
+    source.enumeration(
+        u"hyperlink.modifier",
+        std::array{std::pair{u"none"sv, hyperlink_modifier::none}, std::pair{u"control"sv, hyperlink_modifier::control},
+                   std::pair{u"alt"sv, hyperlink_modifier::alt}, std::pair{u"shift"sv, hyperlink_modifier::shift}},
+        config.hyperlink.modifier);
 
     source.boolean(u"title.force_corehost", config.title.force_corehost);
     source.boolean(u"window.shadow", config.window_behavior.shadow);
     source.enumeration(u"window.launch_mode",
-                       std::array{std::pair{u"automatic"sv, launch_mode::automatic}, std::pair{u"default"sv, launch_mode::automatic},
+                       std::array{std::pair{u"automatic"sv, launch_mode::automatic},
+                                  std::pair{u"default"sv, launch_mode::automatic},
                                   std::pair{u"maximized"sv, launch_mode::maximized},
                                   std::pair{u"fullscreen"sv, launch_mode::fullscreen}},
                        config.window_behavior.launch);
@@ -443,13 +443,12 @@ inline corehost_config load_config_from_registry() noexcept
     source.dword(u"scrollback.animation_duration", config.scrollback.animation_duration);
     source.float32(u"scrollback.width", config.scrollback.width);
 
-    source.enumeration(u"bell.mode",
-                       std::array{std::pair{u"none"sv, bell_mode_full::none},
-                                  std::pair{u"auditory"sv, bell_mode_full::auditory},
-                                  std::pair{u"visual"sv, bell_mode_full::visual},
-                                  std::pair{u"window"sv, bell_mode_full::window},
-                                  std::pair{u"taskbar"sv, bell_mode_full::taskbar}},
-                       config.bell.mode);
+    source.enumeration(
+        u"bell.mode",
+        std::array{std::pair{u"none"sv, bell_mode_full::none}, std::pair{u"auditory"sv, bell_mode_full::auditory},
+                   std::pair{u"visual"sv, bell_mode_full::visual}, std::pair{u"window"sv, bell_mode_full::window},
+                   std::pair{u"taskbar"sv, bell_mode_full::taskbar}},
+        config.bell.mode);
 
     source.boolean(u"notification.enable", config.notification.enable);
     source.enumeration(u"notification.policy", policy_values, config.notification.policy);
@@ -479,10 +478,10 @@ inline corehost_config load_config_from_registry() noexcept
                        config.graphics.file_path_policy);
 
     source.dword(u"render.frame_rate_limit", config.render.frame_rate_limit);
-    source.enumeration(u"render.colorspace",
-                       std::array{std::pair{u"srgb"sv, colorspace_mode::srgb},
-                                  std::pair{u"bt2020"sv, colorspace_mode::bt2020}},
-                       config.render.colorspace);
+    source.enumeration(
+        u"render.colorspace",
+        std::array{std::pair{u"srgb"sv, colorspace_mode::srgb}, std::pair{u"bt2020"sv, colorspace_mode::bt2020}},
+        config.render.colorspace);
     source.boolean(u"render.retro_effect", config.render.retro_effect);
 
     source.boolean(u"ime.tsf_enabled", config.ime.tsf_enabled);
@@ -500,13 +499,12 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(u"font.text_options.alpha_correction", config.font.text_options.alpha_correction);
     source.dword(u"mouse.selection_auto_scroll_interval_ms", config.mouse.selection_auto_scroll_interval_ms);
     source.dword(u"mouse.selection_auto_scroll_edge_rows", config.mouse.selection_auto_scroll_edge_rows);
-    source.enumeration(u"clipboard.copy_line_ending",
-                       std::array{std::pair{u"crlf"sv, copy_line_ending::crlf},
-                                  std::pair{u"lf"sv, copy_line_ending::lf}},
-                       config.clipboard.copy_ending);
+    source.enumeration(
+        u"clipboard.copy_line_ending",
+        std::array{std::pair{u"crlf"sv, copy_line_ending::crlf}, std::pair{u"lf"sv, copy_line_ending::lf}},
+        config.clipboard.copy_ending);
     source.enumeration(u"window.backdrop",
-                       std::array{std::pair{u"none"sv, backdrop_mode::none},
-                                  std::pair{u"mica"sv, backdrop_mode::mica},
+                       std::array{std::pair{u"none"sv, backdrop_mode::none}, std::pair{u"mica"sv, backdrop_mode::mica},
                                   std::pair{u"acrylic"sv, backdrop_mode::acrylic}},
                        config.window_behavior.backdrop);
     std::uint32_t opacity = 0;
@@ -518,12 +516,12 @@ inline corehost_config load_config_from_registry() noexcept
                        std::array{std::pair{u"auto_hide"sv, scrollbar_visibility::auto_hide},
                                   std::pair{u"always"sv, scrollbar_visibility::always}},
                        config.window_behavior.scrollbar);
-    source.enumeration(u"window.exit_policy",
-                       std::array{std::pair{u"keep_open"sv, client_exit_policy::keep_open},
-                                  std::pair{u"exit_if_never_read_input"sv,
-                                            client_exit_policy::exit_if_never_read_input},
-                                  std::pair{u"always_exit"sv, client_exit_policy::always_exit}},
-                       config.window_behavior.exit_policy);
+    source.enumeration(
+        u"window.exit_policy",
+        std::array{std::pair{u"keep_open"sv, client_exit_policy::keep_open},
+                   std::pair{u"exit_if_never_read_input"sv, client_exit_policy::exit_if_never_read_input},
+                   std::pair{u"always_exit"sv, client_exit_policy::always_exit}},
+        config.window_behavior.exit_policy);
 
     return config;
 }

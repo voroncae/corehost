@@ -32,8 +32,8 @@ inline void apply_text_correction(d3d12ui::d3d12_window_renderer &renderer, uite
 
 inline bool is_device_lost_result(HRESULT result) noexcept
 {
-    return result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET || result == DXGI_ERROR_DEVICE_HUNG ||
-           result == DXGI_ERROR_DRIVER_INTERNAL_ERROR;
+    return result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET ||
+           result == DXGI_ERROR_DEVICE_HUNG || result == DXGI_ERROR_DRIVER_INTERNAL_ERROR;
 }
 
 inline bool is_device_lost_error(const winrt::hresult_error &error) noexcept

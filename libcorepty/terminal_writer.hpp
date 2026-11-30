@@ -22,7 +22,7 @@ namespace corehost::conptyio
 
 // vt_out sink. The serializer buffer is retained across flushes, and bytes are
 // written to the terminal pipe in batches rather than per VT sequence.
-class terminal_writer final
+class terminal_writer
 {
   public:
     static constexpr std::size_t initial_capacity = 64 * 1024;
@@ -30,7 +30,8 @@ class terminal_writer final
     explicit terminal_writer(win32::handle_view output)
         : output_{output}, close_requested_{win32::create_tag, /*manual_reset=*/true, /*initial=*/false}
 #ifdef COREHOST_ENABLE_LEGACY_SGR_NORMALIZE
-          , find_legacy_sgr_{simd::select_legacy_sgr_backend()}
+          ,
+          find_legacy_sgr_{simd::select_legacy_sgr_backend()}
 #endif
     {
         buffer_.reserve(initial_capacity);

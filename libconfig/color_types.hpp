@@ -5,7 +5,7 @@
 
 namespace corehost::window
 {
-struct console_color final
+struct console_color
 {
     std::uint8_t r{};
     std::uint8_t g{};
@@ -18,7 +18,7 @@ enum class faint_mode : std::uint8_t
     alpha,
 };
 
-struct console_palette final
+struct console_palette
 {
     std::array<console_color, 16> indexed{};
     console_color default_foreground{0xCC, 0xCC, 0xCC};

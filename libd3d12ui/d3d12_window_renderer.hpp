@@ -28,14 +28,13 @@
 #include <span>
 #include <vector>
 
-
 namespace corehost::d3d12ui
 {
 
 // Header-only owner of the top-level window's D3D12 device and composition
 // swapchain. The renderer is stored directly in the window host; it is never
 // heap allocated.
-class d3d12_window_renderer final
+class d3d12_window_renderer
 {
   public:
     d3d12_window_renderer() = default;
@@ -68,9 +67,12 @@ class d3d12_window_renderer final
         width_ = static_cast<UINT>(client.right - client.left);
         height_ = static_cast<UINT>(client.bottom - client.top);
 
-        if (const auto result = create_device(); result != device_result::success) return result;
-        if (const auto result = create_text_pipeline(); result != device_result::success) return result;
-        if (const auto result = create_swapchain(); result != device_result::success) return result;
+        if (const auto result = create_device(); result != device_result::success)
+            return result;
+        if (const auto result = create_text_pipeline(); result != device_result::success)
+            return result;
+        if (const auto result = create_swapchain(); result != device_result::success)
+            return result;
         initialized_ = true;
         return device_result::success;
     }
@@ -141,7 +143,8 @@ class d3d12_window_renderer final
         images_.set_quads(quads);
     }
 
-    device_result set_image_texture(std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width, UINT height)
+    device_result set_image_texture(std::uint32_t texture_id, std::span<const std::uint8_t> rgba, UINT width,
+                                    UINT height)
     {
         if (!initialized_)
         {
@@ -170,8 +173,10 @@ class d3d12_window_renderer final
 
         width_ = width;
         height_ = height;
-        if (const auto result = wait_for_gpu(); result != device_result::success) return result;
-        if (const auto result = layers_.resize(width_, height_); result != device_result::success) return result;
+        if (const auto result = wait_for_gpu(); result != device_result::success)
+            return result;
+        if (const auto result = layers_.resize(width_, height_); result != device_result::success)
+            return result;
         (void)render();
         return device_result::success;
     }
@@ -213,8 +218,8 @@ class d3d12_window_renderer final
             return record_result;
         }
 
-        const bool use_dirty_rect = present_dirty_supported_ && has_dirty_rect_ && dirty_rect_.left < dirty_rect_.right &&
-                                    dirty_rect_.top < dirty_rect_.bottom;
+        const bool use_dirty_rect = present_dirty_supported_ && has_dirty_rect_ &&
+                                    dirty_rect_.left < dirty_rect_.right && dirty_rect_.top < dirty_rect_.bottom;
         const auto present_result = layers_.present(false, index, use_dirty_rect ? &dirty_rect_ : nullptr);
         if (present_result == device_result::success)
         {
@@ -222,14 +227,11 @@ class d3d12_window_renderer final
         }
         return present_result;
     }
+
   private:
-
-
-    device_result encode_overlay(ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE &rtv,
-                                 UINT &index)
+    device_result encode_overlay(ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE &rtv, UINT &index)
     {
-        if (const auto result = layers_.begin_frame(true, command_list, rtv, index);
-            result != device_result::success)
+        if (const auto result = layers_.begin_frame(true, command_list, rtv, index); result != device_result::success)
         {
             return result;
         }
@@ -244,8 +246,7 @@ class d3d12_window_renderer final
 
     device_result encode_base(ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE &rtv, UINT &index)
     {
-        if (const auto result = layers_.begin_frame(false, command_list, rtv, index);
-            result != device_result::success)
+        if (const auto result = layers_.begin_frame(false, command_list, rtv, index); result != device_result::success)
         {
             return result;
         }
@@ -268,8 +269,10 @@ class d3d12_window_renderer final
     }
     device_result initialize_modules()
     {
-        if (const auto result = create_device(); result != device_result::success) return result;
-        if (const auto result = create_text_pipeline(); result != device_result::success) return result;
+        if (const auto result = create_device(); result != device_result::success)
+            return result;
+        if (const auto result = create_text_pipeline(); result != device_result::success)
+            return result;
         return create_swapchain();
     }
 
@@ -305,8 +308,8 @@ class d3d12_window_renderer final
     }
     device_result create_device()
     {
-        if (const auto result = check_result(::D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0,
-                                                                  IID_PPV_ARGS(device_.put())));
+        if (const auto result =
+                check_result(::D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(device_.put())));
             result != device_result::success)
         {
             return result;

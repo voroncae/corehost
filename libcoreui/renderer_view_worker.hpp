@@ -61,17 +61,22 @@ using namespace renderer_config;
 
 // Owns the renderer, text engine and atlas. It samples console damage on
 // compositor clock ticks and presents only when something changed.
-class renderer_view_worker final
+class renderer_view_worker
 {
   public:
-    renderer_view_worker(const corehost_config &config,
-                  std::u16string_view default_title = u"corehost")
+    renderer_view_worker(const corehost_config &config, std::u16string_view default_title = u"corehost")
         : config_{config}, scheme_{select_scheme(config.color, true)},
           fallback_families_{make_fallback_families(config.font)},
-          text_{std::span<const uitext::font_fallback_entry>{fallback_families_}.first(make_fallback_count(config.font)),
-                config.font.size, config.font.ligatures, config.font.variation, config.font.variation_bold,
-                config.font.variation_italic, config.font.variation_bold_italic, config.font.anti_alias,
-                config.font.rendering_mode},
+          text_{
+              std::span<const uitext::font_fallback_entry>{fallback_families_}.first(make_fallback_count(config.font)),
+              config.font.size,
+              config.font.ligatures,
+              config.font.variation,
+              config.font.variation_bold,
+              config.font.variation_italic,
+              config.font.variation_bold_italic,
+              config.font.anti_alias,
+              config.font.rendering_mode},
           grid_painter_{config_, scheme_, snapshot_, row_cache_, glyphs_, scroll_, presenter_}
     {
     }
@@ -138,14 +143,12 @@ class renderer_view_worker final
         thread_host_.wake();
     }
 
-
-
     void set_view_provider(renderer_snapshot_state::view_provider provider, void *context) noexcept
     {
         snapshot_.set_provider(provider, context);
     }
 
-    struct grid_dimensions final
+    struct grid_dimensions
     {
         std::size_t columns{};
         std::size_t rows{};
@@ -178,7 +181,7 @@ class renderer_view_worker final
         return scroll_.current_row();
     }
 
-    struct scroll_snapshot final
+    struct scroll_snapshot
     {
         std::size_t row{};
         std::size_t history{};
@@ -293,14 +296,13 @@ class renderer_view_worker final
 
     void build_scrollbar_quads()
     {
-        const auto cell_height =
-            frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap;
+        const auto cell_height = frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap;
         scrollbar_quads_.begin_frame();
-        renderer_scrollbar::append(
-            scrollbar_quads_, glyphs_, palette(), snapshot_.alternate_active(),
-            scroll_.scrollbar_state(frame_rows_, cell_height), scroll_.client_width(), scroll_.client_height(),
-            frame_columns_, frame_rows_, frame_metrics_.advance, cell_height, dpi_,
-            1.0f / static_cast<float>(glyphs_.atlas_size()), scroll_.scrollbar(), scroll_.arrow_pressed());
+        renderer_scrollbar::append(scrollbar_quads_, glyphs_, palette(), snapshot_.alternate_active(),
+                                   scroll_.scrollbar_state(frame_rows_, cell_height), scroll_.client_width(),
+                                   scroll_.client_height(), frame_columns_, frame_rows_, frame_metrics_.advance,
+                                   cell_height, dpi_, 1.0f / static_cast<float>(glyphs_.atlas_size()),
+                                   scroll_.scrollbar(), scroll_.arrow_pressed());
     }
 
     void compose_base_quads()
@@ -387,9 +389,8 @@ class renderer_view_worker final
             return;
         }
         const bool full_content = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
-                                  frame_selection_changed_ || frame_focus_changed_ ||
-                                  frame_text_blink_changed_ || frame_redraw_requested_ ||
-                                  row_cache_.dirty_full();
+                                  frame_selection_changed_ || frame_focus_changed_ || frame_text_blink_changed_ ||
+                                  frame_redraw_requested_ || row_cache_.dirty_full();
         if (full_content)
         {
             include_dirty_rect(0, 0, static_cast<LONG>(frame_width_), static_cast<LONG>(frame_height_));
@@ -398,12 +399,10 @@ class renderer_view_worker final
         {
             for (const auto y : row_cache_.dirty_rows())
             {
-                include_dirty_rect(0,
-                                   static_cast<LONG>(std::floor(static_cast<float>(y) *
-                                                               static_cast<float>(frame_row_height_))),
-                                   static_cast<LONG>(frame_width_),
-                                   static_cast<LONG>(std::ceil(static_cast<float>(y + 1) *
-                                                              static_cast<float>(frame_row_height_))));
+                include_dirty_rect(
+                    0, static_cast<LONG>(std::floor(static_cast<float>(y) * static_cast<float>(frame_row_height_))),
+                    static_cast<LONG>(frame_width_),
+                    static_cast<LONG>(std::ceil(static_cast<float>(y + 1) * static_cast<float>(frame_row_height_))));
             }
         }
         if (frame_cursor_changed_ || frame_blink_changed_)
@@ -459,7 +458,8 @@ class renderer_view_worker final
             cursor_dirty = true;
         }
         frame_metrics_ = text_.metrics();
-        frame_row_height_ = static_cast<double>(frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap);
+        frame_row_height_ =
+            static_cast<double>(frame_metrics_.ascent + frame_metrics_.descent + frame_metrics_.line_gap);
 
         const auto previous = force_full_redraw ? grid_dimensions{} : grid_size();
         frame_columns_ = previous.columns;
@@ -482,25 +482,24 @@ class renderer_view_worker final
             assert(desired_columns <= 0xFFFFFFFFu && desired_rows <= 0xFFFFFFFFu);
             {
                 std::unique_lock lock{grid_size_lock_};
-                grid_size_value_ = (static_cast<std::uint64_t>(desired_columns) << 32) |
-                                   static_cast<std::uint64_t>(desired_rows);
+                grid_size_value_ =
+                    (static_cast<std::uint64_t>(desired_columns) << 32) | static_cast<std::uint64_t>(desired_rows);
             }
             thread_host_.notify_grid();
             row_cache_.reset(frame_columns_, frame_rows_);
             frame_resized_ = true;
         }
 
-        frame_scroll_changed_ =
-            snapshot_.with_view(std::bind_front(&renderer_view_worker::update_scroll_view, this));
+        frame_scroll_changed_ = snapshot_.with_view(std::bind_front(&renderer_view_worker::update_scroll_view, this));
         if (!frame_scroll_changed_)
         {
             // While scrolled, row_cache contains history-composited rows. Live
             // viewport updates would overwrite those rows and make the content
             // jump back to the bottom.
-            frame_changed_ = scroll_.pixels() > 0.0
-                                 ? false
-                                 : snapshot_.with_view(
-                                       std::bind_front(&renderer_view_worker::prepare_row_updates, this));
+            frame_changed_ =
+                scroll_.pixels() > 0.0
+                    ? false
+                    : snapshot_.with_view(std::bind_front(&renderer_view_worker::prepare_row_updates, this));
         }
         else
         {
@@ -570,12 +569,11 @@ class renderer_view_worker final
         const bool scrollbar_was_animating = scrollbar_visual.animation_active();
         frame_scrollbar_animating_ =
             scrollbar_visual.animate_expand(config_.accessibility.reduce_motion, scrollbar::expand_frames);
-        frame_scrollbar_visual_changed_ =
-            frame_hover_changed_ || scrollbar_was_animating || frame_scrollbar_animating_;
+        frame_scrollbar_visual_changed_ = frame_hover_changed_ || scrollbar_was_animating || frame_scrollbar_animating_;
         blink_on_ = frame_blink_on_;
         text_blink_on_ = frame_text_blink_on_;
-        draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 &&
-                       composition_.empty() && (cursor_.blinking ? blink_on_ : true);
+        draw_cursor_ = cursor_.visible && focused_ && scroll_.pixels() == 0.0 && composition_.empty() &&
+                       (cursor_.blinking ? blink_on_ : true);
         frame_draw_cursor_ = draw_cursor_;
         frame_only_blink_change_ =
             frame_blink_changed_ &&
@@ -588,8 +586,8 @@ class renderer_view_worker final
     {
         return frame_changed_ || frame_resized_ || frame_cursor_changed_ || frame_selection_changed_ ||
                frame_hover_changed_ || frame_scrollbar_animating_ || frame_scrollbar_visual_changed_ ||
-               frame_focus_changed_ || frame_blink_changed_ || frame_text_blink_changed_ ||
-               frame_redraw_requested_ || frame_dpi_changed_;
+               frame_focus_changed_ || frame_blink_changed_ || frame_text_blink_changed_ || frame_redraw_requested_ ||
+               frame_dpi_changed_;
     }
 
     d3d12ui::device_result present_frame()
@@ -631,13 +629,11 @@ class renderer_view_worker final
         else
         {
             const bool base_changed = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
-                                      frame_selection_changed_ || frame_focus_changed_ ||
-                                      frame_text_blink_changed_ || frame_redraw_requested_ || frame_changed_ ||
-                                      frame_scrollbar_visual_changed_;
+                                      frame_selection_changed_ || frame_focus_changed_ || frame_text_blink_changed_ ||
+                                      frame_redraw_requested_ || frame_changed_ || frame_scrollbar_visual_changed_;
             const bool full_content = frame_resized_ || frame_scroll_changed_ || frame_dpi_changed_ ||
-                                      frame_selection_changed_ || frame_focus_changed_ ||
-                                      frame_text_blink_changed_ || frame_redraw_requested_ ||
-                                      row_cache_.dirty_full();
+                                      frame_selection_changed_ || frame_focus_changed_ || frame_text_blink_changed_ ||
+                                      frame_redraw_requested_ || row_cache_.dirty_full();
             if (full_content)
             {
                 build_content_quads(true);
@@ -690,8 +686,7 @@ class renderer_view_worker final
     void run()
     {
         LOG2("render thread start");
-        if (presenter_.initialize(window_, text_, config_.font, palette()) !=
-            d3d12ui::device_result::success)
+        if (presenter_.initialize(window_, text_, config_.font, palette()) != d3d12ui::device_result::success)
         {
             LOG2("renderer initialization failed; closing window");
             thread_host_.request_stop();

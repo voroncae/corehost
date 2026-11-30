@@ -9,7 +9,7 @@ namespace corehost::comserver
 // The COM handoff data needed to host a console session in corehost's own
 // window. It deliberately has no WT/PTY fields: window mode completes CONNECT
 // through the real-window console session instead of handing off to a terminal.
-struct window_handoff_result final
+struct window_handoff_result
 {
     win32::handle server;
     coreio::io_msg connect{};

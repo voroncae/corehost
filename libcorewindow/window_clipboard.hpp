@@ -16,7 +16,7 @@ namespace corehost::window
 
 // Clipboard policy module. Callers provide selection text / destination cell
 // budget; this module never touches console state or its lock.
-class window_clipboard final
+class window_clipboard
 {
   public:
     explicit window_clipboard(const clipboard_config &config) noexcept : config_{config}

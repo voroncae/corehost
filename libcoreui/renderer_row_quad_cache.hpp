@@ -10,7 +10,7 @@ namespace corehost::window
 {
 // Owns one quad list per rendered row. Rows are rebuilt independently; the
 // cache only concatenates them when the renderer needs a complete frame.
-class renderer_row_quad_cache final
+class renderer_row_quad_cache
 {
   public:
     void reset(std::size_t rows)

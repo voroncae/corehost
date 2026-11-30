@@ -14,7 +14,7 @@
 
 namespace corehost::d3d12ui
 {
-class d3d12_pipeline_cache final
+class d3d12_pipeline_cache
 {
   public:
     d3d12_pipeline_cache() = default;
@@ -75,9 +75,8 @@ class d3d12_pipeline_cache final
         {
             return result;
         }
-        if (const auto result = check_result(device->CreateRootSignature(0, signature->GetBufferPointer(),
-                                                                          signature->GetBufferSize(),
-                                                                          IID_PPV_ARGS(root_signature_.put())));
+        if (const auto result = check_result(device->CreateRootSignature(
+                0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(root_signature_.put())));
             result != device_result::success)
         {
             return result;
@@ -131,8 +130,7 @@ class d3d12_pipeline_cache final
         {
             return result;
         }
-        if (const auto result =
-                check_result(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(color_heap_.put())));
+        if (const auto result = check_result(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(color_heap_.put())));
             result != device_result::success)
         {
             return result;
@@ -152,8 +150,8 @@ class d3d12_pipeline_cache final
         bind(command_list, color_pipeline_.get(), color_heap_.get(), contrast, gamma_ratios);
     }
 
-    void bind_external_texture(ID3D12GraphicsCommandList *command_list, ID3D12DescriptorHeap *heap,
-                               float contrast, const std::array<float, 4> &gamma_ratios) const
+    void bind_external_texture(ID3D12GraphicsCommandList *command_list, ID3D12DescriptorHeap *heap, float contrast,
+                               const std::array<float, 4> &gamma_ratios) const
     {
         bind(command_list, text_pipeline_.get(), heap, contrast, gamma_ratios);
     }
@@ -165,8 +163,7 @@ class d3d12_pipeline_cache final
         srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
         srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         srv.Texture2D.MipLevels = 1;
-        device_->CreateShaderResourceView(texture, &srv,
-                                          texture_heap_->GetCPUDescriptorHandleForHeapStart());
+        device_->CreateShaderResourceView(texture, &srv, texture_heap_->GetCPUDescriptorHandleForHeapStart());
     }
 
     void write_color_srv(ID3D12Resource *texture) const
@@ -199,16 +196,16 @@ class d3d12_pipeline_cache final
         return classified;
     }
 
-    void bind(ID3D12GraphicsCommandList *command_list, ID3D12PipelineState *pipeline,
-              ID3D12DescriptorHeap *heap, float contrast, const std::array<float, 4> &gamma_ratios) const
+    void bind(ID3D12GraphicsCommandList *command_list, ID3D12PipelineState *pipeline, ID3D12DescriptorHeap *heap,
+              float contrast, const std::array<float, 4> &gamma_ratios) const
     {
         ID3D12DescriptorHeap *heaps[] = {heap};
         command_list->SetDescriptorHeaps(1, heaps);
         command_list->SetGraphicsRootSignature(root_signature_.get());
         command_list->SetPipelineState(pipeline);
         command_list->SetGraphicsRootDescriptorTable(1, heap->GetGPUDescriptorHandleForHeapStart());
-        const float constants[8] = {gamma_ratios[0], gamma_ratios[1], gamma_ratios[2], gamma_ratios[3], contrast,
-                                    0.0f, 0.0f, 0.0f};
+        const float constants[8] = {
+            gamma_ratios[0], gamma_ratios[1], gamma_ratios[2], gamma_ratios[3], contrast, 0.0f, 0.0f, 0.0f};
         command_list->SetGraphicsRoot32BitConstants(2, 8, constants, 0);
         command_list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     }

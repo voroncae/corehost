@@ -131,7 +131,7 @@ static_assert(static_cast<std::uint32_t>(level3_api::set_current_font) ==
 
 // Native console-facing operations. This layer owns cursor advancement and
 // ABI projection, while libscreen owns cell storage.
-class console_api final
+class console_api
 {
   public:
     enum class pending_read_kind : std::uint8_t
@@ -471,8 +471,8 @@ class console_api final
         auto *request = reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(message.body + sizeof(CONSOLE_MSG_HEADER));
         request->NumBytes = 0;
         request->ControlKeyState = 0;
-        coreio::prepare_completion(message, coreio::error::status_alerted, 0,
-                                   message.body + sizeof(CONSOLE_MSG_HEADER), sizeof(CONSOLE_READCONSOLE_MSG));
+        coreio::prepare_completion(message, coreio::error::status_alerted, 0, message.body + sizeof(CONSOLE_MSG_HEADER),
+                                   sizeof(CONSOLE_READCONSOLE_MSG));
         pending_read_kind_ = pending_read_kind::none;
         return true;
     }

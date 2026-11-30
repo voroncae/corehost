@@ -73,7 +73,8 @@ int main()
         sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_READCONSOLE_MSG) + sizeof(char16_t);
     auto *console_header = reinterpret_cast<CONSOLE_MSG_HEADER *>(console_message.body);
     console_header->ApiNumber = ConsolepReadConsole;
-    auto *console_request = reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(console_message.body + sizeof(CONSOLE_MSG_HEADER));
+    auto *console_request =
+        reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(console_message.body + sizeof(CONSOLE_MSG_HEADER));
     console_request->Unicode = TRUE;
     frame console_pending{&console_message, done2.view()};
 
@@ -91,12 +92,12 @@ int main()
     if (!pump.complete_pending() || console_message.complete.IoStatus.Status != 0 ||
         console_request->NumBytes != 2 * sizeof(char16_t) ||
         *reinterpret_cast<const char16_t *>(console_message.body + sizeof(CONSOLE_MSG_HEADER) +
-                                             sizeof(CONSOLE_READCONSOLE_MSG)) != u'\r')
+                                            sizeof(CONSOLE_READCONSOLE_MSG)) != u'\r')
     {
         std::fprintf(stderr, "console pending read completion failed: status=%08x bytes=%u body=%04x pending=%d\n",
                      static_cast<unsigned>(console_message.complete.IoStatus.Status),
-                     static_cast<unsigned>(console_request->NumBytes),
-                     static_cast<unsigned>(console_message.body[0]), pump.pending() ? 1 : 0);
+                     static_cast<unsigned>(console_request->NumBytes), static_cast<unsigned>(console_message.body[0]),
+                     pump.pending() ? 1 : 0);
         return EXIT_FAILURE;
     }
 
@@ -114,7 +115,8 @@ int main()
         sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_READCONSOLE_MSG) + sizeof(char16_t);
     auto *cancel_header = reinterpret_cast<CONSOLE_MSG_HEADER *>(cancel_message.body);
     cancel_header->ApiNumber = ConsolepReadConsole;
-    auto *cancel_request = reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(cancel_message.body + sizeof(CONSOLE_MSG_HEADER));
+    auto *cancel_request =
+        reinterpret_cast<CONSOLE_READCONSOLE_MSG *>(cancel_message.body + sizeof(CONSOLE_MSG_HEADER));
     cancel_request->Unicode = TRUE;
     frame cancel_pending{&cancel_message, done3.view()};
     pump.handle(cancel_pending);

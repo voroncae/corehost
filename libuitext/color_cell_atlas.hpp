@@ -11,7 +11,7 @@
 namespace corehost::uitext
 {
 
-struct color_atlas_region final
+struct color_atlas_region
 {
     std::uint32_t x{};
     std::uint32_t y{};
@@ -27,7 +27,7 @@ static_assert(sizeof(color_atlas_region) <= 24);
 // RGBA atlas for color glyph layers. This atlas is intentionally separate from
 // cell_atlas: it never stores monochrome cell glyphs and does not cache
 // clusters. Region storage and shelf allocation are reset every frame.
-class color_cell_atlas final
+class color_cell_atlas
 {
   public:
     color_cell_atlas(text_engine &engine, std::uint32_t size = 1024)
@@ -88,8 +88,12 @@ class color_cell_atlas final
                 break;
             }
 
-            color_atlas_region region{shelf_x_ + 1, shelf_y_ + 1, width, height,
-                                      static_cast<std::int16_t>(layer.left), static_cast<std::int16_t>(layer.top),
+            color_atlas_region region{shelf_x_ + 1,
+                                      shelf_y_ + 1,
+                                      width,
+                                      height,
+                                      static_cast<std::int16_t>(layer.left),
+                                      static_cast<std::int16_t>(layer.top),
                                       layer.kind};
             const auto red = static_cast<std::uint8_t>((layer.rgb >> 16) & 0xFF);
             const auto green = static_cast<std::uint8_t>((layer.rgb >> 8) & 0xFF);
@@ -97,8 +101,7 @@ class color_cell_atlas final
             for (std::uint32_t row = 0; row < height; ++row)
             {
                 const auto alpha_row = layer.alpha.subspan(static_cast<std::size_t>(row) * width, width);
-                auto *destination = pixels_.data() +
-                                    (static_cast<std::size_t>(region.y + row) * size_ + region.x) * 4;
+                auto *destination = pixels_.data() + (static_cast<std::size_t>(region.y + row) * size_ + region.x) * 4;
                 for (std::uint32_t column = 0; column < width; ++column)
                 {
                     const auto alpha = static_cast<std::uint8_t>(
@@ -144,13 +147,11 @@ class color_cell_atlas final
             return {};
         }
 
-        color_atlas_region region{shelf_x_ + 1, shelf_y_ + 1, width, height, 0, 0,
-                                  glyph_color_kind::monochrome};
+        color_atlas_region region{shelf_x_ + 1, shelf_y_ + 1, width, height, 0, 0, glyph_color_kind::monochrome};
         for (std::uint32_t row = 0; row < height; ++row)
         {
             const auto *source = rgba.data() + static_cast<std::size_t>(row) * width * 4;
-            auto *destination = pixels_.data() +
-                                (static_cast<std::size_t>(region.y + row) * size_ + region.x) * 4;
+            auto *destination = pixels_.data() + (static_cast<std::size_t>(region.y + row) * size_ + region.x) * 4;
             std::copy_n(source, static_cast<std::size_t>(width) * 4, destination);
         }
 

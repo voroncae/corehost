@@ -11,8 +11,7 @@ namespace corehost::window::detail
 {
 // Applies complete rows. Row snapshots are never split into sub-row ranges.
 inline void apply_scrolled_rows(std::vector<screen::cell> &cells, std::size_t columns, std::size_t rows,
-                                const std::vector<screen::row_block> &scroll_rows,
-                                screen::grapheme_store &graphemes)
+                                const std::vector<screen::row_block> &scroll_rows, screen::grapheme_store &graphemes)
 {
     graphemes.clear();
     for (std::size_t y = 0; y < rows; ++y)
@@ -41,9 +40,8 @@ inline void apply_scrolled_rows(std::vector<screen::cell> &cells, std::size_t co
 }
 
 inline void apply_row_updates(std::vector<screen::cell> &cells, std::size_t columns, std::size_t rows,
-                              const std::vector<screen::row_block> &updates,
-                              std::span<const std::size_t> dirty_rows, bool dirty_full,
-                              screen::grapheme_store &graphemes)
+                              const std::vector<screen::row_block> &updates, std::span<const std::size_t> dirty_rows,
+                              bool dirty_full, screen::grapheme_store &graphemes)
 {
     const auto apply_row = [&](std::size_t y) {
         if (y >= rows || y >= updates.size())

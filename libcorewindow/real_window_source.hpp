@@ -69,10 +69,11 @@ static_assert(sizeof(window_input_event) == 48);
 
 // Real-window input source. It owns only the HWND message loop and emits input
 // events; TSF/UIA/clipboard and rendering stay in their own future modules.
-class real_window_source final
+class real_window_source
 {
   public:
-    real_window_source(short width, short height, bool enable_tsf = false) noexcept : width_{width}, height_{height}, enable_tsf_{enable_tsf}
+    real_window_source(short width, short height, bool enable_tsf = false) noexcept
+        : width_{width}, height_{height}, enable_tsf_{enable_tsf}
     {
     }
 
@@ -189,9 +190,9 @@ class real_window_source final
         window_class.hInstance = ::GetModuleHandleW(nullptr);
         window_class.lpszClassName = utility::as_win32_c_str(class_name_view);
         window_class.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-        window_class.hIcon = static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
-                                                             ::GetSystemMetrics(SM_CXICON),
-                                                             ::GetSystemMetrics(SM_CYICON), LR_SHARED));
+        window_class.hIcon =
+            static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                            ::GetSystemMetrics(SM_CXICON), ::GetSystemMetrics(SM_CYICON), LR_SHARED));
         window_class.hIconSm = static_cast<HICON>(::LoadImageW(window_class.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON,
                                                                ::GetSystemMetrics(SM_CXSMICON),
                                                                ::GetSystemMetrics(SM_CYSMICON), LR_SHARED));
@@ -201,8 +202,9 @@ class real_window_source final
             return;
         }
 
-        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, utility::as_win32_c_str(class_name_view), L"corehost", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-                                  width_, height_, nullptr, nullptr, window_class.hInstance, this);
+        hwnd_ = ::CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, utility::as_win32_c_str(class_name_view), L"corehost",
+                                  WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width_, height_, nullptr, nullptr,
+                                  window_class.hInstance, this);
         ready_.set();
         if (hwnd_ == nullptr)
         {
@@ -227,9 +229,8 @@ class real_window_source final
                 }
 
                 HANDLE waits[1] = {mailbox_.space_event().get()};
-                const auto wait = ::MsgWaitForMultipleObjectsEx(1, waits, INFINITE,
-                                                                 QS_PAINT | QS_POSTMESSAGE | QS_SENDMESSAGE,
-                                                                 MWMO_INPUTAVAILABLE);
+                const auto wait = ::MsgWaitForMultipleObjectsEx(
+                    1, waits, INFINITE, QS_PAINT | QS_POSTMESSAGE | QS_SENDMESSAGE, MWMO_INPUTAVAILABLE);
                 if (wait == WAIT_OBJECT_0)
                 {
                     input_paused_ = false;
@@ -241,8 +242,8 @@ class real_window_source final
                 }
 
                 bool dispatched = false;
-                constexpr UINT control_messages[] = {WM_CLOSE, WM_DESTROY, WM_SIZE, WM_SETFOCUS,
-                                                     WM_KILLFOCUS, WM_PAINT, WM_QUIT};
+                constexpr UINT control_messages[] = {WM_CLOSE,     WM_DESTROY, WM_SIZE, WM_SETFOCUS,
+                                                     WM_KILLFOCUS, WM_PAINT,   WM_QUIT};
                 for (const auto control : control_messages)
                 {
                     while (::PeekMessageW(&message, nullptr, control, control, PM_REMOVE))
@@ -329,10 +330,9 @@ class real_window_source final
 
     static bool is_text_key(UINT key) noexcept
     {
-        return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == VK_SPACE ||
-               key == VK_BACK || key == VK_TAB || key == VK_RETURN ||
-               (key >= VK_NUMPAD0 && key <= VK_DIVIDE) || (key >= VK_OEM_1 && key <= VK_OEM_3) ||
-               (key >= VK_OEM_4 && key <= VK_OEM_8) || key == VK_OEM_102;
+        return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == VK_SPACE || key == VK_BACK ||
+               key == VK_TAB || key == VK_RETURN || (key >= VK_NUMPAD0 && key <= VK_DIVIDE) ||
+               (key >= VK_OEM_1 && key <= VK_OEM_3) || (key >= VK_OEM_4 && key <= VK_OEM_8) || key == VK_OEM_102;
     }
 
     static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
@@ -507,8 +507,6 @@ class real_window_source final
             return ::DefWindowProcW(hwnd, message, wparam, lparam);
         }
     }
-
-
 
     IRawElementProviderSimple *uia_root_{};
     uia_factory uia_factory_{};

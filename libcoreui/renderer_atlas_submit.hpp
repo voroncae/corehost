@@ -7,8 +7,7 @@
 
 namespace corehost::window::renderer_atlas_submit
 {
-inline bool submit(d3d12ui::d3d12_window_renderer &renderer, renderer_glyph_cache &glyphs,
-                  renderer_quad_cache &quads)
+inline bool submit(d3d12ui::d3d12_window_renderer &renderer, renderer_glyph_cache &glyphs, renderer_quad_cache &quads)
 {
     if (renderer.device_lost())
     {

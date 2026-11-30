@@ -13,7 +13,7 @@ namespace corehost::vtserializer
 
 // Reusable serializer output buffer. clear() keeps capacity so callers can
 // serialize batch after batch without reallocating.
-class byte_buffer final
+class byte_buffer
 {
   public:
     void reserve(std::size_t capacity)

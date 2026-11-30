@@ -396,7 +396,7 @@ struct vt_mouse_payload
     bool release = false;
 };
 
-struct vt_private_mode_payload final
+struct vt_private_mode_payload
 {
     std::array<unsigned short, 4> modes{};
     unsigned short mode{};
@@ -404,7 +404,7 @@ struct vt_private_mode_payload final
     bool enabled{};
 };
 
-struct vt_hyperlink_payload final
+struct vt_hyperlink_payload
 {
     // OSC 8 params（例如 id=foo）、URI、从 params 提取的 id。
     std::u16string_view params;
@@ -412,7 +412,7 @@ struct vt_hyperlink_payload final
     std::u16string_view id;
 };
 
-struct vt_semantic_payload final
+struct vt_semantic_payload
 {
     char16_t kind{};
     std::u16string_view argument;
@@ -921,8 +921,7 @@ class vt_parser
             return vt_message_id::continue_; // 等待字符集终态
         case u'#':
             _intermediate = '#';
-            return vt_message_id::continue_; // 等待 line rendition final
-        case u'_':
+            return vt_message_id::continue_; // 等待 line rendition        case u'_':
             _string_id = vt_message_id::apc_sequence;
             _mode = parser_mode::apc;
             return vt_message_id::continue_;

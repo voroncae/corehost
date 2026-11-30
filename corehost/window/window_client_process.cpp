@@ -65,11 +65,11 @@ namespace
 window_client_process::window_client_process(win32::handle_view server, win32::u16cstring_view title,
                                              std::u16string_view command_line, const corehost_config &config)
 {
-    
+
     assert(!command_line.empty());
 
     auto reference = condrv::create_client_handle(server, L"\\Reference");
-    
+
     auto input = condrv::create_client_handle(server, L"\\Input", true);
     auto output = condrv::create_client_handle(server, L"\\Output", true);
 
@@ -81,7 +81,7 @@ window_client_process::window_client_process(win32::handle_view server, win32::u
     }
 
     auto mutable_command_line = std::u16string{command_line};
-    
+
     const auto working_directory = extended_length_path(
         config.window_behavior.inherit_working_directory ? current_directory() : profile_directory());
 
@@ -121,13 +121,12 @@ window_client_process::window_client_process(win32::handle_view server, win32::u
         win32::throw_last_error();
     }
 
-    
-    const auto created = ::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(mutable_command_line.data()), nullptr, nullptr, TRUE,
-                                          EXTENDED_STARTUPINFO_PRESENT, nullptr,
-                                          reinterpret_cast<LPCWSTR>(working_directory.c_str()), &startup.StartupInfo,
-                                          reinterpret_cast<PPROCESS_INFORMATION>(&process_));
+    const auto created =
+        ::CreateProcessW(nullptr, reinterpret_cast<LPWSTR>(mutable_command_line.data()), nullptr, nullptr, TRUE,
+                         EXTENDED_STARTUPINFO_PRESENT, nullptr, reinterpret_cast<LPCWSTR>(working_directory.c_str()),
+                         &startup.StartupInfo, reinterpret_cast<PPROCESS_INFORMATION>(&process_));
     ::DeleteProcThreadAttributeList(startup.lpAttributeList);
-    
+
     if (created == FALSE)
     {
         win32::throw_last_error();

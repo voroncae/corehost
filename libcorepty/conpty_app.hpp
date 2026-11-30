@@ -28,22 +28,19 @@ namespace corehost::conpty
 // Standalone ConPTY composition. It owns the new sources, kernel, ingress and
 // terminal sink; it does not use corepty::session or session_loop.
 template <typename Transport>
-class conpty_app final
+class conpty_app
 {
   public:
-    conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out,
-               win32::handle_view signal, win32::handle_view server, short width, short height,
-               screen::text_measurement text_measurement, bool ambiguous_is_wide,
-               unsigned long attached_process_id = 0, bool inherit_cursor = false,
+    conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out, win32::handle_view signal,
+               win32::handle_view server, short width, short height, screen::text_measurement text_measurement,
+               bool ambiguous_is_wide, unsigned long attached_process_id = 0, bool inherit_cursor = false,
                win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_, text_measurement, ambiguous_is_wide},
-          connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
-          raw_{kernel_},
-          server_ingress_{connection_, kernel_ingress_, raw_, server},
-          window_{server}, input_{vt_in}, signal_{signal}, writer_{vt_out}, sink_{writer_},
-          server_{transport_}, pump_{server_ingress_}, stop_{win32::create_tag, true, false},
-          transport_stop_{transport_stop}
+          connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_}, raw_{kernel_},
+          server_ingress_{connection_, kernel_ingress_, raw_, server}, window_{server}, input_{vt_in}, signal_{signal},
+          writer_{vt_out}, sink_{writer_}, server_{transport_}, pump_{server_ingress_},
+          stop_{win32::create_tag, true, false}, transport_stop_{transport_stop}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
         if (attached_process_id != 0)
@@ -187,7 +184,7 @@ class conpty_app final
                 std::uint32_t packed = 0;
                 std::memcpy(&packed, message.payload.data(), sizeof(packed));
                 kernel_ingress_.apply_resize(static_cast<std::uint16_t>(packed & 0xFFFFu),
-                                              static_cast<std::uint16_t>(packed >> 16));
+                                             static_cast<std::uint16_t>(packed >> 16));
                 break;
             }
             case conptyio::pty_signal::clear_buffer:

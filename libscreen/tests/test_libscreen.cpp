@@ -311,10 +311,8 @@ void test_screen_buffer()
         (void)wrapped.write_grapheme_text_row(cursor, u"ABCDEF", {}, false, style0);
         check(wrapped.has_flag(1, line_flag::wrapped), "writer marks wrapped row");
         wrapped.resize(3, 2);
-        check(wrapped.at(0, 0).primary() == u'A' && wrapped.at(2, 0).primary() == u'C',
-              "reflow first wrapped row");
-        check(wrapped.at(0, 1).primary() == u'D' && wrapped.at(2, 1).primary() == u'F',
-              "reflow second wrapped row");
+        check(wrapped.at(0, 0).primary() == u'A' && wrapped.at(2, 0).primary() == u'C', "reflow first wrapped row");
+        check(wrapped.at(0, 1).primary() == u'D' && wrapped.at(2, 1).primary() == u'F', "reflow second wrapped row");
     }
 
     {
@@ -333,7 +331,6 @@ void test_screen_buffer()
     screen.clear(style4);
     check(screen.at(0, 0).style() == style4, "clear style");
     check(screen.at(5, 1).style() == style4, "clear all cells");
-
 }
 
 int main()

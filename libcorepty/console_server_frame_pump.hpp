@@ -11,7 +11,7 @@ namespace corehost::conpty
 
 // Bridges one suspended RAW_READ frame to the server source. The source keeps
 // the frame alive while it waits for done; this pump owns only the event view.
-class console_server_frame_pump final
+class console_server_frame_pump
 {
   public:
     explicit console_server_frame_pump(console_server_ingress &ingress) noexcept : ingress_{ingress}

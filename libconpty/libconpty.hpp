@@ -246,14 +246,13 @@ std::u16string BuildConhostCommandLine(std::u16string_view conhostPath, COORD si
     std::u16string cmd;
     cmd.reserve(conhostPath.size() + kFixedOverhead);
     cmd.resize(conhostPath.size() + kFixedOverhead);
-    int n = std::swprintf(reinterpret_cast<wchar_t *>(cmd.data()), cmd.size(),
-                          L"\"%s\" --headless %s%s%s--width %hd --height %hd --signal 0x%Ix --server 0x%Ix",
-                          reinterpret_cast<const wchar_t *>(conhostPath.data()),
-                          reinterpret_cast<const wchar_t *>(inheritCursor),
-                          reinterpret_cast<const wchar_t *>(ambiguousWide),
-                          reinterpret_cast<const wchar_t *>(textMeasurement), size.X, size.Y,
-                          reinterpret_cast<std::uintptr_t>(signalPipeConhostSide.get()),
-                          reinterpret_cast<std::uintptr_t>(serverHandle.get()));
+    int n = std::swprintf(
+        reinterpret_cast<wchar_t *>(cmd.data()), cmd.size(),
+        L"\"%s\" --headless %s%s%s--width %hd --height %hd --signal 0x%Ix --server 0x%Ix",
+        reinterpret_cast<const wchar_t *>(conhostPath.data()), reinterpret_cast<const wchar_t *>(inheritCursor),
+        reinterpret_cast<const wchar_t *>(ambiguousWide), reinterpret_cast<const wchar_t *>(textMeasurement), size.X,
+        size.Y, reinterpret_cast<std::uintptr_t>(signalPipeConhostSide.get()),
+        reinterpret_cast<std::uintptr_t>(serverHandle.get()));
     if (n <= 0)
         return {};
     cmd.resize(static_cast<size_t>(n));

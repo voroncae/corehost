@@ -12,7 +12,7 @@ namespace corehost::conpty
 // maps client object ids to input/output handles and injects the resulting ids
 // into console_api. Raw reads and cooked line editing are intentionally not
 // part of this class.
-class console_connection_ingress final
+class console_connection_ingress
 {
   public:
     console_connection_ingress(win32::handle_view server, win32::handle_view fixed_input,

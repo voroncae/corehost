@@ -8,7 +8,7 @@ namespace corehost::window
 
 // Renderer-independent scroll state. The renderer must not own console scroll
 // offsets; this model is updated by the UI/window layer and read by render.
-class scroll_model final
+class scroll_model
 {
   public:
     void set_history_size(std::size_t lines) noexcept

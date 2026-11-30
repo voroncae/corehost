@@ -16,7 +16,7 @@ namespace corehost::window
 // template parameter so this module does not depend on libcorepty; the app
 // instantiates it with console_kernel_ingress.
 template <typename InputFeed>
-class window_tsf_bridge final
+class window_tsf_bridge
 {
   public:
     window_tsf_bridge(real_window_source &source, InputFeed &input) noexcept : source_{source}, input_{input}

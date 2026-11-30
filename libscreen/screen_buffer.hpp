@@ -69,7 +69,7 @@ constexpr line_flags without(line_flags value, line_flag flag) noexcept
 
 // Platform-neutral CHAR_INFO analogue: UTF-16 character plus legacy Win32
 // attributes. The conversion to/from CHAR_INFO belongs at the API boundary.
-struct legacy_cell final
+struct legacy_cell
 {
     char16_t character{u' '};
     std::uint16_t attributes{0x07};
@@ -77,7 +77,7 @@ struct legacy_cell final
 
 inline constexpr std::int32_t no_command_exit_code = std::numeric_limits<std::int32_t>::min();
 
-struct row_state final
+struct row_state
 {
     std::uint32_t used_columns{};
     line_flags flags{};
@@ -93,7 +93,7 @@ struct row_state final
 
 // History rows only need line flags and command status; used-column and damage
 // metadata are active-page concerns and would inflate scrollback.
-struct history_state final
+struct history_state
 {
     line_flags flags{};
     std::int32_t command_exit_code{no_command_exit_code};
@@ -101,14 +101,14 @@ struct history_state final
 
 using cell_vector = std::vector<cell>;
 
-struct row_block final
+struct row_block
 {
     cell_vector cells;
     row_state state;
     grapheme_store graphemes;
 };
 
-struct history_row final
+struct history_row
 {
     cell_vector cells;
     history_state state;
@@ -119,7 +119,7 @@ static_assert(sizeof(row_state) <= 24);
 static_assert(sizeof(history_state) <= 8);
 static_assert(sizeof(history_row) < sizeof(row_block));
 
-struct rectangle final
+struct rectangle
 {
     std::size_t x{};
     std::size_t y{};
@@ -130,7 +130,7 @@ struct rectangle final
 // Page rows are independently owned row blocks in a bizwen::deque. This keeps
 // a row contiguous for span/CHAR_INFO projection while allowing O(1) row moves
 // into history without copying 16B cells.
-class page final
+class page
 {
   public:
     page(std::size_t width, std::size_t height, cell_style fill_style = default_cell_style);
@@ -256,7 +256,7 @@ class page final
     bool full_damage_{};
     bizwen::deque<row_block> rows_;
 };
-class screen_buffer final
+class screen_buffer
 {
   public:
     using line = cell_vector;
@@ -408,7 +408,7 @@ class screen_buffer final
     [[nodiscard]] cell_style style_for_attributes(std::uint16_t attributes);
     [[nodiscard]] std::uint16_t attr_at(coord position) const noexcept;
 
-    struct text_write_result final
+    struct text_write_result
     {
         std::size_t consumed{};
         bool row_end{};
@@ -1961,12 +1961,11 @@ inline void screen_buffer::scroll_region_up(rectangle area, std::size_t lines, c
     }
 }
 
-inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_style fill_style, bool,
-                                  coord *cursor)
+inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_style fill_style, bool, coord *cursor)
 {
     assert(width != 0 && height != 0);
 
-    struct source_row_view final
+    struct source_row_view
     {
         std::span<const cell> cells;
         const grapheme_store *graphemes{};
@@ -1974,7 +1973,7 @@ inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_st
         std::int32_t command_exit_code{no_command_exit_code};
     };
 
-    struct reflow_unit final
+    struct reflow_unit
     {
         cell value;
         const grapheme_store *source_graphemes{};
@@ -1986,8 +1985,8 @@ inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_st
     sources.reserve(history_.size() + height_);
     for (const auto &entry : history_)
     {
-        sources.push_back(source_row_view{entry.cells, &entry.graphemes, entry.state.flags,
-                                          entry.state.command_exit_code});
+        sources.push_back(
+            source_row_view{entry.cells, &entry.graphemes, entry.state.flags, entry.state.command_exit_code});
     }
     for (std::size_t y = 0; y < height_; ++y)
     {
@@ -2000,11 +1999,11 @@ inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_st
     auto cursor_source_x = std::size_t{};
     if (cursor != nullptr)
     {
-        const auto source_y = static_cast<std::size_t>(
-            std::clamp<std::int32_t>(cursor->y, 0, static_cast<std::int32_t>(height_) - 1));
+        const auto source_y =
+            static_cast<std::size_t>(std::clamp<std::int32_t>(cursor->y, 0, static_cast<std::int32_t>(height_) - 1));
         cursor_source_row = history_.size() + source_y;
-        cursor_source_x = static_cast<std::size_t>(
-            std::clamp<std::int32_t>(cursor->x, 0, static_cast<std::int32_t>(width_) - 1));
+        cursor_source_x =
+            static_cast<std::size_t>(std::clamp<std::int32_t>(cursor->x, 0, static_cast<std::int32_t>(width_) - 1));
         while (cursor_source_x > 0 && sources[cursor_source_row].cells[cursor_source_x].is_continuation())
         {
             --cursor_source_x;
@@ -2040,16 +2039,17 @@ inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_st
             }
         }
 
-        while (!units.empty() && (units.back().value.is_blank() || units.back().value.primary() == u' ' ||
-                                  units.back().value.primary() == u'\u3000') &&
-               !(cursor_line && units.back().source_row == cursor_source_row &&
-                 units.back().source_x == cursor_source_x))
+        while (
+            !units.empty() &&
+            (units.back().value.is_blank() || units.back().value.primary() == u' ' ||
+             units.back().value.primary() == u'\u3000') &&
+            !(cursor_line && units.back().source_row == cursor_source_row && units.back().source_x == cursor_source_x))
         {
             units.pop_back();
         }
 
-        const auto base_flags = sources[start].flags &
-                                ~(line_flag_ops::raw(line_flag::wrapped) | line_flag_ops::raw(line_flag::wrap));
+        const auto base_flags =
+            sources[start].flags & ~(line_flag_ops::raw(line_flag::wrapped) | line_flag_ops::raw(line_flag::wrap));
         const auto base_exit = sources[start].command_exit_code;
         row_block current{cell_vector(width, cell::blank(fill_style)), row_state{}, {}};
         current.state.flags = base_flags;
@@ -2085,8 +2085,7 @@ inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_st
 
             if (value.has_cluster())
             {
-                const auto cluster = unit.source_graphemes->view(
-                    grapheme_store::ref{value.offset(), value.length()});
+                const auto cluster = unit.source_graphemes->view(grapheme_store::ref{value.offset(), value.length()});
                 if (current.graphemes.can_append(cluster.size()))
                 {
                     const auto ref = current.graphemes.append(cluster);
@@ -2190,8 +2189,7 @@ inline void screen_buffer::resize(std::size_t width, std::size_t height, cell_st
         if (cursor_found && cursor_output_row >= history_count)
         {
             cursor->x = static_cast<std::int32_t>(std::min(cursor_output_x, width - 1));
-            cursor->y = static_cast<std::int32_t>(
-                std::min(cursor_output_row - history_count, height - 1));
+            cursor->y = static_cast<std::int32_t>(std::min(cursor_output_row - history_count, height - 1));
         }
         else
         {
@@ -2307,8 +2305,7 @@ inline std::span<const char16_t> screen_buffer::cluster_of(std::size_t y, const 
     return active_page().graphemes(y).view(grapheme_store::ref{value.offset(), value.length()});
 }
 
-inline std::span<const char16_t> screen_buffer::history_cluster_of(std::size_t index,
-                                                                    const cell &value) const noexcept
+inline std::span<const char16_t> screen_buffer::history_cluster_of(std::size_t index, const cell &value) const noexcept
 {
     if (!value.has_cluster() || index >= history_.size())
     {

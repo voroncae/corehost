@@ -15,7 +15,7 @@ namespace corehost::window
 // Launches the console client after the in-process ConDrv server and console
 // session exist. The client must inherit the console reference and the
 // \Input/\Output client handles.
-class window_client_process final
+class window_client_process
 {
   public:
     window_client_process(win32::handle_view server, win32::u16cstring_view title, std::u16string_view command_line,

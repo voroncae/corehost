@@ -47,7 +47,7 @@ inline constexpr std::size_t default_initial_columns = 120;
 inline constexpr std::size_t default_initial_rows = 30;
 inline constexpr bool default_ambiguous_is_wide = false;
 
-struct console_config final
+struct console_config
 {
     int start_acp{default_start_acp};
     std::size_t initial_cols{default_initial_columns};
@@ -90,7 +90,7 @@ inline constexpr client_exit_policy default_exit_policy = client_exit_policy::al
 ```
 
 ```cpp
-struct window_config final
+struct window_config
 {
     console_palette palette{default_palette};
     bell_mode bell{default_bell_mode};
@@ -219,19 +219,19 @@ inline constexpr bool default_alpha_correction = true;
 ```cpp
 inline constexpr std::size_t max_font_fallbacks = 12;
 
-struct unicode_range final
+struct unicode_range
 {
     std::uint32_t first{};
     std::uint32_t last{};
 };
 
-struct font_fallback final
+struct font_fallback
 {
     std::wstring family;
     unicode_range range{0, 0x10FFFF};
 };
 
-struct font_fallback_list final
+struct font_fallback_list
 {
     std::array<font_fallback, max_font_fallbacks> entries{};
     std::size_t count{};

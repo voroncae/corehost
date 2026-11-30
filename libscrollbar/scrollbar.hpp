@@ -8,7 +8,7 @@
 namespace corehost::scrollbar
 {
 
-struct geometry final
+struct geometry
 {
     float x{};
     float y{};
@@ -31,7 +31,7 @@ enum class hit_target : std::uint8_t
     arrow_down,
 };
 
-struct state final
+struct state
 {
     std::size_t total_rows{};
     std::size_t visible_rows{};
@@ -89,13 +89,11 @@ inline constexpr int expand_frames = 8;
     }
 
     result.visible = true;
-    const auto thumb = std::clamp(track_height * static_cast<float>(value.visible_rows) /
-                                      static_cast<float>(value.total_rows),
-                                  std::min(minimum_thumb_height, track_height), track_height);
+    const auto thumb =
+        std::clamp(track_height * static_cast<float>(value.visible_rows) / static_cast<float>(value.total_rows),
+                   std::min(minimum_thumb_height, track_height), track_height);
     const auto top = std::min(value.top_row, static_cast<double>(max_top(value)));
-    const auto fraction = max_top(value) == 0
-                              ? 0.0f
-                              : static_cast<float>(top / static_cast<double>(max_top(value)));
+    const auto fraction = max_top(value) == 0 ? 0.0f : static_cast<float>(top / static_cast<double>(max_top(value)));
     result.thumb_height = thumb;
     result.thumb_y = track_y + (track_height - thumb) * fraction;
     return result;
@@ -127,7 +125,7 @@ inline constexpr int expand_frames = 8;
 }
 
 [[nodiscard]] inline double top_from_pointer(const geometry &value, float pointer_y, float grab_offset,
-                                                const state &scroll) noexcept
+                                             const state &scroll) noexcept
 {
     const auto travel = std::max(0.0f, value.track_height - value.thumb_height);
     if (travel <= 0.0f || max_top(scroll) == 0)

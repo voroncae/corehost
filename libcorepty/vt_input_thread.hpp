@@ -21,7 +21,7 @@ namespace corehost::conptyio
 // Asynchronous pipes use OVERLAPPED reads and a stop event; synchronous pipes
 // use cancellable_read. Neither path polls and neither path uses a timeout.
 template <typename Consumer>
-class vt_input_thread final
+class vt_input_thread
 {
   public:
     vt_input_thread(win32::handle_view vt_in, Consumer &consumer)

@@ -11,7 +11,7 @@
 namespace corehost::window
 {
 // Owns the renderer thread and its wake/stop/grid events.
-class renderer_thread_host final
+class renderer_thread_host
 {
   public:
     renderer_thread_host() = default;

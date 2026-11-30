@@ -97,8 +97,6 @@ int main()
             return EXIT_FAILURE;
         }
 
-
-
         engine.rasterize(u"e\u0301", glyphs);
         if (glyphs.empty() || glyphs.front().alpha.empty())
         {

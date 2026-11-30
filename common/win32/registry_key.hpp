@@ -187,8 +187,8 @@ class registry_key
 
   private:
     static HKEY create_key(HKEY parent, win32::wcstring_view sub_key, REGSAM desired_access, DWORD options,
-                           const wchar_t *class_name, LPSECURITY_ATTRIBUTES security_attributes,
-                           LPDWORD disposition, bool allow_existing)
+                           const wchar_t *class_name, LPSECURITY_ATTRIBUTES security_attributes, LPDWORD disposition,
+                           bool allow_existing)
     {
         HKEY value = nullptr;
         DWORD disp{};

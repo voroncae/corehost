@@ -39,12 +39,11 @@ struct renderer_image
 // Complete renderer snapshot. It owns a screen/state copy so render_worker can
 // be instantiated without console&; scroll/resize are model state, not calls
 // back into the console.
-class renderer_view final
+class renderer_view
 {
   public:
     renderer_view(std::size_t width, std::size_t height)
-        : width{width}, height{height}, screen_{width, height},
-          state_{width, height}
+        : width{width}, height{height}, screen_{width, height}, state_{width, height}
     {
     }
 
@@ -260,8 +259,8 @@ class renderer_view final
                 const auto line = screen_.history_line(virtual_y);
                 rows[y].cells.assign(line.begin(), line.end());
                 rows[y].state.flags = screen_.history_flags(virtual_y);
-                rows[y].state.command_exit_code = screen_.history_command_exit_code(virtual_y).value_or(
-                    screen::no_command_exit_code);
+                rows[y].state.command_exit_code =
+                    screen_.history_command_exit_code(virtual_y).value_or(screen::no_command_exit_code);
                 rows[y].graphemes = screen_.history_graphemes(virtual_y);
             }
             else
@@ -333,8 +332,9 @@ class renderer_view final
             target.cluster.assign(cluster.begin(), cluster.end());
             if (!cluster.empty())
             {
-                (void)view.buffer().write_cluster(x, y, cluster, value.style(), static_cast<screen::cell_width>(value.width()),
-                                                  value.hyperlink(), value.flags());
+                (void)view.buffer().write_cluster(x, y, cluster, value.style(),
+                                                  static_cast<screen::cell_width>(value.width()), value.hyperlink(),
+                                                  value.flags());
             }
             else if (!value.is_blank())
             {
@@ -383,9 +383,9 @@ class renderer_view final
 }
 
 [[nodiscard]] inline renderer_view capture_renderer_view(corehost::console::console_kernel &source,
-                                                          std::u16string_view composition = {}, bool focused = false,
-                                                          bool copy_rows = true,
-                                                          const screen::selection_range *selection_override = nullptr)
+                                                         std::u16string_view composition = {}, bool focused = false,
+                                                         bool copy_rows = true,
+                                                         const screen::selection_range *selection_override = nullptr)
 {
     renderer_view view{source.screen().width(), source.screen().height()};
     view.dirty_full = source.screen().alternate_active() || source.screen().has_pending_scroll();

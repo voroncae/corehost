@@ -11,7 +11,7 @@ namespace corehost::window
 {
 // Owns the per-frame CPU quad lists. Callers append through typed methods so
 // the worker and overlay code never touch the renderer's storage directly.
-class renderer_quad_cache final
+class renderer_quad_cache
 {
   public:
     using text_quad = d3d12ui::text_quad;

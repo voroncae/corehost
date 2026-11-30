@@ -15,11 +15,11 @@ namespace corehost::window::renderer_config
 inline const color_scheme &select_scheme(const color_config &color, bool dark) noexcept
 {
     return (color.mode == theme_mode::light || (color.mode == theme_mode::auto_mode && !dark)) ? color.light
-                                                                                                : color.dark;
+                                                                                               : color.dark;
 }
 
-inline std::array<uitext::font_fallback_entry, max_font_fallbacks>
-make_fallback_families(const font_config &config) noexcept
+inline std::array<uitext::font_fallback_entry, max_font_fallbacks> make_fallback_families(
+    const font_config &config) noexcept
 {
     std::array<uitext::font_fallback_entry, max_font_fallbacks> result{};
     const auto count = std::min(config.family_fallback_list.count, max_font_fallbacks);

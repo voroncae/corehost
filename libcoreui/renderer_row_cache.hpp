@@ -13,7 +13,7 @@ namespace corehost::window
 // Owns the worker's persistent cell grid and the row snapshots used by the
 // renderer. Keeping copy/apply operations here prevents the worker from
 // knowing about row blocks, grapheme remapping or dirty-row bookkeeping.
-class renderer_row_cache final
+class renderer_row_cache
 {
   public:
     renderer_row_cache() = default;

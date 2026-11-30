@@ -16,7 +16,7 @@ namespace corehost::conptyio
 // Message-only pseudo window used by GetConsoleWindow. The window runs on its
 // own thread and never touches console state directly: visibility and close
 // requests are published through events, and the session loop consumes them.
-class pseudo_window_source final
+class pseudo_window_source
 {
   public:
     explicit pseudo_window_source(win32::handle_view server = {})

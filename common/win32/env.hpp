@@ -26,12 +26,13 @@ namespace win32
     }
 
     std::vector<char16_t> buffer(required);
-    const DWORD written = ::GetEnvironmentVariableW(utility::as_win32_c_str(name), reinterpret_cast<wchar_t *>(buffer.data()), required);
+    const DWORD written =
+        ::GetEnvironmentVariableW(utility::as_win32_c_str(name), reinterpret_cast<wchar_t *>(buffer.data()), required);
     win32::throw_last_error(written == 0);
     buffer.resize(written);
 
-    while (!buffer.empty() && (buffer.back() == u' ' || buffer.back() == u'\t' || buffer.back() == u'\r' ||
-                               buffer.back() == u'\n'))
+    while (!buffer.empty() &&
+           (buffer.back() == u' ' || buffer.back() == u'\t' || buffer.back() == u'\r' || buffer.back() == u'\n'))
         buffer.pop_back();
     while (!buffer.empty() && (buffer.front() == u' ' || buffer.front() == u'\t'))
         buffer.erase(buffer.begin());

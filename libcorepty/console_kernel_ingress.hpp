@@ -19,7 +19,7 @@ namespace corehost::console
 // Kernel-side ingress for decoded ConPTY input. It owns the VT parser state
 // that used to live in corepty::session, but never touches HWND, pty handles,
 // terminal_writer, or the old session.
-class console_kernel_ingress final
+class console_kernel_ingress
 {
   public:
     explicit console_kernel_ingress(console_kernel &kernel,
@@ -74,8 +74,9 @@ class console_kernel_ingress final
 
         const auto code_page = kernel_.state().output_code_page;
         text_.resize(bytes.size());
-        const auto units = ::MultiByteToWideChar(code_page, 0, bytes.data(), static_cast<int>(bytes.size()),
-                                                  reinterpret_cast<LPWSTR>(text_.data()), static_cast<int>(text_.size()));
+        const auto units =
+            ::MultiByteToWideChar(code_page, 0, bytes.data(), static_cast<int>(bytes.size()),
+                                  reinterpret_cast<LPWSTR>(text_.data()), static_cast<int>(text_.size()));
         if (units <= 0)
         {
             text_.clear();
@@ -97,7 +98,8 @@ class console_kernel_ingress final
                 parser_.reset();
                 continue;
             }
-            if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
+            if ((result.id == vtparser::vt_message_id::apc_sequence ||
+                 result.id == vtparser::vt_message_id::dcs_sequence) &&
                 applier_.apply_image(result.raw_sequence, kernel_.screen(), kernel_.state()))
             {
                 parser_.reset();
@@ -128,7 +130,8 @@ class console_kernel_ingress final
                 parser_.reset();
                 continue;
             }
-            if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
+            if ((result.id == vtparser::vt_message_id::apc_sequence ||
+                 result.id == vtparser::vt_message_id::dcs_sequence) &&
                 applier_.apply_image(result.raw_sequence, kernel_.screen(), kernel_.state()))
             {
                 parser_.reset();
@@ -427,7 +430,8 @@ class console_kernel_ingress final
             return;
         }
 
-        if ((result.id == vtparser::vt_message_id::apc_sequence || result.id == vtparser::vt_message_id::dcs_sequence) &&
+        if ((result.id == vtparser::vt_message_id::apc_sequence ||
+             result.id == vtparser::vt_message_id::dcs_sequence) &&
             applier_.apply_image(result.raw_sequence, screen, state))
         {
             return;

@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <string>
 
-struct feed final
+struct feed
 {
     std::u16string text;
 

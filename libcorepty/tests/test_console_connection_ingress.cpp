@@ -20,7 +20,7 @@ int main()
 
     corehost::console::console_kernel kernel{8, 2};
     corehost::conpty::console_connection_ingress ingress{win32::handle_view{}, win32::handle_view{input_read},
-                                                          win32::handle_view{output_write}, kernel};
+                                                         win32::handle_view{output_write}, kernel};
 
     corehost::coreio::io_msg connect{};
     connect.descriptor.Function = CONSOLE_IO_CONNECT;

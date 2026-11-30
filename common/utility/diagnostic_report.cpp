@@ -51,8 +51,8 @@ std::u16string make_report_path() noexcept
     path.resize(filename_offset + max_filename_chars + 1);
 
     const int filename_chars =
-        std::swprintf(reinterpret_cast<wchar_t *>(path.data() + filename_offset), max_filename_chars + 1, L"corehost_report_%llu_%010u.log",
-                      process_start_time, ::GetCurrentProcessId());
+        std::swprintf(reinterpret_cast<wchar_t *>(path.data() + filename_offset), max_filename_chars + 1,
+                      L"corehost_report_%llu_%010u.log", process_start_time, ::GetCurrentProcessId());
     if (filename_chars < 0 || static_cast<std::size_t>(filename_chars) > max_filename_chars)
         return {};
 
@@ -61,8 +61,8 @@ std::u16string make_report_path() noexcept
 }
 
 std::u16string write_connect_report(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
-                                  DWORD show_window, DWORD startup_flags, bool window_visible, bool console_app,
-                                  win32::wcstring_view command_line) noexcept
+                                    DWORD show_window, DWORD startup_flags, bool window_visible, bool console_app,
+                                    win32::wcstring_view command_line) noexcept
 {
     auto path = make_report_path();
     if (path.empty())
@@ -85,16 +85,16 @@ std::u16string write_connect_report(win32::wcstring_view reason, DWORD client_pi
 }
 
 std::u16string write_elevated_terminal_blocked(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
-                                             DWORD show_window, DWORD startup_flags, bool window_visible,
-                                             bool console_app, win32::wcstring_view command_line) noexcept
+                                               DWORD show_window, DWORD startup_flags, bool window_visible,
+                                               bool console_app, win32::wcstring_view command_line) noexcept
 {
     return write_connect_report(reason, client_pid, process_group_id, show_window, startup_flags, window_visible,
                                 console_app, command_line);
 }
 
 std::u16string write_no_default_terminal(win32::wcstring_view reason, DWORD client_pid, DWORD process_group_id,
-                                       DWORD show_window, DWORD startup_flags, bool window_visible, bool console_app,
-                                       win32::wcstring_view command_line) noexcept
+                                         DWORD show_window, DWORD startup_flags, bool window_visible, bool console_app,
+                                         win32::wcstring_view command_line) noexcept
 {
     return write_connect_report(reason, client_pid, process_group_id, show_window, startup_flags, window_visible,
                                 console_app, command_line);

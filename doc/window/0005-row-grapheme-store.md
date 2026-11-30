@@ -8,14 +8,14 @@
 ## 新数据结构
 
 ```cpp
-struct row_block final
+struct row_block
 {
     cell_vector cells;
     row_state state;
     grapheme_store graphemes;
 };
 
-struct history_row final
+struct history_row
 {
     cell_vector cells;
     history_state state;

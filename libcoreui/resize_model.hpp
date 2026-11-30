@@ -8,7 +8,7 @@ namespace corehost::window
 // Renderer-independent viewport size state. Window resize must not be performed
 // by the render thread; it updates this model, then a new renderer_view is
 // published with the new dimensions.
-class resize_model final
+class resize_model
 {
   public:
     void set_viewport(std::size_t columns, std::size_t rows) noexcept

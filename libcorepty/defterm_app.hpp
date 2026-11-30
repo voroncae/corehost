@@ -23,17 +23,17 @@ namespace corehost::conpty
 // Console-only defterm composition. It has no vt_in/vt_out/signal pipe and no
 // terminal writer; clients read the kernel screen directly through the server.
 template <typename Transport>
-class defterm_app final
+class defterm_app
 {
   public:
-    defterm_app(Transport &transport, win32::handle_view server, coreio::io_msg *initial_connect,
-                short width, short height, screen::text_measurement text_measurement, bool ambiguous_is_wide,
+    defterm_app(Transport &transport, win32::handle_view server, coreio::io_msg *initial_connect, short width,
+                short height, screen::text_measurement text_measurement, bool ambiguous_is_wide,
                 win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_, text_measurement, ambiguous_is_wide},
-          connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_},
-          raw_{kernel_}, server_ingress_{connection_, kernel_ingress_, raw_, server}, window_{server},
-          server_{transport_}, pump_{server_ingress_}, server_handle_{server}, transport_stop_{transport_stop}
+          connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_}, raw_{kernel_},
+          server_ingress_{connection_, kernel_ingress_, raw_, server}, window_{server}, server_{transport_},
+          pump_{server_ingress_}, server_handle_{server}, transport_stop_{transport_stop}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
 

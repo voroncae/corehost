@@ -21,7 +21,7 @@ namespace corehost::coreio
 // READ_IO, matching the driver's piggyback model. It deliberately knows
 // nothing about console state, ConPTY, or the old window_console_session.
 template <typename Transport>
-class condrv_server_source final
+class condrv_server_source
 {
   public:
     struct frame

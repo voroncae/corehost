@@ -18,24 +18,22 @@ namespace corehost::d3d12ui
 // Uploads and owns the grayscale text atlas and the colored text atlas.
 // The upload path is intentionally shared so both formats use the same
 // staging-buffer and command-list sequence.
-class d3d12_text_texture_cache final
+class d3d12_text_texture_cache
 {
   public:
     d3d12_text_texture_cache() = default;
     d3d12_text_texture_cache(const d3d12_text_texture_cache &) = delete;
     d3d12_text_texture_cache &operator=(const d3d12_text_texture_cache &) = delete;
 
-    device_result upload_text(ID3D12Device *device, d3d12_command_context &commands,
-                              d3d12_pipeline_cache &pipelines, std::span<const std::uint8_t> alpha,
-                              UINT width, UINT height)
+    device_result upload_text(ID3D12Device *device, d3d12_command_context &commands, d3d12_pipeline_cache &pipelines,
+                              std::span<const std::uint8_t> alpha, UINT width, UINT height)
     {
         if (width == 0 || height == 0 ||
             alpha.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height))
         {
             return device_result::failed;
         }
-        const auto result = upload(device, commands, DXGI_FORMAT_R8_UNORM, 1, alpha, width, height,
-                                   text_texture_);
+        const auto result = upload(device, commands, DXGI_FORMAT_R8_UNORM, 1, alpha, width, height, text_texture_);
         if (result != device_result::success)
         {
             return result;
@@ -46,17 +44,16 @@ class d3d12_text_texture_cache final
         return device_result::success;
     }
 
-    device_result upload_color(ID3D12Device *device, d3d12_command_context &commands,
-                               d3d12_pipeline_cache &pipelines, std::span<const std::uint8_t> rgba,
-                               UINT width, UINT height)
+    device_result upload_color(ID3D12Device *device, d3d12_command_context &commands, d3d12_pipeline_cache &pipelines,
+                               std::span<const std::uint8_t> rgba, UINT width, UINT height)
     {
         if (width == 0 || height == 0 ||
             rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4)
         {
             return device_result::failed;
         }
-        const auto result = upload(device, commands, DXGI_FORMAT_R8G8B8A8_UNORM, 4, rgba, width, height,
-                                   color_texture_);
+        const auto result =
+            upload(device, commands, DXGI_FORMAT_R8G8B8A8_UNORM, 4, rgba, width, height, color_texture_);
         if (result != device_result::success)
         {
             return result;
@@ -93,9 +90,9 @@ class d3d12_text_texture_cache final
         return classified;
     }
 
-    static device_result upload(ID3D12Device *device, d3d12_command_context &commands,
-                                DXGI_FORMAT format, UINT pixel_bytes, std::span<const std::uint8_t> pixels,
-                                UINT width, UINT height, winrt::com_ptr<ID3D12Resource> &destination)
+    static device_result upload(ID3D12Device *device, d3d12_command_context &commands, DXGI_FORMAT format,
+                                UINT pixel_bytes, std::span<const std::uint8_t> pixels, UINT width, UINT height,
+                                winrt::com_ptr<ID3D12Resource> &destination)
     {
         destination = {};
         D3D12_HEAP_PROPERTIES heap{};
@@ -109,17 +106,17 @@ class d3d12_text_texture_cache final
         desc.Format = format;
         desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-        if (const auto result = check_result(device->CreateCommittedResource(
-                &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                IID_PPV_ARGS(destination.put())));
+        if (const auto result = check_result(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+                                                                             D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                                                             IID_PPV_ARGS(destination.put())));
             result != device_result::success)
         {
             return result;
         }
 
         const auto row_bytes = width * pixel_bytes;
-        const auto row_pitch = (row_bytes + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
-                               ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
+        const auto row_pitch =
+            (row_bytes + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
         const auto upload_size = static_cast<UINT64>(row_pitch) * height;
 
         D3D12_HEAP_PROPERTIES upload_heap{};
@@ -142,8 +139,7 @@ class d3d12_text_texture_cache final
         }
 
         void *mapped{};
-        if (const auto result = check_result(staging->Map(0, nullptr, &mapped));
-            result != device_result::success)
+        if (const auto result = check_result(staging->Map(0, nullptr, &mapped)); result != device_result::success)
         {
             return result;
         }

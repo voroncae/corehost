@@ -12,7 +12,7 @@ namespace corehost::coreio
 
 // Real ConDrv transport for run_server. The server handle and event are views;
 // the session owns their lifetime.
-class win32_transport final
+class win32_transport
 {
   public:
     win32_transport(win32::handle_view server, win32::handle_view event, win32::handle_view stop_event = {}) noexcept

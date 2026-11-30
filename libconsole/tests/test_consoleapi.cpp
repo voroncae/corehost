@@ -5,7 +5,7 @@
 #include <vector>
 #include <cstdlib>
 
-struct console_api_fixture final
+struct console_api_fixture
 {
     corehost::screen::screen_buffer buffer;
     corehost::screen::console_state state;

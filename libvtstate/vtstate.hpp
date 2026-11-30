@@ -23,7 +23,7 @@ namespace corehost::vtstate
 
 // Applies parser text messages to libscreen. The UTF-16 conversion buffer is
 // retained across calls so contiguous VT text does not allocate per message.
-class state_applier final
+class state_applier
 {
   public:
     explicit state_applier(screen::text_measurement measurement = screen::text_measurement::graphemes,
@@ -69,8 +69,7 @@ class state_applier final
         else if (const auto sixel = vtparser::parse_sixel(raw_sequence); sixel.has_value())
         {
             auto decoded = uisixel::decode(sixel->data);
-            LOG2("sixel parsed w=%u h=%u decoded=%d", sixel->width, sixel->height,
-                 decoded.valid() ? 1 : 0);
+            LOG2("sixel parsed w=%u h=%u decoded=%d", sixel->width, sixel->height, decoded.valid() ? 1 : 0);
             const auto image_id = next_sixel_image_id_++;
             fragment.image_id = image_id;
             fragment.placement_id = image_id;
@@ -374,9 +373,8 @@ class state_applier final
         const auto count = message.payload.private_mode.count == 0 ? 1 : message.payload.private_mode.count;
         for (std::size_t index = 0; index < count; ++index)
         {
-            const auto mode = message.payload.private_mode.count == 0
-                                  ? message.payload.private_mode.mode
-                                  : message.payload.private_mode.modes[index];
+            const auto mode = message.payload.private_mode.count == 0 ? message.payload.private_mode.mode
+                                                                      : message.payload.private_mode.modes[index];
             state.set_private_mode(mode, enabled);
             switch (mode)
             {
@@ -907,7 +905,7 @@ class state_applier final
     std::uint32_t next_sixel_image_id_{1};
 
   private:
-    struct sgr_cache_entry final
+    struct sgr_cache_entry
     {
         vtparser::vt_sgr_payload payload;
         const screen::style_table *style_table{};

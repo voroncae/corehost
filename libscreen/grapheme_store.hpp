@@ -15,14 +15,14 @@ namespace corehost::screen
 // Screen-wide UTF-16 cluster store. Cells address it with a 24-bit offset and
 // an 8-bit length. The store is append-only between explicit rebuilds; the
 // caller owns capacity policy.
-class grapheme_store final
+class grapheme_store
 {
   public:
     static constexpr std::uint32_t max_offset = 0xFFFFFFu;
     static constexpr std::uint32_t max_units = max_offset + 1u; // 16,777,216
     static constexpr std::uint8_t max_cluster_length = cell::max_cluster_length;
 
-    struct ref final
+    struct ref
     {
         cluster_offset offset{};
         std::uint8_t length{};

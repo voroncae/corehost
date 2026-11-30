@@ -18,7 +18,7 @@ namespace corehost::d3d12ui
 // Owns the composition swap chains, their RTV heaps and the two DComp
 // visuals. Drawing remains in the renderer; this class only manages frame
 // acquisition, barriers and presentation.
-class d3d12_composition_layers final
+class d3d12_composition_layers
 {
   public:
     d3d12_composition_layers() = default;
@@ -53,7 +53,8 @@ class d3d12_composition_layers final
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
 
-        if (const auto result = create_swapchain(factory.get(), commands, desc, false); result != device_result::success)
+        if (const auto result = create_swapchain(factory.get(), commands, desc, false);
+            result != device_result::success)
         {
             return result;
         }
@@ -65,7 +66,8 @@ class d3d12_composition_layers final
         D3D12_DESCRIPTOR_HEAP_DESC heap_desc{};
         heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
         heap_desc.NumDescriptors = 2;
-        if (const auto result = check_result(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(base_rtv_heap_.put())));
+        if (const auto result =
+                check_result(device_->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(base_rtv_heap_.put())));
             result != device_result::success)
         {
             return result;
@@ -78,8 +80,8 @@ class d3d12_composition_layers final
         }
         rtv_size_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
-        if (const auto result = check_result(::DCompositionCreateDevice3(
-                nullptr, __uuidof(IDCompositionDevice), dcomp_device_.put_void()));
+        if (const auto result = check_result(
+                ::DCompositionCreateDevice3(nullptr, __uuidof(IDCompositionDevice), dcomp_device_.put_void()));
             result != device_result::success)
         {
             return result;
@@ -124,8 +126,7 @@ class d3d12_composition_layers final
         {
             return result;
         }
-        if (const auto result = check_result(target_->SetRoot(root_visual_.get()));
-            result != device_result::success)
+        if (const auto result = check_result(target_->SetRoot(root_visual_.get())); result != device_result::success)
         {
             return result;
         }
@@ -160,8 +161,8 @@ class d3d12_composition_layers final
         return create_rtvs();
     }
 
-    device_result begin_frame(bool overlay, ID3D12GraphicsCommandList *command_list,
-                              D3D12_CPU_DESCRIPTOR_HANDLE &rtv, UINT &index)
+    device_result begin_frame(bool overlay, ID3D12GraphicsCommandList *command_list, D3D12_CPU_DESCRIPTOR_HANDLE &rtv,
+                              UINT &index)
     {
         index = (overlay ? overlay_swapchain_ : base_swapchain_)->GetCurrentBackBufferIndex();
         auto &buffer = (overlay ? overlay_backbuffers_ : base_backbuffers_)[index];
@@ -250,7 +251,7 @@ class d3d12_composition_layers final
     }
 
     device_result create_swapchain(IDXGIFactory2 *factory, d3d12_command_context &commands,
-                                    const DXGI_SWAP_CHAIN_DESC1 &desc, bool overlay)
+                                   const DXGI_SWAP_CHAIN_DESC1 &desc, bool overlay)
     {
         winrt::com_ptr<IDXGISwapChain3> swapchain;
         if (const auto result = commands.create_composition_swapchain(desc, swapchain);
@@ -289,8 +290,8 @@ class d3d12_composition_layers final
         for (UINT index = 0; index < 2; ++index)
         {
             overlay_backbuffers_[index] = {};
-            if (const auto result = check_result(
-                    overlay_swapchain_->GetBuffer(index, IID_PPV_ARGS(overlay_backbuffers_[index].put())));
+            if (const auto result =
+                    check_result(overlay_swapchain_->GetBuffer(index, IID_PPV_ARGS(overlay_backbuffers_[index].put())));
                 result != device_result::success)
             {
                 return result;

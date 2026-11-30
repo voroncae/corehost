@@ -62,8 +62,8 @@ class known_folder_path
 // Windows 商店应用的别名是一种特殊的重分析点
 inline bool file_exists(win32::u16cstring_view file_path) noexcept
 {
-    HANDLE hFile = ::CreateFileW(corehost::utility::as_win32_c_str(file_path), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                                 FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    HANDLE hFile = ::CreateFileW(corehost::utility::as_win32_c_str(file_path), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
     if (hFile != INVALID_HANDLE_VALUE)
     {
         ::CloseHandle(hFile);
@@ -118,8 +118,8 @@ inline get_shell_result get_shell() noexcept
 inline std::u16string get_module_path() noexcept
 {
     std::array<char16_t, 32768> buffer{};
-    const auto length = ::GetModuleFileNameW(nullptr, reinterpret_cast<wchar_t *>(buffer.data()),
-                                             static_cast<DWORD>(buffer.size()));
+    const auto length =
+        ::GetModuleFileNameW(nullptr, reinterpret_cast<wchar_t *>(buffer.data()), static_cast<DWORD>(buffer.size()));
     return std::u16string(buffer.data(), length);
 }
 

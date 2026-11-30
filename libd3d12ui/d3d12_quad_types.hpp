@@ -4,7 +4,7 @@
 
 namespace corehost::d3d12ui
 {
-struct text_quad final
+struct text_quad
 {
     float x{};
     float y{};
@@ -20,7 +20,7 @@ struct text_quad final
     float a{1.0f};
 };
 
-struct image_quad final
+struct image_quad
 {
     std::uint32_t texture_id{};
     text_quad quad;

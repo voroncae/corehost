@@ -10,7 +10,7 @@ namespace corehost::window
 
 // Latest renderer_view handoff. Capacity is one; a slow renderer drops the
 // previous frame and always receives the newest view.
-class renderer_view_source final
+class renderer_view_source
 {
   public:
     void submit(renderer_view &&view)

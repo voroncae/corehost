@@ -16,7 +16,7 @@ namespace corehost::coreio
 // \Input/\Output handles, later CONNECTs join the same console, and
 // CREATE/CLOSE_OBJECT maintain the client-visible object ids used by Console
 // API dispatch.
-class io_state final
+class io_state
 {
   public:
     enum class object_kind

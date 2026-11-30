@@ -7,7 +7,7 @@ namespace corehost::window
 {
 // Non-atomic visual state for the scrollbar. The owning renderer_scroll_state
 // provides the atomic input state and scroll offset.
-class renderer_scrollbar_state final
+class renderer_scrollbar_state
 {
   public:
     void set_hovered(bool hovered) noexcept

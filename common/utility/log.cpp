@@ -160,7 +160,8 @@ void core_log_hex(const char *function_name, const char *tag, const void *data, 
     {
         const auto count = std::min(bytes_per_line, size - offset);
         write_hex_digits(hex.data(), bytes + offset, count);
-        core_log(L"%-35hs [hex] %hs +%04zu/%zu: %ls\n", function_name, tag, offset, size, reinterpret_cast<const wchar_t *>(hex.data()));
+        core_log(L"%-35hs [hex] %hs +%04zu/%zu: %ls\n", function_name, tag, offset, size,
+                 reinterpret_cast<const wchar_t *>(hex.data()));
     }
 }
 
