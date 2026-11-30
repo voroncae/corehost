@@ -33,7 +33,7 @@ namespace
 
     corehost::screen::screen_buffer screen{20, 3};
     corehost::screen::console_state state{20, 3};
-    state.measurement = corehost::screen::text_measurement::graphemes;
+    state.measurement = corehost::config::text_measurement::graphemes;
     state.ambiguous_is_wide = true;
     corehost::consoleapi::console_api api{screen, state};
     (void)api.write_text(u"AB");
@@ -56,7 +56,7 @@ namespace
         return {};
 
     corehost::console::console_kernel kernel{20, 3};
-    kernel.state().measurement = corehost::screen::text_measurement::graphemes;
+    kernel.state().measurement = corehost::config::text_measurement::graphemes;
     kernel.state().ambiguous_is_wide = true;
     (void)kernel.api().write_text(u"AB");
     kernel.screen().scroll_up(1);

@@ -43,7 +43,7 @@ class renderer_grid_painter
         uitext::cell_metrics metrics{};
     };
 
-    renderer_grid_painter(const corehost_config &config, const color_scheme &scheme,
+    renderer_grid_painter(const config::corehost_config &config, const config::color_scheme &scheme,
                           const renderer_snapshot_state &snapshot, const renderer_row_cache &rows,
                           renderer_glyph_cache &glyphs, const renderer_scroll_state &scroll,
                           renderer_presenter &presenter) noexcept
@@ -65,21 +65,22 @@ class renderer_grid_painter
   private:
     void build_composition_cells();
     void paint_cell(std::size_t x, std::size_t y);
-    void paint_background(std::size_t x, std::size_t y, console_color background, screen::cell_width width);
-    void paint_selection(std::size_t x, std::size_t y, console_color foreground, console_color background,
-                         screen::cell_width width);
-    void paint_decorations(std::size_t x, std::size_t y, const screen::text_style &style, console_color foreground,
-                           console_color background, screen::cell_width width, float text_alpha);
-    void paint_solid_line(float left, float top, float width, console_color color, float sample, float alpha);
+    void paint_background(std::size_t x, std::size_t y, config::console_color background, screen::cell_width width);
+    void paint_selection(std::size_t x, std::size_t y, config::console_color foreground,
+                         config::console_color background, screen::cell_width width);
+    void paint_decorations(std::size_t x, std::size_t y, const screen::text_style &style,
+                           config::console_color foreground, config::console_color background, screen::cell_width width,
+                           float text_alpha);
+    void paint_solid_line(float left, float top, float width, config::console_color color, float sample, float alpha);
     void paint_image(std::size_t x, std::size_t y, const screen::cell &value);
-    bool paint_text(std::size_t x, std::size_t y, const screen::cell &value, console_color foreground, float text_alpha,
-                    bool bold);
-    bool paint_color_glyph(std::size_t x, std::size_t y, const screen::cell &value, console_color foreground,
+    bool paint_text(std::size_t x, std::size_t y, const screen::cell &value, config::console_color foreground,
+                    float text_alpha, bool bold);
+    bool paint_color_glyph(std::size_t x, std::size_t y, const screen::cell &value, config::console_color foreground,
                            float text_alpha);
     [[nodiscard]] bool is_composition_cell(std::size_t x, std::size_t y) const noexcept;
 
-    const corehost_config &config_;
-    const color_scheme &scheme_;
+    const config::corehost_config &config_;
+    const config::color_scheme &scheme_;
     const renderer_snapshot_state &snapshot_;
     const renderer_row_cache &rows_;
     renderer_glyph_cache &glyphs_;
@@ -115,7 +116,7 @@ inline void renderer_grid_painter::build_composition_cells()
     composition_cells_.reserve(frame_->composition.size());
     for (const auto character : frame_->composition)
     {
-        auto width = screen::char_width_for_mode<screen::text_measurement::graphemes, true>(character);
+        auto width = screen::char_width_for_mode<config::text_measurement::graphemes, true>(character);
         if (width <= 0)
         {
             continue;
@@ -167,7 +168,7 @@ inline bool renderer_grid_painter::paint_row(renderer_quad_cache &target, std::s
     return row_has_blinking_;
 }
 
-inline void renderer_grid_painter::paint_background(std::size_t x, std::size_t y, console_color background,
+inline void renderer_grid_painter::paint_background(std::size_t x, std::size_t y, config::console_color background,
                                                     screen::cell_width width)
 {
     const auto &palette = scheme_.palette;
@@ -191,8 +192,8 @@ inline void renderer_grid_painter::paint_background(std::size_t x, std::size_t y
     target_->append_text(quad);
 }
 
-inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y, console_color foreground,
-                                                   console_color background, screen::cell_width width)
+inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y, config::console_color foreground,
+                                                   config::console_color background, screen::cell_width width)
 {
     const auto &selection = snapshot_.selection();
     if (!selection.active)
@@ -211,14 +212,14 @@ inline void renderer_grid_painter::paint_selection(std::size_t x, std::size_t y,
                            blend_color(foreground, background, 0.35f), sample, 1.0f);
 }
 
-inline void renderer_grid_painter::paint_solid_line(float left, float top, float width, console_color color,
+inline void renderer_grid_painter::paint_solid_line(float left, float top, float width, config::console_color color,
                                                     float sample, float alpha)
 {
     target_->add_text_line(left, top, width, 1.0f, color, sample, alpha);
 }
 
 inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t y, const screen::text_style &style,
-                                                     console_color foreground, console_color background,
+                                                     config::console_color foreground, config::console_color background,
                                                      screen::cell_width width, float alpha)
 {
     const auto metrics = frame_->metrics;
@@ -228,51 +229,51 @@ inline void renderer_grid_painter::paint_decorations(std::size_t x, std::size_t 
                           ? foreground
                           : resolve_color(style.underline, scheme_.palette, true);
     if (has_attribute(style, screen::text_style_attribute::faint) &&
-        scheme_.palette.faint == faint_mode::blend_background)
+        scheme_.palette.faint == config::faint_mode::blend_background)
     {
         line_color = blend_color(line_color, background, 0.5f);
     }
     if (has_attribute(style, screen::text_style_attribute::underline) &&
-        config_.text.underline != text_underline_style::none)
+        config_.text.underline != config::text_underline_style::none)
     {
         const auto left = static_cast<float>(x) * cell_width_;
         const auto line_width = cell_width_ * span;
         const auto top = static_cast<float>(y) * cell_height_ + metrics.ascent + 1.0f + scroll_shift_;
         switch (config_.text.underline)
         {
-        case text_underline_style::double_underline:
+        case config::text_underline_style::double_underline:
             paint_solid_line(left, top, line_width, line_color, sample, alpha);
             paint_solid_line(left, top + 2.0f, line_width, line_color, sample, alpha);
             break;
-        case text_underline_style::dotted:
+        case config::text_underline_style::dotted:
             for (float offset = 0.0f; offset < line_width; offset += 4.0f)
             {
                 target_->add_text_line(left + offset, top, std::min(2.0f, line_width - offset), 1.0f, line_color,
                                        sample, alpha);
             }
             break;
-        case text_underline_style::dashed:
+        case config::text_underline_style::dashed:
             for (float offset = 0.0f; offset < line_width; offset += 7.0f)
             {
                 target_->add_text_line(left + offset, top, std::min(4.0f, line_width - offset), 1.0f, line_color,
                                        sample, alpha);
             }
             break;
-        case text_underline_style::single:
-        case text_underline_style::curl:
+        case config::text_underline_style::single:
+        case config::text_underline_style::curl:
         default:
             paint_solid_line(left, top, line_width, line_color, sample, alpha);
             break;
         }
     }
     if (has_attribute(style, screen::text_style_attribute::strikethrough) &&
-        config_.text.strikethrough != text_strikethrough_style::none)
+        config_.text.strikethrough != config::text_strikethrough_style::none)
     {
         const auto left = static_cast<float>(x) * cell_width_;
         const auto line_width = cell_width_ * span;
         const auto top = static_cast<float>(y) * cell_height_ + metrics.ascent * 0.5f + scroll_shift_;
         target_->add_text_line(left, top, line_width, 1.0f, line_color, sample, alpha);
-        if (config_.text.strikethrough == text_strikethrough_style::double_underline)
+        if (config_.text.strikethrough == config::text_strikethrough_style::double_underline)
         {
             target_->add_text_line(left, top + 2.0f, line_width, 1.0f, line_color, sample, alpha);
         }
@@ -326,7 +327,7 @@ inline void renderer_grid_painter::paint_image(std::size_t x, std::size_t y, con
 }
 
 inline bool renderer_grid_painter::paint_color_glyph(std::size_t x, std::size_t y, const screen::cell &value,
-                                                     console_color foreground, float alpha)
+                                                     config::console_color foreground, float alpha)
 {
     if (!config_.font.color_emoji || !value.has_cluster())
     {
@@ -353,7 +354,8 @@ inline bool renderer_grid_painter::paint_color_glyph(std::size_t x, std::size_t 
             .u1 = static_cast<float>(region.x + region.width) * scale,
             .v1 = static_cast<float>(region.y + region.height) * scale,
         };
-        set_tint(quad, region.kind == uitext::glyph_color_kind::color ? console_color{255, 255, 255} : foreground,
+        set_tint(quad,
+                 region.kind == uitext::glyph_color_kind::color ? config::console_color{255, 255, 255} : foreground,
                  alpha);
         target_->append_color(quad);
     }
@@ -361,7 +363,7 @@ inline bool renderer_grid_painter::paint_color_glyph(std::size_t x, std::size_t 
 }
 
 inline bool renderer_grid_painter::paint_text(std::size_t x, std::size_t y, const screen::cell &value,
-                                              console_color foreground, float alpha, bool bold)
+                                              config::console_color foreground, float alpha, bool bold)
 {
     std::u16string_view text;
     char16_t scalar{};
@@ -439,7 +441,7 @@ inline void renderer_grid_painter::paint_cell(std::size_t x, std::size_t y)
     text_alpha_ = 1.0f;
     if (faint)
     {
-        if (palette.faint == faint_mode::alpha)
+        if (palette.faint == config::faint_mode::alpha)
         {
             text_alpha_ = 0.5f;
         }

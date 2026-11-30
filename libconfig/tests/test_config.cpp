@@ -5,7 +5,7 @@
 
 int main()
 {
-    using namespace corehost::window;
+    using namespace corehost::config;
 
     static_assert(default_scrollback_lines == 3000);
     static_assert(default_initial_columns == 120);
@@ -20,7 +20,7 @@ int main()
     const corehost_config config{};
 
     if (config.console.initial_cols != 120 ||
-        config.console.text_measurement != corehost::screen::text_measurement::graphemes ||
+        config.console.text_measurement != corehost::config::text_measurement::graphemes ||
         config.console.initial_rows != 30 || config.console.ambiguous_is_wide)
     {
         std::fprintf(stderr, "console defaults mismatch\n");
@@ -82,12 +82,11 @@ int main()
 
     if (config.font.family_fallback_list.count != 1 ||
         config.font.family_fallback_list.entries[0].family != u"Cascadia Mono" || config.font.size != 16.0f ||
-        !config.font.color_emoji || config.font.ligatures ||
-        config.font.variation[0].tag != corehost::uitext::font_axis_weight ||
+        !config.font.color_emoji || config.font.ligatures || config.font.variation[0].tag != font_axis_weight ||
         config.font.variation[0].value != 400.0f || config.font.variation_bold[0].value != 700.0f ||
         config.font.variation_italic[2].value != 1.0f || config.font.turning != font_turning::gamma_contrast ||
-        config.font.anti_alias != corehost::uitext::font_anti_alias::grayscale ||
-        config.font.rendering_mode != corehost::uitext::font_rendering_mode::default_mode ||
+        config.font.anti_alias != font_anti_alias::grayscale ||
+        config.font.rendering_mode != font_rendering_mode::default_mode ||
         config.mouse.selection_mode != mouse_selection_mode::line ||
         config.mouse.right_click != right_click_action::automatic || config.cursor.style != cursor_style::automatic ||
         !config.mouse.selection_double_click || !config.mouse.selection_triple_click ||

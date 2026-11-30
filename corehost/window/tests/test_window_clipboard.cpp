@@ -17,7 +17,7 @@ int main()
         return EXIT_FAILURE;
     }
 
-    corehost::window::config config{};
+    corehost::config::corehost_config config{};
     config.clipboard.bracketed_paste = true;
     corehost::window::window_clipboard clipboard{config.clipboard};
     const std::u16string text = u"corehost-clipboard-test";

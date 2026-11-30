@@ -68,19 +68,6 @@ struct font_fallback_entry
     DWRITE_UNICODE_RANGE range{0, 0x10FFFF};
 };
 
-// Test-build switch: Cascadia Mono instead of Cascadia Code as the primary
-// face. Both lists keep the same fallback order.
-[[nodiscard]] inline std::array<font_fallback_entry, 3> default_font_families(font_family font) noexcept
-{
-    if (font == font_family::cascadia_mono)
-    {
-        return {font_fallback_entry{u"Cascadia Mono"}, font_fallback_entry{u"Cascadia Code"},
-                font_fallback_entry{u"Consolas"}};
-    }
-    return {font_fallback_entry{u"Cascadia Code"}, font_fallback_entry{u"Cascadia Mono"},
-            font_fallback_entry{u"Consolas"}};
-}
-
 // Header-only DirectWrite text layout and glyph-run rasterization.
 //
 // The family list is registered as DirectWrite's fallback chain, followed by
@@ -95,17 +82,18 @@ struct font_fallback_entry
 class text_engine
 {
   public:
-    explicit text_engine(std::span<const font_fallback_entry> families, float size, bool ligatures = false,
-                         const std::array<font_axis, 5> &variation = default_font_variation(),
-                         const std::array<font_axis, 5> &variation_bold = default_font_variation_bold(),
-                         const std::array<font_axis, 5> &variation_italic = default_font_variation_italic(),
-                         const std::array<font_axis, 5> &variation_bold_italic = default_font_variation_bold_italic(),
-                         font_anti_alias anti_alias = font_anti_alias::grayscale,
-                         font_rendering_mode rendering_mode = default_rendering_mode)
+    explicit text_engine(
+        std::span<const font_fallback_entry> families, float size, bool ligatures = false,
+        const std::array<config::font_axis, 5> &variation = config::default_font_variation(),
+        const std::array<config::font_axis, 5> &variation_bold = config::default_font_variation_bold(),
+        const std::array<config::font_axis, 5> &variation_italic = config::default_font_variation_italic(),
+        const std::array<config::font_axis, 5> &variation_bold_italic = config::default_font_variation_bold_italic(),
+        config::font_anti_alias anti_alias = config::font_anti_alias::grayscale,
+        config::font_rendering_mode rendering_mode = config::default_rendering_mode)
         : size_{size}, families_{families}, ligatures_{ligatures}, variation_{variation},
           variation_bold_{variation_bold}, variation_italic_{variation_italic},
           variation_bold_italic_{variation_bold_italic}, anti_alias_{anti_alias},
-          rendering_mode_{rendering_mode == font_rendering_mode::default_mode
+          rendering_mode_{rendering_mode == config::font_rendering_mode::default_mode
                               ? DWRITE_RENDERING_MODE_NATURAL
                               : std::bit_cast<DWRITE_RENDERING_MODE>(rendering_mode)}
     {
@@ -349,10 +337,10 @@ class text_engine
     };
 
     [[nodiscard]] winrt::com_ptr<IDWriteTextFormat3> make_format(const font_fallback_entry &family,
-                                                                 const std::array<font_axis, 5> &axes,
+                                                                 const std::array<config::font_axis, 5> &axes,
                                                                  IDWriteFontFallback *fallback)
     {
-        static_assert(sizeof(font_axis) == sizeof(DWRITE_FONT_AXIS_VALUE));
+        static_assert(sizeof(config::font_axis) == sizeof(DWRITE_FONT_AXIS_VALUE));
         const auto dwrite_axes = std::bit_cast<std::array<DWRITE_FONT_AXIS_VALUE, 5>>(axes);
         winrt::com_ptr<IDWriteTextFormat3> format;
         winrt::check_hresult(factory6_->CreateTextFormat(
@@ -493,8 +481,8 @@ class text_engine
         winrt::com_ptr<IDWriteGlyphRunAnalysis> analysis;
         winrt::check_hresult(factory2_->CreateGlyphRunAnalysis(
             &run, nullptr, rendering_mode_, DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DEFAULT,
-            anti_alias_ == font_anti_alias::cleartype ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
-                                                      : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+            anti_alias_ == config::font_anti_alias::cleartype ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
+                                                              : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
             origin_x, origin_y, analysis.put()));
 
         RECT bounds{};
@@ -536,8 +524,8 @@ class text_engine
         winrt::com_ptr<IDWriteGlyphRunAnalysis> analysis;
         winrt::check_hresult(factory2_->CreateGlyphRunAnalysis(
             &run, nullptr, rendering_mode_, DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DEFAULT,
-            anti_alias_ == font_anti_alias::cleartype ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
-                                                      : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+            anti_alias_ == config::font_anti_alias::cleartype ? DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
+                                                              : DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
             origin_x, origin_y, analysis.put()));
 
         RECT bounds{};
@@ -570,11 +558,11 @@ class text_engine
     std::span<const font_fallback_entry> families_;
     winrt::com_ptr<IDWriteFontFallback> fallback_;
     winrt::com_ptr<IDWriteTypography> typography_;
-    std::array<font_axis, 5> variation_{};
-    std::array<font_axis, 5> variation_bold_{};
-    std::array<font_axis, 5> variation_italic_{};
-    std::array<font_axis, 5> variation_bold_italic_{};
-    font_anti_alias anti_alias_{font_anti_alias::grayscale};
+    std::array<config::font_axis, 5> variation_{};
+    std::array<config::font_axis, 5> variation_bold_{};
+    std::array<config::font_axis, 5> variation_italic_{};
+    std::array<config::font_axis, 5> variation_bold_italic_{};
+    config::font_anti_alias anti_alias_{config::font_anti_alias::grayscale};
     DWRITE_RENDERING_MODE rendering_mode_{DWRITE_RENDERING_MODE_DEFAULT};
     winrt::com_ptr<IDWriteTextFormat3> text_format_;
     winrt::com_ptr<IDWriteTextFormat3> bold_format_;

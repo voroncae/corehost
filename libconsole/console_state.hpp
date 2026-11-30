@@ -284,7 +284,7 @@ class console_state
     utility::raw_u16string selected_text_scratch_;
     utility::raw_u16string selected_text_line_;
     coord max_window_size{};
-    text_measurement measurement{text_measurement::console};
+    config::text_measurement measurement{config::text_measurement::console};
     bool ambiguous_is_wide{false};
 
     struct saved_cursor_state

@@ -23,7 +23,7 @@ int main()
 
     corehost::window::console console{40, 10};
     (void)console.buffer().write_scalar(0, 0, u'A', corehost::screen::cell_style{});
-    corehost::window::config config{};
+    corehost::config::corehost_config config{};
     win32::event damage{win32::create_tag, false, false};
     corehost::window::renderer_view_worker worker{config};
     worker.submit(corehost::window::capture_renderer_view(console));

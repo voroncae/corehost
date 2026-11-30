@@ -44,6 +44,7 @@ void test_interop_abi()
 void test_geometry()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     viewport view(coord{20, 10});
     check(view.size() == coord{20, 10}, "initial viewport size");
@@ -158,6 +159,7 @@ void test_char_info_and_attrs()
 void test_text_writer()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     screen_buffer buffer(10, 3);
     std::u16string read_text;
@@ -178,36 +180,36 @@ void test_text_writer()
     check(buffer.write_glyph(glyph_cursor, u"e\u0301", 1, style1), "write glyph cluster");
     buffer.glyph_at_into(0, 2, read_text);
     check(read_text == u"e\u0301", "glyph cluster data");
-    check(glyph_width<text_measurement::console>(u"e\u0301") == 1, "cluster width");
+    check(glyph_width<config::text_measurement::console>(u"e\u0301") == 1, "cluster width");
 
     screen_buffer grapheme_buffer(10, 2);
     coord grapheme_cursor{0, 0};
-    const auto grapheme_result =
-        grapheme_buffer.write_text_row<text_measurement::graphemes>(grapheme_cursor, u"e\u0301", {}, style1, true);
+    const auto grapheme_result = grapheme_buffer.write_text_row<config::text_measurement::graphemes>(
+        grapheme_cursor, u"e\u0301", {}, style1, true);
     check(grapheme_result.consumed == 2, "grapheme writer consumed");
     check(grapheme_cursor.x == 1, "grapheme writer cursor");
     grapheme_buffer.glyph_at_into(0, 0, read_text);
     check(read_text == u"e\u0301", "grapheme writer cluster");
 
-    check(codepoint_width<text_measurement::console>(U'\u0301') == 0, "combining width");
-    check(codepoint_width<text_measurement::console>(U'\u4E2D') == 2, "wide width");
-    check(codepoint_width<text_measurement::console>(U'A') == 1, "ascii width");
+    check(codepoint_width<config::text_measurement::console>(U'\u0301') == 0, "combining width");
+    check(codepoint_width<config::text_measurement::console>(U'\u4E2D') == 2, "wide width");
+    check(codepoint_width<config::text_measurement::console>(U'A') == 1, "ascii width");
 
-    static_assert(static_cast<int>(text_measurement::console) == 0);
-    static_assert(static_cast<int>(text_measurement::graphemes) == 1);
-    static_assert(static_cast<int>(text_measurement::wcswidth) == 2);
-    check(codepoint_width<text_measurement::wcswidth>(U'\u4E2D') == 2, "wcswidth wide");
-    check(char_width_for_mode<text_measurement::console>(U'\u4E2D') == 2, "console char width");
-    check(text_width<text_measurement::console>(u"\u4E2D"
-                                                "A") == 3,
+    static_assert(static_cast<int>(config::text_measurement::console) == 0);
+    static_assert(static_cast<int>(config::text_measurement::graphemes) == 1);
+    static_assert(static_cast<int>(config::text_measurement::wcswidth) == 2);
+    check(codepoint_width<config::text_measurement::wcswidth>(U'\u4E2D') == 2, "wcswidth wide");
+    check(char_width_for_mode<config::text_measurement::console>(U'\u4E2D') == 2, "console char width");
+    check(text_width<config::text_measurement::console>(u"\u4E2D"
+                                                        "A") == 3,
           "console text width");
-    check(text_width<text_measurement::wcswidth>(u"\u4E2D"
-                                                 "A") == 3,
+    check(text_width<config::text_measurement::wcswidth>(u"\u4E2D"
+                                                         "A") == 3,
           "wcswidth text width");
     int clusters = 0;
     int cluster_widths = 0;
-    for (const auto cluster : grapheme_range<text_measurement::graphemes>{u"e\u0301"
-                                                                          u"A"})
+    for (const auto cluster : grapheme_range<config::text_measurement::graphemes>{u"e\u0301"
+                                                                                  u"A"})
     {
         ++clusters;
         cluster_widths += cluster.width;
@@ -216,14 +218,14 @@ void test_text_writer()
     check(clusters == 2 && cluster_widths == 2, "grapheme iterator output");
 
     int console_cluster_width = 0;
-    for (const auto cluster : grapheme_range<text_measurement::console>{u"A\u4E2D"})
+    for (const auto cluster : grapheme_range<config::text_measurement::console>{u"A\u4E2D"})
     {
         console_cluster_width += cluster.width;
     }
     check(console_cluster_width == 3, "console grapheme width mode");
 
-    check(text_width<text_measurement::graphemes>(u"A\u0301") == 1, "grapheme combining width");
-    check(text_width<text_measurement::graphemes>(u"\u2764\uFE0F") == 2, "grapheme emoji width");
+    check(text_width<config::text_measurement::graphemes>(u"A\u0301") == 1, "grapheme combining width");
+    check(text_width<config::text_measurement::graphemes>(u"\u2764\uFE0F") == 2, "grapheme emoji width");
 
     check(console_text_width(u"\u4E2D"
                              "A") == 3,
@@ -242,9 +244,9 @@ void test_text_writer()
     check(console_glyph_width(u"e\u0301") == 1, "console concrete glyph");
     check(grapheme_glyph_width(u"e\u0301", false) == 1, "grapheme concrete glyph");
     check(wcswidth_glyph_width(u"e\u0301", false) == 1, "wcswidth concrete glyph");
-    check(text_width_for(text_measurement::graphemes, u"e\u0301", false) == 1, "runtime grapheme measurement");
-    check(text_width_for(text_measurement::wcswidth, u"\u4E2D", false) == 2, "runtime wcswidth measurement");
-    check(codepoint_width_for(text_measurement::console, U'\u0301') == 0, "runtime console codepoint width");
+    check(text_width_for(config::text_measurement::graphemes, u"e\u0301", false) == 1, "runtime grapheme measurement");
+    check(text_width_for(config::text_measurement::wcswidth, u"\u4E2D", false) == 2, "runtime wcswidth measurement");
+    check(codepoint_width_for(config::text_measurement::console, U'\u0301') == 0, "runtime console codepoint width");
 
     constexpr char16_t family_emoji[] = u"\U0001F468\u200D\U0001F469\u200D\U0001F467";
     screen_buffer console_cluster_buffer(10, 1);
@@ -258,14 +260,14 @@ void test_text_writer()
 
     screen_buffer runtime_buffer(8, 2);
     coord runtime_cursor{0, 0};
-    const auto runtime_result = runtime_buffer.write_text_row_for(text_measurement::graphemes, false, runtime_cursor,
-                                                                  u"e\u0301", {}, style1, true);
+    const auto runtime_result = runtime_buffer.write_text_row_for(config::text_measurement::graphemes, false,
+                                                                  runtime_cursor, u"e\u0301", {}, style1, true);
     check(runtime_result.consumed == 2 && runtime_cursor.x == 1, "runtime grapheme writer");
     runtime_buffer.glyph_at_into(0, 0, read_text);
     check(read_text == u"e\u0301", "runtime grapheme cluster");
 
     runtime_cursor = {};
-    const auto wide_runtime_result = runtime_buffer.write_text_row_for(text_measurement::wcswidth, false,
+    const auto wide_runtime_result = runtime_buffer.write_text_row_for(config::text_measurement::wcswidth, false,
                                                                        runtime_cursor, u"\u4E2D", {}, style1, true);
     check(wide_runtime_result.consumed == 1 && runtime_cursor.x == 2, "runtime wcswidth writer");
 }
@@ -288,6 +290,7 @@ void test_copy_scroll()
 void test_console_selection()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     screen_buffer buffer(8, 3);
     (void)buffer.write_scalar(0, 0, u'A', style0);
@@ -330,6 +333,7 @@ void test_console_selection()
 void test_alt_history()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     screen_buffer buffer(4, 2, 2);
     (void)buffer.write_scalar(0, 0, u'M', style0);
@@ -349,6 +353,7 @@ void test_alt_history()
 void test_alt_resize_clears()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     screen_buffer buffer(4, 2);
     buffer.set_alternate(true);
@@ -366,6 +371,7 @@ void test_alt_resize_clears()
 void test_scroll_region_preserves_cell_style()
 {
     using namespace corehost::screen;
+    using namespace corehost;
     screen_buffer buffer(8, 4);
     for (std::size_t y = 0; y < 4; ++y)
     {
@@ -379,6 +385,7 @@ void test_scroll_region_preserves_cell_style()
 void test_resize_trims_trailing_spaces()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     screen_buffer buffer(10, 1);
     (void)buffer.write_scalar(0, 0, u'A', style0);
@@ -406,6 +413,7 @@ void test_resize_trims_trailing_spaces()
 void test_wrap_flags()
 {
     using namespace corehost::screen;
+    using namespace corehost;
 
     screen_buffer buffer(4, 2);
     coord cursor{0, 0};

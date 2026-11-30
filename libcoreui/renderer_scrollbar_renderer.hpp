@@ -22,8 +22,8 @@ inline void append_track(renderer_quad_cache &quads, float width, float scrollba
     {
         return;
     }
-    quads.add_text_line(width - scrollbar_width, 0.0f, scrollbar_width, height, console_color{255, 255, 255}, sample,
-                        scrollbar::track_alpha * expand);
+    quads.add_text_line(width - scrollbar_width, 0.0f, scrollbar_width, height, config::console_color{255, 255, 255},
+                        sample, scrollbar::track_alpha * expand);
 }
 
 inline void append_thumb(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const scrollbar::geometry &geometry,
@@ -32,7 +32,7 @@ inline void append_thumb(renderer_quad_cache &quads, renderer_glyph_cache &glyph
     static const auto thumb_mask = quad_utils::make_thumb_mask();
     const auto *thumb_region =
         glyphs.find_mask(scrollbar::thumb_mask_key, scrollbar::mask_size, scrollbar::mask_size, thumb_mask);
-    const auto thumb_color = console_color{255, 255, 255};
+    const auto thumb_color = config::console_color{255, 255, 255};
     if (thumb_region == nullptr)
     {
         quads.add_text_line(thumb_x, geometry.thumb_y, thumb_width, geometry.thumb_height, thumb_color, sample,
@@ -55,8 +55,9 @@ inline void append_thumb(renderer_quad_cache &quads, renderer_glyph_cache &glyph
                         thumb_color, scrollbar::thumb_alpha);
 }
 
-inline void append_arrows(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const console_palette &palette,
-                          float width, float height, float scale, float atlas_scale, float expand, int arrow_pressed)
+inline void append_arrows(renderer_quad_cache &quads, renderer_glyph_cache &glyphs,
+                          const config::console_palette &palette, float width, float height, float scale,
+                          float atlas_scale, float expand, int arrow_pressed)
 {
     static const auto up_mask = quad_utils::make_arrow_mask(false);
     static const auto down_mask = quad_utils::make_arrow_mask(true);
@@ -66,9 +67,11 @@ inline void append_arrows(renderer_quad_cache &quads, renderer_glyph_cache &glyp
     const auto arrow_margin = scrollbar::arrow_visual_margin * scale;
     const auto background = palette.default_background;
     const bool dark_theme = (static_cast<unsigned>(background.r) + background.g + background.b) / 3 < 128;
-    const console_color arrow_color = dark_theme ? console_color{255, 255, 255} : palette.default_foreground;
-    const console_color pressed_arrow_color =
-        dark_theme ? console_color{0x63, 0x63, 0x63} : blend_color(arrow_color, console_color{255, 255, 255}, 0.5f);
+    const config::console_color arrow_color =
+        dark_theme ? config::console_color{255, 255, 255} : palette.default_foreground;
+    const config::console_color pressed_arrow_color =
+        dark_theme ? config::console_color{0x63, 0x63, 0x63}
+                   : blend_color(arrow_color, config::console_color{255, 255, 255}, 0.5f);
     const auto *up =
         glyphs.find_mask(scrollbar::arrow_up_mask_key, scrollbar::mask_size, scrollbar::mask_size, up_mask);
     const auto *down =
@@ -97,7 +100,7 @@ inline void append_arrows(renderer_quad_cache &quads, renderer_glyph_cache &glyp
 }
 } // namespace detail
 
-inline void append(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const console_palette &palette,
+inline void append(renderer_quad_cache &quads, renderer_glyph_cache &glyphs, const config::console_palette &palette,
                    bool alternate, const scrollbar::state &state, float client_width, float client_height,
                    std::size_t columns, std::size_t rows, float cell_width, float cell_height, unsigned dpi,
                    float atlas_scale, const renderer_scrollbar_state &visual, int arrow_pressed)

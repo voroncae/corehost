@@ -2774,34 +2774,34 @@ class console_api
         };
         switch (state_.measurement)
         {
-        case screen::text_measurement::console:
-            for (const auto cluster : screen::grapheme_range<screen::text_measurement::console>{text})
+        case config::text_measurement::console:
+            for (const auto cluster : screen::grapheme_range<config::text_measurement::console>{text})
                 draw_cluster(cluster.text, screen::console_glyph_width(
                                                std::u16string_view{cluster.text.data(), cluster.text.size()}));
             break;
-        case screen::text_measurement::graphemes:
+        case config::text_measurement::graphemes:
             if (state_.ambiguous_is_wide)
             {
-                for (const auto cluster : screen::grapheme_range<screen::text_measurement::graphemes, true>{text})
+                for (const auto cluster : screen::grapheme_range<config::text_measurement::graphemes, true>{text})
                     draw_cluster(cluster.text, cluster.width);
             }
             else
             {
-                for (const auto cluster : screen::grapheme_range<screen::text_measurement::graphemes, false>{text})
+                for (const auto cluster : screen::grapheme_range<config::text_measurement::graphemes, false>{text})
                     draw_cluster(cluster.text, cluster.width);
             }
             break;
-        case screen::text_measurement::wcswidth:
+        case config::text_measurement::wcswidth:
             if (state_.ambiguous_is_wide)
             {
-                for (const auto cluster : screen::grapheme_range<screen::text_measurement::wcswidth, true>{text})
+                for (const auto cluster : screen::grapheme_range<config::text_measurement::wcswidth, true>{text})
                     draw_cluster(cluster.text, screen::wcswidth_glyph_width(
                                                    std::u16string_view{cluster.text.data(), cluster.text.size()},
                                                    state_.ambiguous_is_wide));
             }
             else
             {
-                for (const auto cluster : screen::grapheme_range<screen::text_measurement::wcswidth, false>{text})
+                for (const auto cluster : screen::grapheme_range<config::text_measurement::wcswidth, false>{text})
                     draw_cluster(cluster.text, screen::wcswidth_glyph_width(
                                                    std::u16string_view{cluster.text.data(), cluster.text.size()},
                                                    state_.ambiguous_is_wide));

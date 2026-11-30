@@ -9,8 +9,9 @@
 namespace corehost::window
 {
 
-[[nodiscard]] inline console_color resolve_color(const screen::color &value, const console_palette &palette,
-                                                 bool foreground) noexcept
+[[nodiscard]] inline config::console_color resolve_color(const screen::color &value,
+                                                         const config::console_palette &palette,
+                                                         bool foreground) noexcept
 {
     switch (value.kind)
     {
@@ -26,25 +27,26 @@ namespace corehost::window
         {
             const auto cube = index - 16;
             constexpr std::uint8_t levels[6] = {0, 95, 135, 175, 215, 255};
-            return console_color{levels[(cube / 36) % 6], levels[(cube / 6) % 6], levels[cube % 6]};
+            return config::console_color{levels[(cube / 36) % 6], levels[(cube / 6) % 6], levels[cube % 6]};
         }
         if (index < 256)
         {
             const auto level = static_cast<std::uint8_t>(8 + 10 * (index - 232));
-            return console_color{level, level, level};
+            return config::console_color{level, level, level};
         }
         return foreground ? palette.default_foreground : palette.default_background;
     }
     case screen::color_kind::rgb:
-        return console_color{static_cast<std::uint8_t>((value.value >> 16) & 0xFF),
-                             static_cast<std::uint8_t>((value.value >> 8) & 0xFF),
-                             static_cast<std::uint8_t>(value.value & 0xFF)};
+        return config::console_color{static_cast<std::uint8_t>((value.value >> 16) & 0xFF),
+                                     static_cast<std::uint8_t>((value.value >> 8) & 0xFF),
+                                     static_cast<std::uint8_t>(value.value & 0xFF)};
     }
     return foreground ? palette.default_foreground : palette.default_background;
 }
 
-[[nodiscard]] inline console_color foreground_color(const screen::text_style &style, const console_palette &palette,
-                                                    bool bold_is_bright = false) noexcept
+[[nodiscard]] inline config::console_color foreground_color(const screen::text_style &style,
+                                                            const config::console_palette &palette,
+                                                            bool bold_is_bright = false) noexcept
 {
     auto effective = style;
     if (bold_is_bright &&
@@ -65,16 +67,16 @@ namespace corehost::window
                                      static_cast<float>(background) * amount);
 }
 
-[[nodiscard]] inline console_color blend_color(console_color foreground, console_color background,
-                                               float amount) noexcept
+[[nodiscard]] inline config::console_color blend_color(config::console_color foreground,
+                                                       config::console_color background, float amount) noexcept
 {
-    return console_color{blend_channel(foreground.r, background.r, amount),
-                         blend_channel(foreground.g, background.g, amount),
-                         blend_channel(foreground.b, background.b, amount)};
+    return config::console_color{blend_channel(foreground.r, background.r, amount),
+                                 blend_channel(foreground.g, background.g, amount),
+                                 blend_channel(foreground.b, background.b, amount)};
 }
 
-[[nodiscard]] inline console_color background_color(const screen::text_style &style,
-                                                    const console_palette &palette) noexcept
+[[nodiscard]] inline config::console_color background_color(const screen::text_style &style,
+                                                            const config::console_palette &palette) noexcept
 {
     const bool negative =
         (style.attributes & screen::text_style_attribute_bit(screen::text_style_attribute::negative)) != 0;

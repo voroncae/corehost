@@ -183,7 +183,7 @@ class console_arguments
             //   "console" 传统 conhost 规则测量宽度
             if (token == text_measurement_arg)
             {
-                using enum corehost::screen::text_measurement;
+                using enum corehost::config::text_measurement;
                 if (parser.done())
                     throw parse_error::missing_text_measurement_value;
                 const auto value = parser.next();
@@ -245,7 +245,7 @@ class console_arguments
     {
         return _original_command_line;
     }
-    [[nodiscard]] corehost::screen::text_measurement text_measurement() const noexcept
+    [[nodiscard]] corehost::config::text_measurement text_measurement() const noexcept
     {
         return _text_measurement;
     }
@@ -322,7 +322,7 @@ class console_arguments
     std::u16string_view _client_command_line;
     std::u16string_view _original_command_line;
 
-    corehost::screen::text_measurement _text_measurement{};
+    corehost::config::text_measurement _text_measurement{};
 
     bool _force_no_handoff = false;
     bool _force_v1 = false;

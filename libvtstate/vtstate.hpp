@@ -26,7 +26,7 @@ namespace corehost::vtstate
 class state_applier
 {
   public:
-    explicit state_applier(screen::text_measurement measurement = screen::text_measurement::graphemes,
+    explicit state_applier(config::text_measurement measurement = config::text_measurement::graphemes,
                            bool ambiguous_is_wide = false) noexcept
         : measurement_{measurement}, ambiguous_is_wide_{ambiguous_is_wide}
     {
@@ -114,14 +114,14 @@ class state_applier
         {
             switch (measurement_)
             {
-            case screen::text_measurement::console:
-                apply_text_impl<screen::text_measurement::console, true>(message, buffer, state);
+            case config::text_measurement::console:
+                apply_text_impl<config::text_measurement::console, true>(message, buffer, state);
                 break;
-            case screen::text_measurement::wcswidth:
-                apply_text_impl<screen::text_measurement::wcswidth, true>(message, buffer, state);
+            case config::text_measurement::wcswidth:
+                apply_text_impl<config::text_measurement::wcswidth, true>(message, buffer, state);
                 break;
             default:
-                apply_text_impl<screen::text_measurement::graphemes, true>(message, buffer, state);
+                apply_text_impl<config::text_measurement::graphemes, true>(message, buffer, state);
                 break;
             }
         }
@@ -129,14 +129,14 @@ class state_applier
         {
             switch (measurement_)
             {
-            case screen::text_measurement::console:
-                apply_text_impl<screen::text_measurement::console, false>(message, buffer, state);
+            case config::text_measurement::console:
+                apply_text_impl<config::text_measurement::console, false>(message, buffer, state);
                 break;
-            case screen::text_measurement::wcswidth:
-                apply_text_impl<screen::text_measurement::wcswidth, false>(message, buffer, state);
+            case config::text_measurement::wcswidth:
+                apply_text_impl<config::text_measurement::wcswidth, false>(message, buffer, state);
                 break;
             default:
-                apply_text_impl<screen::text_measurement::graphemes, false>(message, buffer, state);
+                apply_text_impl<config::text_measurement::graphemes, false>(message, buffer, state);
                 break;
             }
         }
@@ -157,7 +157,7 @@ class state_applier
         }
     }
 
-    template <screen::text_measurement Mode, bool Ambiguous>
+    template <config::text_measurement Mode, bool Ambiguous>
     void apply_text_impl(const vtparser::vt_message &message, screen::screen_buffer &buffer,
                          screen::console_state &state)
     {
@@ -920,7 +920,7 @@ class state_applier
     std::array<sgr_cache_entry, 4> sgr_cache_{};
     std::size_t sgr_cache_next_{};
     std::size_t last_consumed_{};
-    screen::text_measurement measurement_{screen::text_measurement::graphemes};
+    config::text_measurement measurement_{config::text_measurement::graphemes};
     bool ambiguous_is_wide_{};
 };
 

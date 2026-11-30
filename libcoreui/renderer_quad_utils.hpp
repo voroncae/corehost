@@ -13,7 +13,7 @@
 
 namespace corehost::window::quad_utils
 {
-inline void set_tint(d3d12ui::text_quad &quad, console_color color, float alpha = 1.0f) noexcept
+inline void set_tint(d3d12ui::text_quad &quad, config::console_color color, float alpha = 1.0f) noexcept
 {
     quad.r = static_cast<float>(color.r) / 255.0f;
     quad.g = static_cast<float>(color.g) / 255.0f;
@@ -27,7 +27,7 @@ inline bool has_attribute(const screen::text_style &style, screen::text_style_at
 }
 
 inline void add_line_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, float x, float y, float width,
-                          float height, console_color color, float sample, float alpha) noexcept
+                          float height, config::console_color color, float sample, float alpha) noexcept
 {
     d3d12ui::text_quad quad{
         .x = x,
@@ -44,7 +44,8 @@ inline void add_line_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, f
 }
 
 inline void add_mask_quad(utility::raw_byte_vector<d3d12ui::text_quad> &quads, float x, float y, float width,
-                          float height, float u0, float v0, float u1, float v1, console_color color, float alpha)
+                          float height, float u0, float v0, float u1, float v1, config::console_color color,
+                          float alpha)
 {
     d3d12ui::text_quad quad{
         .x = x,

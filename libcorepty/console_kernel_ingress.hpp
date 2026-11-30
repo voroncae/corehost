@@ -23,7 +23,7 @@ class console_kernel_ingress
 {
   public:
     explicit console_kernel_ingress(console_kernel &kernel,
-                                    screen::text_measurement measurement = screen::default_text_measurement,
+                                    config::text_measurement measurement = config::default_text_measurement,
                                     bool ambiguous_is_wide = false) noexcept
         : kernel_{kernel}, parser_{raw_}
     {

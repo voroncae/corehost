@@ -1,6 +1,6 @@
 #pragma once
 
-namespace corehost::screen
+namespace corehost::config
 {
 enum class text_measurement
 {
@@ -10,4 +10,4 @@ enum class text_measurement
 };
 
 inline constexpr text_measurement default_text_measurement = text_measurement::graphemes;
-} // namespace corehost::screen
+} // namespace corehost::config

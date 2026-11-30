@@ -44,7 +44,7 @@ int main()
                                      server.view(),
                                      20,
                                      2,
-                                     corehost::screen::text_measurement::graphemes,
+                                     corehost::config::text_measurement::graphemes,
                                      true,
                                      0,
                                      false,

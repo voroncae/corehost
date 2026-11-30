@@ -64,7 +64,7 @@ using namespace renderer_config;
 class renderer_view_worker
 {
   public:
-    renderer_view_worker(const corehost_config &config, std::u16string_view default_title = u"corehost")
+    renderer_view_worker(const config::corehost_config &config, std::u16string_view default_title = u"corehost")
         : config_{config}, scheme_{select_scheme(config.color, true)},
           fallback_families_{make_fallback_families(config.font)},
           text_{
@@ -513,7 +513,7 @@ class renderer_view_worker
         frame_composition_y_ = frame_cursor_.y;
         frame_focused_ = snapshot_.has_focus();
         frame_scrollbar_hovered_ = snapshot_.scrollbar_hovered();
-        if (config_.bell.mode != bell_mode_full::none && snapshot_.bell_count() != bell_count_)
+        if (config_.bell.mode != config::bell_mode_full::none && snapshot_.bell_count() != bell_count_)
         {
             bell_count_ = snapshot_.bell_count();
             (void)::PostMessageW(window_, WM_APP + 0x102, 0, 0);
@@ -778,7 +778,7 @@ class renderer_view_worker
 
         presenter_.reset();
     }
-    [[nodiscard]] const console_palette &palette() const noexcept
+    [[nodiscard]] const config::console_palette &palette() const noexcept
     {
         return scheme_.palette;
     }
@@ -823,10 +823,10 @@ class renderer_view_worker
     renderer_snapshot_state snapshot_;
     HWND window_{};
     renderer_presenter presenter_;
-    const corehost_config &config_;
-    const color_scheme &scheme_;
+    const config::corehost_config &config_;
+    const config::color_scheme &scheme_;
 
-    std::array<uitext::font_fallback_entry, max_font_fallbacks> fallback_families_;
+    std::array<uitext::font_fallback_entry, config::max_font_fallbacks> fallback_families_;
     uitext::text_engine text_;
     renderer_glyph_cache glyphs_{text_};
     UINT dpi_ = 96;

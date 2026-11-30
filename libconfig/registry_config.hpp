@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.hpp"
+#include "color_types.hpp"
 #include "utility/abi_string.hpp"
 #include "win32/registry_key.hpp"
 #include "win32/string.hpp"
@@ -17,12 +18,10 @@
 #include <utility>
 #include <vector>
 
-namespace corehost::window
+namespace corehost::config
 {
 using namespace std::string_view_literals;
 
-namespace registry_detail
-{
 class reader
 {
   public:
@@ -30,7 +29,7 @@ class reader
     {
     }
 
-    [[nodiscard]] bool dword(win32::u16cstring_view name, std::uint32_t &value) const noexcept
+    bool dword(win32::u16cstring_view name, std::uint32_t &value) const noexcept
     {
         DWORD type = 0;
         DWORD size = sizeof(DWORD);
@@ -44,7 +43,7 @@ class reader
         return true;
     }
 
-    [[nodiscard]] bool text(win32::u16cstring_view name, std::u16string &value) const noexcept
+    bool text(win32::u16cstring_view name, std::u16string &value) const noexcept
     {
         DWORD type = 0;
         DWORD size = 0;
@@ -69,7 +68,7 @@ class reader
         return true;
     }
 
-    [[nodiscard]] bool boolean(win32::u16cstring_view name, bool &value) const noexcept
+    bool boolean(win32::u16cstring_view name, bool &value) const noexcept
     {
         std::uint32_t raw = 0;
         if (!dword(name, raw))
@@ -80,7 +79,7 @@ class reader
         return true;
     }
 
-    [[nodiscard]] bool float32(win32::u16cstring_view name, float &value) const noexcept
+    bool float32(win32::u16cstring_view name, float &value) const noexcept
     {
         std::uint32_t raw = 0;
         if (!dword(name, raw))
@@ -92,9 +91,8 @@ class reader
     }
 
     template <typename E, std::size_t N>
-    [[nodiscard]] bool enumeration(win32::u16cstring_view name,
-                                   const std::array<std::pair<std::u16string_view, E>, N> &values,
-                                   E &value) const noexcept
+    bool enumeration(win32::u16cstring_view name, const std::array<std::pair<std::u16string_view, E>, N> &values,
+                     E &value) const noexcept
     {
         std::uint32_t numeric = 0;
         const bool numeric_ok = dword(name, numeric);
@@ -124,7 +122,7 @@ class reader
     }
 
   private:
-    [[nodiscard]] const wchar_t *wide_name(win32::u16cstring_view name) const noexcept
+    const wchar_t *wide_name(win32::u16cstring_view name) const noexcept
     {
         return utility::as_win32_c_str(name);
     }
@@ -153,8 +151,7 @@ inline void copy_color(const reader &source, win32::u16cstring_view name, consol
                            static_cast<std::uint8_t>(raw & 0xFF)};
 }
 
-inline void read_axes(const reader &source, win32::u16cstring_view prefix,
-                      std::array<uitext::font_axis, 5> &axes) noexcept
+inline void read_axes(const reader &source, win32::u16cstring_view prefix, std::array<font_axis, 5> &axes) noexcept
 {
     static constexpr std::array<std::u16string_view, 5> names{u"weight", u"width", u"italic", u"slant",
                                                               u"optical_size"};
@@ -273,23 +270,21 @@ inline void read_fallbacks(const reader &source, const corehost_config &defaults
     }
 }
 
-} // namespace registry_detail
-
 inline corehost_config load_config_from_registry() noexcept
 {
     const auto defaults = corehost_config{};
     auto config = defaults;
-    const auto key = win32::registry_key{win32::open_noexcept, win32::predefined_key::hkcu, L"Software\\Corehost"};
+    const auto key = win32::registry_key{win32::open_noexcept, win32::predefined_key::hkcu, L"Software\\CorehHost"};
     if (!key.valid())
     {
         return config;
     }
-    const auto source = registry_detail::reader{key.get()};
+    const auto source = reader{key.get()};
 
     source.enumeration(u"console.text_measurement",
-                       std::array{std::pair{u"console"sv, screen::text_measurement::console},
-                                  std::pair{u"graphemes"sv, screen::text_measurement::graphemes},
-                                  std::pair{u"wcswidth"sv, screen::text_measurement::wcswidth}},
+                       std::array{std::pair{u"console"sv, text_measurement::console},
+                                  std::pair{u"graphemes"sv, text_measurement::graphemes},
+                                  std::pair{u"wcswidth"sv, text_measurement::wcswidth}},
                        config.console.text_measurement);
     source.dword(u"console.start_acp", config.console.start_acp);
     source.dword(u"console.initial_cols", config.console.initial_cols);
@@ -300,8 +295,8 @@ inline corehost_config load_config_from_registry() noexcept
                        std::array{std::pair{u"light"sv, theme_mode::light}, std::pair{u"dark"sv, theme_mode::dark},
                                   std::pair{u"auto"sv, theme_mode::auto_mode}},
                        config.color.mode);
-    registry_detail::read_scheme(source, u"color.light.", config.color.light);
-    registry_detail::read_scheme(source, u"color.dark.", config.color.dark);
+    read_scheme(source, u"color.light.", config.color.light);
+    read_scheme(source, u"color.dark.", config.color.dark);
 
     source.float32(u"background.background_opacity", config.background.opacity);
     source.text(u"background.image", config.background.image);
@@ -318,25 +313,25 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(u"cursor.blink", config.cursor.blink);
     source.dword(u"cursor.blink_rate", config.cursor.blink_rate);
 
-    registry_detail::read_fallbacks(source, defaults, config.font.family_fallback_list);
+    read_fallbacks(source, defaults, config.font.family_fallback_list);
     source.float32(u"font.size", config.font.size);
     source.enumeration(u"font.rendering_mode",
-                       std::array{std::pair{u"default"sv, uitext::font_rendering_mode::default_mode},
-                                  std::pair{u"aliased"sv, uitext::font_rendering_mode::aliased},
-                                  std::pair{u"gdi_classic"sv, uitext::font_rendering_mode::gdi_classic},
-                                  std::pair{u"gdi_natural"sv, uitext::font_rendering_mode::gdi_natural},
-                                  std::pair{u"natural"sv, uitext::font_rendering_mode::natural},
-                                  std::pair{u"natural_symmetric"sv, uitext::font_rendering_mode::natural_symmetric},
-                                  std::pair{u"outline"sv, uitext::font_rendering_mode::outline}},
+                       std::array{std::pair{u"default"sv, font_rendering_mode::default_mode},
+                                  std::pair{u"aliased"sv, font_rendering_mode::aliased},
+                                  std::pair{u"gdi_classic"sv, font_rendering_mode::gdi_classic},
+                                  std::pair{u"gdi_natural"sv, font_rendering_mode::gdi_natural},
+                                  std::pair{u"natural"sv, font_rendering_mode::natural},
+                                  std::pair{u"natural_symmetric"sv, font_rendering_mode::natural_symmetric},
+                                  std::pair{u"outline"sv, font_rendering_mode::outline}},
                        config.font.rendering_mode);
     source.boolean(u"font.ligatures_enable", config.font.ligatures);
-    registry_detail::read_axes(source, u"font.variation", config.font.variation);
-    registry_detail::read_axes(source, u"font.variation_bold", config.font.variation_bold);
-    registry_detail::read_axes(source, u"font.variation_italic", config.font.variation_italic);
-    registry_detail::read_axes(source, u"font.variation_bold_italic", config.font.variation_bold_italic);
+    read_axes(source, u"font.variation", config.font.variation);
+    read_axes(source, u"font.variation_bold", config.font.variation_bold);
+    read_axes(source, u"font.variation_italic", config.font.variation_italic);
+    read_axes(source, u"font.variation_bold_italic", config.font.variation_bold_italic);
     source.enumeration(u"font.antialias",
-                       std::array{std::pair{u"grayscale"sv, uitext::font_anti_alias::grayscale},
-                                  std::pair{u"cleartype"sv, uitext::font_anti_alias::cleartype}},
+                       std::array{std::pair{u"grayscale"sv, font_anti_alias::grayscale},
+                                  std::pair{u"cleartype"sv, font_anti_alias::cleartype}},
                        config.font.anti_alias);
     source.boolean(u"font.color_emoji_enable", config.font.color_emoji);
     source.enumeration(u"font.turning",
@@ -430,13 +425,13 @@ inline corehost_config load_config_from_registry() noexcept
                                   std::pair{u"maximized"sv, launch_mode::maximized},
                                   std::pair{u"fullscreen"sv, launch_mode::fullscreen}},
                        config.window_behavior.launch);
-    registry_detail::read_signed(source, u"window.position_x", config.window_behavior.position_x);
-    registry_detail::read_signed(source, u"window.position_y", config.window_behavior.position_y);
+    read_signed(source, u"window.position_x", config.window_behavior.position_x);
+    read_signed(source, u"window.position_y", config.window_behavior.position_y);
     source.boolean(u"window.always_on_top", config.window_behavior.always_on_top);
     source.boolean(u"window.inherit_working_directory", config.window_behavior.inherit_working_directory);
     source.boolean(u"window.allow_move_resize", config.window_behavior.allow_move_resize);
 
-    registry_detail::read_signed(source, u"scrollback.lines", config.scrollback.lines);
+    read_signed(source, u"scrollback.lines", config.scrollback.lines);
     source.boolean(u"scrollback.smooth", config.scrollback.smooth);
     source.boolean(u"scrollback.scroll_on_output", config.scrollback.scroll_on_output);
     source.boolean(u"scrollback.scroll_to_bottom_on_input", config.scrollback.scroll_to_bottom_on_input);
@@ -492,8 +487,8 @@ inline corehost_config load_config_from_registry() noexcept
     source.boolean(u"accessibility.reduce_motion", config.accessibility.reduce_motion);
 
     source.enumeration(u"font.text_options.font",
-                       std::array{std::pair{u"cascadia_mono"sv, uitext::font_family::cascadia_mono},
-                                  std::pair{u"cascadia_code"sv, uitext::font_family::cascadia_code}},
+                       std::array{std::pair{u"cascadia_mono"sv, font_family::cascadia_mono},
+                                  std::pair{u"cascadia_code"sv, font_family::cascadia_code}},
                        config.font.text_options.font);
     source.boolean(u"font.text_options.contrast", config.font.text_options.contrast);
     source.boolean(u"font.text_options.alpha_correction", config.font.text_options.alpha_correction);
@@ -525,4 +520,4 @@ inline corehost_config load_config_from_registry() noexcept
 
     return config;
 }
-} // namespace corehost::window
+} // namespace corehost::config

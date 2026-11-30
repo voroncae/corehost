@@ -13,7 +13,7 @@
 // Complete configuration schema derived from 配置.txt. The active window/console
 // objects remain the compatibility subset used by the current implementation;
 // corehost_config aggregates them with the remaining documented groups.
-namespace corehost::window
+namespace corehost::config
 {
 enum class theme_mode : unsigned char
 {
@@ -185,17 +185,17 @@ struct cursor_config
 struct font_config
 {
     font_fallback_list family_fallback_list{default_font_fallbacks()};
-    std::array<uitext::font_axis, 5> variation{uitext::default_font_variation()};
-    std::array<uitext::font_axis, 5> variation_bold{uitext::default_font_variation_bold()};
-    std::array<uitext::font_axis, 5> variation_italic{uitext::default_font_variation_italic()};
-    std::array<uitext::font_axis, 5> variation_bold_italic{uitext::default_font_variation_bold_italic()};
+    std::array<font_axis, 5> variation{default_font_variation()};
+    std::array<font_axis, 5> variation_bold{default_font_variation_bold()};
+    std::array<font_axis, 5> variation_italic{default_font_variation_italic()};
+    std::array<font_axis, 5> variation_bold_italic{default_font_variation_bold_italic()};
     float size{16.0f};
-    uitext::font_rendering_mode rendering_mode{uitext::default_rendering_mode};
+    font_rendering_mode rendering_mode{default_rendering_mode};
     font_turning turning{font_turning::gamma_contrast};
-    uitext::font_anti_alias anti_alias{uitext::font_anti_alias::grayscale};
+    font_anti_alias anti_alias{font_anti_alias::grayscale};
     bool ligatures{};
     bool color_emoji{true};
-    uitext::text_options text_options{};
+    text_options text_options{};
 };
 
 struct text_style_config
@@ -396,7 +396,7 @@ inline color_scheme one_half_light_scheme()
     return result;
 }
 
-inline corehost::window::color_config default_color_config()
+inline color_config default_color_config()
 {
     return color_config{
         .mode = theme_mode::dark,
@@ -429,6 +429,4 @@ struct corehost_config
     accessibility_config accessibility;
 };
 
-using config = corehost_config;
-
-} // namespace corehost::window
+} // namespace corehost::config

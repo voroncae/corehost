@@ -19,7 +19,7 @@ class window_client_process
 {
   public:
     window_client_process(win32::handle_view server, win32::u16cstring_view title, std::u16string_view command_line,
-                          const corehost_config &config);
+                          const config::corehost_config &config);
     ~window_client_process();
 
     window_client_process(const window_client_process &) = delete;

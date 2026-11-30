@@ -19,7 +19,7 @@ namespace corehost::window
 class window_clipboard
 {
   public:
-    explicit window_clipboard(const clipboard_config &config) noexcept : config_{config}
+    explicit window_clipboard(const config::clipboard_config &config) noexcept : config_{config}
     {
     }
 
@@ -91,7 +91,7 @@ class window_clipboard
     }
 
   private:
-    clipboard_config config_;
+    config::clipboard_config config_;
 };
 
 } // namespace corehost::window

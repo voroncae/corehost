@@ -32,7 +32,7 @@ class conpty_app
 {
   public:
     conpty_app(Transport &transport, win32::handle_view vt_in, win32::handle_view vt_out, win32::handle_view signal,
-               win32::handle_view server, short width, short height, screen::text_measurement text_measurement,
+               win32::handle_view server, short width, short height, config::text_measurement text_measurement,
                bool ambiguous_is_wide, unsigned long attached_process_id = 0, bool inherit_cursor = false,
                win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},

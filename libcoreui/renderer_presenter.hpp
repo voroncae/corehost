@@ -29,8 +29,8 @@ class renderer_presenter
     renderer_presenter(const renderer_presenter &) = delete;
     renderer_presenter &operator=(const renderer_presenter &) = delete;
 
-    d3d12ui::device_result initialize(HWND window, uitext::text_engine &text, const font_config &font,
-                                      const console_palette &palette)
+    d3d12ui::device_result initialize(HWND window, uitext::text_engine &text, const config::font_config &font,
+                                      const config::console_palette &palette)
     {
         const auto result = renderer_.initialize(window);
         if (result != d3d12ui::device_result::success)
@@ -90,7 +90,8 @@ class renderer_presenter
     }
 
     [[nodiscard]] bool recover_device(HWND window, uitext::text_engine &text, renderer_glyph_cache &glyphs,
-                                      const font_config &font, const console_palette &palette, win32::event &stop_event)
+                                      const config::font_config &font, const config::console_palette &palette,
+                                      win32::event &stop_event)
     {
         return renderer_device_recovery::recover_renderer(renderer_, window, text, glyphs, font, palette, transparent_,
                                                           full_redraw_, stop_event);
@@ -109,7 +110,7 @@ class renderer_presenter
     }
 
   private:
-    void apply_clear_color(const console_palette &palette)
+    void apply_clear_color(const config::console_palette &palette)
     {
         const auto &clear = palette.default_background;
         renderer_.set_clear_color(static_cast<float>(clear.r) / 255.0f, static_cast<float>(clear.g) / 255.0f,

@@ -13,10 +13,10 @@
 namespace corehost::window::overlay
 {
 inline void append_cursor_quad(renderer_quad_cache &quads, const screen::cursor_state &cursor,
-                               const cursor_config &config, std::span<const screen::cell> cells,
+                               const config::cursor_config &config, std::span<const screen::cell> cells,
                                const screen::style_table &styles, std::size_t columns, std::size_t rows,
-                               float cell_width, float cell_height, const color_scheme &scheme,
-                               const console_palette &palette, float atlas_size)
+                               float cell_width, float cell_height, const config::color_scheme &scheme,
+                               const config::console_palette &palette, float atlas_size)
 {
     const auto cell_left = static_cast<float>(cursor.x) * cell_width;
     const auto cell_top = static_cast<float>(cursor.y) * cell_height;
@@ -27,19 +27,19 @@ inline void append_cursor_quad(renderer_quad_cache &quads, const screen::cursor_
     auto cursor_style = cursor.style;
     switch (config.style)
     {
-    case cursor_style::beam:
+    case config::cursor_style::beam:
         cursor_style = screen::cursor_style::bar;
         break;
-    case cursor_style::block:
+    case config::cursor_style::block:
         cursor_style = screen::cursor_style::block;
         break;
-    case cursor_style::underline:
-    case cursor_style::double_underline:
+    case config::cursor_style::underline:
+    case config::cursor_style::double_underline:
         cursor_style = screen::cursor_style::underline;
         break;
-    case cursor_style::hollow_block:
-    case cursor_style::vintage:
-    case cursor_style::automatic:
+    case config::cursor_style::hollow_block:
+    case config::cursor_style::vintage:
+    case config::cursor_style::automatic:
         break;
     }
     switch (cursor_style)
@@ -57,7 +57,7 @@ inline void append_cursor_quad(renderer_quad_cache &quads, const screen::cursor_
     }
 
     const auto sample = 0.5f / atlas_size;
-    console_color cursor_color = scheme.cursor;
+    config::console_color cursor_color = scheme.cursor;
     if (cursor.x < columns && cursor.y < rows)
     {
         cursor_color = foreground_color(styles.at(cells[cursor.y * columns + cursor.x].style()), palette);

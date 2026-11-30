@@ -39,7 +39,7 @@ class real_window_app
 {
   public:
     real_window_app(Transport &transport, win32::handle_view server, coreio::io_msg *initial_connect, short width,
-                    short height, const corehost_config &config, win32::handle_view transport_stop = {})
+                    short height, const config::corehost_config &config, win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_, config.console.text_measurement, config.console.ambiguous_is_wide},
           connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_}, raw_{kernel_},
@@ -49,8 +49,8 @@ class real_window_app
           clipboard_{config.clipboard}, renderer_{config_, u"corehost"}
     {
         kernel_.state().output_mode = 0x0001 | 0x0002 | 0x0004;
-        LOG2("app console text_measurement=%d ambiguous_is_wide=%d", static_cast<int>(config.console.text_measurement),
-             config.console.ambiguous_is_wide ? 1 : 0);
+        LOG2("app console config::text_measurement=%d ambiguous_is_wide=%d",
+             static_cast<int>(config.console.config::text_measurement), config.console.ambiguous_is_wide ? 1 : 0);
         kernel_.input().set_space_event(&input_space_);
         coreio::set_server_info(server, input_event_.view());
         if (initial_connect != nullptr && connection_.handle(*initial_connect))
@@ -131,9 +131,9 @@ class real_window_app
         const auto cell_width = static_cast<double>(client_width) / static_cast<double>(columns);
         const auto cell_height = static_cast<double>(client_height) / static_cast<double>(rows);
         const auto minimum_client_width =
-            static_cast<int>(std::ceil(static_cast<double>(default_min_columns) * cell_width));
+            static_cast<int>(std::ceil(static_cast<double>(config::default_min_columns) * cell_width));
         const auto minimum_client_height =
-            static_cast<int>(std::ceil(static_cast<double>(default_min_rows) * cell_height));
+            static_cast<int>(std::ceil(static_cast<double>(config::default_min_rows) * cell_height));
         RECT frame{0, 0, minimum_client_width, minimum_client_height};
         const auto style = ::GetWindowLongPtrW(window_.handle(), GWL_STYLE);
         const auto ex_style = ::GetWindowLongPtrW(window_.handle(), GWL_EXSTYLE);
@@ -310,9 +310,9 @@ class real_window_app
         BOOL dark = theme_is_dark(config_.color.mode, true) ? TRUE : FALSE;
         (void)::DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
         bool backdrop_applied = false;
-        if (config_.window_behavior.backdrop != backdrop_mode::none)
+        if (config_.window_behavior.backdrop != config::backdrop_mode::none)
         {
-            const int backdrop = config_.window_behavior.backdrop == backdrop_mode::mica ? 2 : 3;
+            const int backdrop = config_.window_behavior.backdrop == config::backdrop_mode::mica ? 2 : 3;
             const auto result = ::DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));
             backdrop_applied = SUCCEEDED(result);
             LOG2("window backdrop mode=%d hr=%08x", backdrop, static_cast<unsigned>(result));
@@ -1299,7 +1299,7 @@ class real_window_app
     win32::handle_view server_handle_;
     win32::handle_view transport_stop_;
     real_window_source window_;
-    corehost_config config_;
+    config::corehost_config config_;
     renderer_view uia_view_{1, 1};
     win32::srwlock uia_mutex_;
     winrt::com_ptr<IRawElementProviderSimple> uia_provider_;

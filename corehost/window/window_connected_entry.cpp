@@ -11,7 +11,7 @@ namespace corehost::window
 {
 
 void window_connected_entry(win32::handle_view server, coreio::io_msg &initial_connect, short width, short height,
-                            const corehost_config &config)
+                            const config::corehost_config &config)
 {
     const auto &effective = config;
     win32::event server_event{win32::create_tag, true, false};

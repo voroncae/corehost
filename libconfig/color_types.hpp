@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-namespace corehost::window
+namespace corehost::config
 {
 struct console_color
 {
@@ -52,4 +52,4 @@ struct console_palette
         };
     }
 };
-} // namespace corehost::window
+} // namespace corehost::config

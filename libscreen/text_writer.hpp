@@ -87,28 +87,28 @@ namespace corehost::screen
     return unicode_width(value, ambiguous_is_wide);
 }
 
-[[nodiscard]] inline int codepoint_width_for(text_measurement measurement, char32_t value,
+[[nodiscard]] inline int codepoint_width_for(config::text_measurement measurement, char32_t value,
                                              bool ambiguous_is_wide = false) noexcept
 {
     switch (measurement)
     {
-    case text_measurement::console:
+    case config::text_measurement::console:
         return console_codepoint_width(value);
-    case text_measurement::graphemes:
+    case config::text_measurement::graphemes:
         return grapheme_codepoint_width(value, ambiguous_is_wide);
-    case text_measurement::wcswidth:
+    case config::text_measurement::wcswidth:
         return wcswidth_codepoint_width(value, ambiguous_is_wide);
     }
     return 0;
 }
 
-template <text_measurement Mode, bool AmbiguousIsWide = false>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false>
 [[nodiscard]] inline int codepoint_width(char32_t value) noexcept
 {
     return codepoint_width_for(Mode, value, AmbiguousIsWide);
 }
 
-template <text_measurement Mode, bool AmbiguousIsWide = false>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false>
 [[nodiscard]] inline int char_width_for_mode(char32_t value) noexcept
 {
     return codepoint_width<Mode, AmbiguousIsWide>(value);
@@ -198,7 +198,7 @@ struct grapheme_cluster
     int width{};
 };
 
-template <text_measurement Mode, bool AmbiguousIsWide = false>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false>
 class grapheme_iterator
 {
   public:
@@ -280,7 +280,7 @@ class grapheme_iterator
     std::size_t offset_{};
 };
 
-template <text_measurement Mode, bool AmbiguousIsWide = false>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false>
 class grapheme_range
 {
   public:
@@ -305,7 +305,7 @@ class grapheme_range
 [[nodiscard]] inline int console_glyph_width(std::u16string_view glyph) noexcept
 {
     int width = 0;
-    for (const auto cluster : grapheme_range<text_measurement::console>{glyph})
+    for (const auto cluster : grapheme_range<config::text_measurement::console>{glyph})
         width += cluster.width;
     return width;
 }
@@ -315,12 +315,12 @@ class grapheme_range
     int total = 0;
     if (ambiguous_is_wide)
     {
-        for (const auto cluster : grapheme_range<text_measurement::graphemes, true>{glyph})
+        for (const auto cluster : grapheme_range<config::text_measurement::graphemes, true>{glyph})
             total += cluster.width;
     }
     else
     {
-        for (const auto cluster : grapheme_range<text_measurement::graphemes, false>{glyph})
+        for (const auto cluster : grapheme_range<config::text_measurement::graphemes, false>{glyph})
             total += cluster.width;
     }
     return total;
@@ -340,12 +340,12 @@ class grapheme_range
     return width;
 }
 
-template <text_measurement Mode, bool AmbiguousIsWide = false>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false>
 [[nodiscard]] inline int glyph_width(std::u16string_view glyph) noexcept
 {
-    if constexpr (Mode == text_measurement::console)
+    if constexpr (Mode == config::text_measurement::console)
         return console_glyph_width(glyph);
-    else if constexpr (Mode == text_measurement::graphemes)
+    else if constexpr (Mode == config::text_measurement::graphemes)
         return grapheme_glyph_width(glyph, AmbiguousIsWide);
     else
         return wcswidth_glyph_width(glyph, AmbiguousIsWide);
@@ -358,7 +358,7 @@ template <std::ranges::contiguous_range Range>
 {
     const std::u16string_view view{std::ranges::data(text), std::ranges::size(text)};
     int total = 0;
-    for (const auto cluster : grapheme_range<text_measurement::console>{view})
+    for (const auto cluster : grapheme_range<config::text_measurement::console>{view})
         total += cluster.width;
     return total;
 }
@@ -417,34 +417,34 @@ template <std::ranges::input_range Range>
     return total;
 }
 
-[[nodiscard]] inline int text_width_for(text_measurement measurement, std::u16string_view text,
+[[nodiscard]] inline int text_width_for(config::text_measurement measurement, std::u16string_view text,
                                         bool ambiguous_is_wide = false) noexcept
 {
     switch (measurement)
     {
-    case text_measurement::console:
+    case config::text_measurement::console:
         return console_text_width(text);
-    case text_measurement::graphemes:
+    case config::text_measurement::graphemes:
         return grapheme_text_width(text, ambiguous_is_wide);
-    case text_measurement::wcswidth:
+    case config::text_measurement::wcswidth:
         return wcswidth_text_width(text, ambiguous_is_wide);
     }
     return 0;
 }
 
-template <text_measurement Mode, bool AmbiguousIsWide = false, std::ranges::input_range Range>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false, std::ranges::input_range Range>
     requires std::same_as<std::remove_cvref_t<std::ranges::range_value_t<Range>>, char16_t>
 [[nodiscard]] inline int text_width(Range &&text) noexcept
 {
-    if constexpr (Mode == text_measurement::console)
+    if constexpr (Mode == config::text_measurement::console)
         return console_text_width(text);
-    else if constexpr (Mode == text_measurement::graphemes)
+    else if constexpr (Mode == config::text_measurement::graphemes)
         return grapheme_text_width(text, AmbiguousIsWide);
     else
         return wcswidth_text_width(text, AmbiguousIsWide);
 }
 
-template <text_measurement Mode, bool AmbiguousIsWide = false>
+template <config::text_measurement Mode, bool AmbiguousIsWide = false>
 [[nodiscard]] inline int text_width(std::u16string_view text) noexcept
 {
     return text_width<Mode, AmbiguousIsWide>(std::views::all(text));

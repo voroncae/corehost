@@ -63,7 +63,7 @@ namespace
 }
 } // namespace
 window_client_process::window_client_process(win32::handle_view server, win32::u16cstring_view title,
-                                             std::u16string_view command_line, const corehost_config &config)
+                                             std::u16string_view command_line, const config::corehost_config &config)
 {
 
     assert(!command_line.empty());

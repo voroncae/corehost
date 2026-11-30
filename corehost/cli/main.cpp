@@ -43,7 +43,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
                 LOG("COM window handoff failed");
                 return 0;
             }
-            const auto config = corehost::window::load_config_from_registry();
+            const auto config = corehost::config::load_config_from_registry();
             corehost::window::window_connected_entry(handoff.server.view(), handoff.connect, handoff.width,
                                                      handoff.height, config);
             return 0;
@@ -59,7 +59,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
         corehost::corepty::conpty_entry(handoff.server.view(), handoff.event.view(), std::move(handoff.condrv_input),
                                         std::move(handoff.condrv_output), handoff.vt_in.view(), handoff.vt_out.view(),
                                         std::move(handoff.signal), handoff.width, handoff.height, false,
-                                        corehost::screen::text_measurement::graphemes, true);
+                                        corehost::config::text_measurement::graphemes, true);
         return 0;
     }
 
@@ -89,7 +89,7 @@ int __stdcall wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int)
     }
 
 #ifdef COREHOST_WINDOW
-    auto config = corehost::window::load_config_from_registry();
+    auto config = corehost::config::load_config_from_registry();
     auto cmdline = args.client_command_line();
     if (cmdline.empty())
     {

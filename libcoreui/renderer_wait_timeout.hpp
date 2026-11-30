@@ -11,7 +11,7 @@
 
 namespace corehost::window::renderer_wait
 {
-inline DWORD blink_timeout(const corehost_config &config, bool has_blinking_text, bool focused,
+inline DWORD blink_timeout(const config::corehost_config &config, bool has_blinking_text, bool focused,
                            const screen::cursor_state &cursor, const utility::raw_u16buffer &composition,
                            double scroll_pixels) noexcept
 {

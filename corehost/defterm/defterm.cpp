@@ -67,7 +67,7 @@ connect_decision handle_connect(win32::handle_view server, win32::handle_view in
 void defterm_entry(std::uintptr_t condrv_handle)
 {
     assert(condrv_handle != 0);
-    const auto config = corehost::window::load_config_from_registry();
+    const auto config = config::load_config_from_registry();
     auto server = win32::handle{reinterpret_cast<HANDLE>(condrv_handle)};
     auto input_event = win32::event{win32::create_tag, true, false};
     coreio::set_server_info(server.view(), input_event.view());

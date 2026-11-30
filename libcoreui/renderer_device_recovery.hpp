@@ -15,7 +15,7 @@
 namespace corehost::window::renderer_device_recovery
 {
 inline void apply_text_correction(d3d12ui::d3d12_window_renderer &renderer, uitext::text_engine &text,
-                                  const font_config &font)
+                                  const config::font_config &font)
 {
     float contrast = 0.0f;
     std::array<float, 4> gamma_ratios{};
@@ -42,8 +42,9 @@ inline bool is_device_lost_error(const winrt::hresult_error &error) noexcept
 }
 
 inline bool recover_renderer(d3d12ui::d3d12_window_renderer &renderer, HWND window, uitext::text_engine &text,
-                             renderer_glyph_cache &glyphs, const font_config &font, const console_palette &palette,
-                             bool transparent, bool &force_full, win32::event &stop_event)
+                             renderer_glyph_cache &glyphs, const config::font_config &font,
+                             const config::console_palette &palette, bool transparent, bool &force_full,
+                             win32::event &stop_event)
 {
     static constexpr std::array<DWORD, 4> retry_delays{0, 500, 2000, 8000};
     for (const auto delay : retry_delays)

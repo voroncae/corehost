@@ -1,0 +1,8 @@
+bug:
+corehost作为openconsole时,edit进入后卡住,vim不响应输入,导致WT不能滚动历史.以前就出过这个bug,可以从历史找
+corehostw不显示光标,在高分屏上启动大小不对,使用输入法时没有composition,且候选栏位置不对
+corehostw和corehost共用的代码必须提取出来
+defterm_app凭什么有一个为空的默认参数transport_stop
+real_window_app和conpty_app凭什么有空的handle_view占位?connection_{server, win32::handle_view{}, win32::handle_view{}, kernel_}, raw_{kernel_},
+run_conpty_session凭什么传递用不到的    (void)condrv_input;
+    (void)condrv_output;

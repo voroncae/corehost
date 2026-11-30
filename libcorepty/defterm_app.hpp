@@ -27,7 +27,7 @@ class defterm_app
 {
   public:
     defterm_app(Transport &transport, win32::handle_view server, coreio::io_msg *initial_connect, short width,
-                short height, screen::text_measurement text_measurement, bool ambiguous_is_wide,
+                short height, config::text_measurement text_measurement, bool ambiguous_is_wide,
                 win32::handle_view transport_stop = {})
         : transport_{transport}, kernel_{static_cast<std::size_t>(width), static_cast<std::size_t>(height)},
           kernel_ingress_{kernel_, text_measurement, ambiguous_is_wide},

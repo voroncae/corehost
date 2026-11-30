@@ -16,7 +16,7 @@ struct conpty_session_config
     short width{};
     short height{};
     bool inherit_cursor{};
-    screen::text_measurement text_measurement{screen::default_text_measurement};
+    config::text_measurement text_measurement{config::default_text_measurement};
     bool ambiguous_is_wide{};
     unsigned long attached_process_id{};
 };

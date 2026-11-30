@@ -53,14 +53,14 @@ class renderer_quad_cache
         image_.push_back(quad);
     }
 
-    void add_text_line(float x, float y, float width, float height, console_color color, float sample,
+    void add_text_line(float x, float y, float width, float height, config::console_color color, float sample,
                        float alpha) noexcept
     {
         quad_utils::add_line_quad(text_, x, y, width, height, color, sample, alpha);
     }
 
     void add_text_mask(float x, float y, float width, float height, float u0, float v0, float u1, float v1,
-                       console_color color, float alpha)
+                       config::console_color color, float alpha)
     {
         quad_utils::add_mask_quad(text_, x, y, width, height, u0, v0, u1, v1, color, alpha);
     }

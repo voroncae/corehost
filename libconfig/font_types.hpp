@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-namespace corehost::uitext
+namespace corehost::config
 {
 enum class font_family : std::uint8_t
 {
@@ -81,4 +81,4 @@ struct text_options
     bool alpha_correction{default_alpha_correction};
 };
 
-} // namespace corehost::uitext
+} // namespace corehost::config

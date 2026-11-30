@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string>
 
-namespace corehost::window
+namespace corehost::config
 {
 enum class bell_mode : unsigned char
 {
@@ -117,4 +117,4 @@ enum class backdrop_mode : unsigned char
 
 inline constexpr backdrop_mode default_backdrop_mode = backdrop_mode::none;
 inline constexpr console_palette default_palette = console_palette::campbell();
-} // namespace corehost::window
+} // namespace corehost::config

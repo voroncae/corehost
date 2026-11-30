@@ -414,11 +414,11 @@ class screen_buffer
         bool row_end{};
     };
 
-    template <text_measurement Mode = text_measurement::console, bool AmbiguousIsWide = false>
+    template <config::text_measurement Mode = config::text_measurement::console, bool AmbiguousIsWide = false>
     text_write_result write_text_row(coord &cursor, std::u16string_view text, std::span<const std::uint8_t> widths,
                                      cell_style style, bool wrap_at_eol = true,
                                      cell_hyperlink hyperlink = no_cell_hyperlink) noexcept;
-    text_write_result write_text_row_for(text_measurement measurement, bool ambiguous_is_wide, coord &cursor,
+    text_write_result write_text_row_for(config::text_measurement measurement, bool ambiguous_is_wide, coord &cursor,
                                          std::u16string_view text, std::span<const std::uint8_t> widths,
                                          cell_style style, bool wrap_at_eol = true,
                                          cell_hyperlink hyperlink = no_cell_hyperlink) noexcept;
@@ -1414,7 +1414,7 @@ inline std::uint16_t screen_buffer::attr_at(coord position) const noexcept
     return char_info_at(position).attributes;
 }
 
-template <text_measurement Mode, bool AmbiguousIsWide>
+template <config::text_measurement Mode, bool AmbiguousIsWide>
 inline screen_buffer::text_write_result screen_buffer::write_text_row(coord &cursor, std::u16string_view text,
                                                                       std::span<const std::uint8_t> widths,
                                                                       cell_style style, bool wrap_at_eol,
@@ -1426,7 +1426,7 @@ inline screen_buffer::text_write_result screen_buffer::write_text_row(coord &cur
         return result;
     }
 
-    if constexpr (Mode == text_measurement::graphemes || Mode == text_measurement::console)
+    if constexpr (Mode == config::text_measurement::graphemes || Mode == config::text_measurement::console)
     {
         for (const auto cluster : grapheme_range<Mode, AmbiguousIsWide>{text})
         {
@@ -1570,7 +1570,8 @@ inline screen_buffer::text_write_result screen_buffer::write_console_text_row(co
                                                                               cell_style style, bool wrap_at_eol,
                                                                               cell_hyperlink hyperlink) noexcept
 {
-    return write_text_row<text_measurement::console, false>(cursor, text, widths, style, wrap_at_eol, hyperlink);
+    return write_text_row<config::text_measurement::console, false>(cursor, text, widths, style, wrap_at_eol,
+                                                                    hyperlink);
 }
 
 inline screen_buffer::text_write_result screen_buffer::write_grapheme_text_row(coord &cursor, std::u16string_view text,
@@ -1579,10 +1580,10 @@ inline screen_buffer::text_write_result screen_buffer::write_grapheme_text_row(c
                                                                                bool wrap_at_eol,
                                                                                cell_hyperlink hyperlink) noexcept
 {
-    return ambiguous_is_wide
-               ? write_text_row<text_measurement::graphemes, true>(cursor, text, widths, style, wrap_at_eol, hyperlink)
-               : write_text_row<text_measurement::graphemes, false>(cursor, text, widths, style, wrap_at_eol,
-                                                                    hyperlink);
+    return ambiguous_is_wide ? write_text_row<config::text_measurement::graphemes, true>(cursor, text, widths, style,
+                                                                                         wrap_at_eol, hyperlink)
+                             : write_text_row<config::text_measurement::graphemes, false>(cursor, text, widths, style,
+                                                                                          wrap_at_eol, hyperlink);
 }
 
 inline screen_buffer::text_write_result screen_buffer::write_wcswidth_text_row(coord &cursor, std::u16string_view text,
@@ -1591,22 +1592,23 @@ inline screen_buffer::text_write_result screen_buffer::write_wcswidth_text_row(c
                                                                                bool wrap_at_eol,
                                                                                cell_hyperlink hyperlink) noexcept
 {
-    return ambiguous_is_wide
-               ? write_text_row<text_measurement::wcswidth, true>(cursor, text, widths, style, wrap_at_eol, hyperlink)
-               : write_text_row<text_measurement::wcswidth, false>(cursor, text, widths, style, wrap_at_eol, hyperlink);
+    return ambiguous_is_wide ? write_text_row<config::text_measurement::wcswidth, true>(cursor, text, widths, style,
+                                                                                        wrap_at_eol, hyperlink)
+                             : write_text_row<config::text_measurement::wcswidth, false>(cursor, text, widths, style,
+                                                                                         wrap_at_eol, hyperlink);
 }
 
 inline screen_buffer::text_write_result screen_buffer::write_text_row_for(
-    text_measurement measurement, bool ambiguous_is_wide, coord &cursor, std::u16string_view text,
+    config::text_measurement measurement, bool ambiguous_is_wide, coord &cursor, std::u16string_view text,
     std::span<const std::uint8_t> widths, cell_style style, bool wrap_at_eol, cell_hyperlink hyperlink) noexcept
 {
     switch (measurement)
     {
-    case text_measurement::console:
+    case config::text_measurement::console:
         return write_console_text_row(cursor, text, widths, style, wrap_at_eol, hyperlink);
-    case text_measurement::graphemes:
+    case config::text_measurement::graphemes:
         return write_grapheme_text_row(cursor, text, widths, ambiguous_is_wide, style, wrap_at_eol, hyperlink);
-    case text_measurement::wcswidth:
+    case config::text_measurement::wcswidth:
         return write_wcswidth_text_row(cursor, text, widths, ambiguous_is_wide, style, wrap_at_eol, hyperlink);
     }
     return {};
